@@ -20,14 +20,17 @@ const _phoneMargin = 0.04;
 const _phoneTop = 0.01;
 const _phoneGap = 0.017;
 
-/// Room for Front/Back above the figure.
-const _sidesFraction = 0.068;
+/// Room for the All button above the figure.
+const _sidesFraction = 0.1;
 
 /// The peek: the sheet's header plus the top of the first movement row.
 const _peekFraction = 0.13;
 const _headerFraction = 0.06;
 
-/// The figure's size, and Front/Back's, once the sheet is full.
+/// Search row under the All title. With the title, it stays inside the peek.
+const _searchFraction = 0.062;
+
+/// The figure's size, and All's, once the sheet is full.
 const _smallFigure = 0.4;
 const _smallSides = 0.8;
 
@@ -42,6 +45,11 @@ class _BodyPageState extends State<BodyPage> {
   FigureSide side = FigureSide.front;
   BodyArea? hovered;
   BodyArea? selected;
+
+  /// Every movement, rather than one body region.
+  var all = false;
+
+  bool get _openList => selected != null || all;
 
   final _sheet = DraggableScrollableController();
 
@@ -74,19 +82,36 @@ class _BodyPageState extends State<BodyPage> {
 
   void _select(BodyArea area) {
     setState(() {
+      final opening = !_openList;
+      all = false;
       if (selected == area) {
         selected = null;
         return;
       }
-      if (selected == null) _extent.value = _peekSize;
+      if (opening) _extent.value = _peekSize;
       selected = area;
     });
   }
 
   void _openFull(BodyArea area) {
     setState(() {
+      all = false;
       if (selected == null) _extent.value = _peekSize;
       selected = area;
+    });
+    _moveSheet(_fullSize);
+  }
+
+  void _toggleAll() {
+    if (all) {
+      _close();
+      return;
+    }
+    final opening = selected == null;
+    setState(() {
+      selected = null;
+      all = true;
+      if (opening) _extent.value = _fullSize;
     });
     _moveSheet(_fullSize);
   }
@@ -103,7 +128,10 @@ class _BodyPageState extends State<BodyPage> {
     });
   }
 
-  void _close() => setState(() => selected = null);
+  void _close() => setState(() {
+    selected = null;
+    all = false;
+  });
 
   void _setSide(FigureSide value) {
     setState(() {
@@ -145,16 +173,16 @@ class _BodyPageState extends State<BodyPage> {
             flex: 5,
             child: Column(
               children: [
-                _sides(),
+                _allButton(),
                 SizedBox(height: page.height * _wideGap),
                 Expanded(
                   child: AnimatedFractionallySizedBox(
                     duration: _shrink,
                     curve: Curves.easeOutCubic,
                     alignment: Alignment.center,
-                    widthFactor: selected == null ? 1 : 0.6,
-                    heightFactor: selected == null ? 1 : 0.6,
-                    child: _figure(dimmed: selected != null),
+                    widthFactor: _openList ? 0.6 : 1,
+                    heightFactor: _openList ? 0.6 : 1,
+                    child: _figure(dimmed: _openList),
                   ),
                 ),
               ],
@@ -164,8 +192,9 @@ class _BodyPageState extends State<BodyPage> {
           Expanded(
             flex: 4,
             child: AreaMovementsPanel(
-              area: selected ?? hovered,
-              active: selected != null,
+              area: all ? null : selected ?? hovered,
+              showingAll: all,
+              active: _openList,
               onClose: _close,
             ),
           ),
@@ -214,7 +243,7 @@ class _BodyPageState extends State<BodyPage> {
     return ValueListenableBuilder<double>(
       valueListenable: _extent,
       builder: (context, extent, _) {
-        final open = selected == null || _fullSize <= _peekSize
+        final open = !_openList || _fullSize <= _peekSize
             ? 0.0
             : ((extent - _peekSize) / (_fullSize - _peekSize)).clamp(0.0, 1.0);
         final full = open > 0.01;
@@ -228,7 +257,7 @@ class _BodyPageState extends State<BodyPage> {
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: selected != null && !full ? _close : null,
+                onTap: _openList && !full ? _close : null,
               ),
             ),
             Positioned.fromRect(
@@ -238,7 +267,7 @@ class _BodyPageState extends State<BodyPage> {
                 child: Transform.scale(
                   scale: lerpDouble(1, _smallSides, open)!,
                   alignment: sidesAlign,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: _sides()),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: _allButton()),
                 ),
               ),
             ),
@@ -249,25 +278,28 @@ class _BodyPageState extends State<BodyPage> {
                     ? HitTestBehavior.opaque
                     : HitTestBehavior.deferToChild,
                 onTap: full ? () => _moveSheet(_peekSize) : null,
-                child: IgnorePointer(
-                  ignoring: full,
-                  child: _figure(dimmed: full, onDoubleSelected: _openFull),
+                child: _figure(
+                  dimmed: full,
+                  ignoreTargets: full,
+                  onDoubleSelected: _openFull,
                 ),
               ),
             ),
-            if (selected != null)
+            if (_openList)
               DraggableScrollableSheet(
                 controller: _sheet,
-                initialChildSize: _peekSize,
+                initialChildSize: all ? _fullSize : _peekSize,
                 minChildSize: _peekSize,
                 maxChildSize: _fullSize,
                 snap: true,
                 builder: (context, scrollController) => AreaMovementsPanel(
-                  area: selected,
+                  area: all ? null : selected,
+                  showingAll: all,
                   active: true,
                   onClose: _close,
                   scrollController: scrollController,
                   headerHeight: header,
+                  searchHeight: all ? page.height * _searchFraction : 0,
                   peeking: !full,
                   onExpand: () => _moveSheet(_fullSize),
                 ),
@@ -278,8 +310,27 @@ class _BodyPageState extends State<BodyPage> {
     );
   }
 
-  Widget _sides() {
+  Widget _allButton() {
+    return AreaControl(
+      label: 'All',
+      selected: all,
+      fontSize: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+      onHover: (_) {},
+      onTap: _toggleAll,
+    );
+  }
+
+  Widget _sideToggle() {
     return SegmentedButton<FigureSide>(
+      direction: Axis.vertical,
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+      ),
       segments: const [
         ButtonSegment(value: FigureSide.front, label: Text('Front')),
         ButtonSegment(value: FigureSide.back, label: Text('Back')),
@@ -291,6 +342,7 @@ class _BodyPageState extends State<BodyPage> {
 
   Widget _figure({
     required bool dimmed,
+    bool ignoreTargets = false,
     ValueChanged<BodyArea>? onDoubleSelected,
   }) {
     return BodyFigure(
@@ -301,8 +353,10 @@ class _BodyPageState extends State<BodyPage> {
       onSelected: _select,
       onDoubleSelected: onDoubleSelected,
       dimmed: dimmed,
+      ignoreTargets: ignoreTargets,
       besideHeadLeft: _control(BodyArea.wholeBody, dimmed),
       besideHeadRight: _control(BodyArea.other, dimmed),
+      besideFeet: _sideToggle(),
     );
   }
 

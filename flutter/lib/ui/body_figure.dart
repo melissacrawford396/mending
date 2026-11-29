@@ -14,6 +14,11 @@ const _headTop = 2.0;
 const _headBottom = 30.0;
 const _slotGap = 6.0;
 
+/// Left edge and vertical span of the feet, in design units.
+const _feetLeft = 22.0;
+const _feetTop = 174.0;
+const _feetBottom = 186.0;
+
 /// Hover and selection live with the parent so a side panel can follow them.
 ///
 /// Taps in the gaps between parts fall through to whatever is behind.
@@ -27,8 +32,10 @@ class BodyFigure extends StatelessWidget {
     required this.onSelected,
     this.onDoubleSelected,
     this.dimmed = false,
+    this.ignoreTargets = false,
     this.besideHeadLeft,
     this.besideHeadRight,
+    this.besideFeet,
   });
 
   final FigureSide side;
@@ -41,8 +48,14 @@ class BodyFigure extends StatelessWidget {
   /// tap has already gone to [onSelected].
   final ValueChanged<BodyArea>? onDoubleSelected;
   final bool dimmed;
+
+  /// Body parts and the head pills ignore taps. The feet control still takes them.
+  final bool ignoreTargets;
   final Widget? besideHeadLeft;
   final Widget? besideHeadRight;
+
+  /// Stacked just left of the feet, bottom-aligned with them.
+  final Widget? besideFeet;
 
   @override
   Widget build(BuildContext context) {
@@ -68,63 +81,91 @@ class BodyFigure extends StatelessWidget {
           inset: inset,
         );
         final gap = _slotGap / figureWidth * width;
+        final feet = mapDesignRect(
+          size,
+          const Rect.fromLTRB(_feetLeft, _feetTop, _feetLeft, _feetBottom),
+          inset: inset,
+        );
+        final feetSlot = left + feet.left - gap;
         return SizedBox(
           width: maxW,
           height: maxH,
           child: Stack(
             children: [
-              Positioned(
-                left: left,
-                top: top,
-                width: width,
-                height: height,
+              IgnorePointer(
+                ignoring: ignoreTargets,
                 child: Stack(
-                  fit: StackFit.expand,
                   children: [
-                    CustomPaint(
-                      painter: FigurePainter(
-                        side: side,
-                        hovered: hovered,
-                        selected: selected,
-                        dimmed: dimmed,
-                        colors: colors,
+                    Positioned(
+                      left: left,
+                      top: top,
+                      width: width,
+                      height: height,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CustomPaint(
+                            painter: FigurePainter(
+                              side: side,
+                              hovered: hovered,
+                              selected: selected,
+                              dimmed: dimmed,
+                              colors: colors,
+                            ),
+                          ),
+                          _Targets(
+                            side: side,
+                            size: size,
+                            onHover: onHover,
+                            onSelected: onSelected,
+                            onDoubleSelected: onDoubleSelected,
+                          ),
+                        ],
                       ),
                     ),
-                    _Targets(
-                      side: side,
-                      size: size,
-                      onHover: onHover,
-                      onSelected: onSelected,
-                      onDoubleSelected: onDoubleSelected,
-                    ),
+                    if (besideHeadLeft != null)
+                      Positioned(
+                        left: 0,
+                        width: left + head.left - gap,
+                        top: top + head.top,
+                        height: head.height,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: besideHeadLeft,
+                          ),
+                        ),
+                      ),
+                    if (besideHeadRight != null)
+                      Positioned(
+                        left: left + head.right + gap,
+                        right: 0,
+                        top: top + head.top,
+                        height: head.height,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: besideHeadRight,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
-              if (besideHeadLeft != null)
+              if (besideFeet != null && feetSlot > 0)
                 Positioned(
                   left: 0,
-                  width: left + head.left - gap,
-                  top: top + head.top,
-                  height: head.height,
+                  width: feetSlot,
+                  top: top,
+                  bottom: maxH - (top + feet.bottom),
                   child: Align(
-                    alignment: Alignment.centerRight,
+                    alignment: Alignment.bottomRight,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: besideHeadLeft,
-                    ),
-                  ),
-                ),
-              if (besideHeadRight != null)
-                Positioned(
-                  left: left + head.right + gap,
-                  right: 0,
-                  top: top + head.top,
-                  height: head.height,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: besideHeadRight,
+                      alignment: Alignment.bottomRight,
+                      child: besideFeet,
                     ),
                   ),
                 ),
@@ -348,6 +389,8 @@ class AreaControl extends StatefulWidget {
     required this.onHover,
     required this.onTap,
     this.dimmed = false,
+    this.fontSize = 13,
+    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
   });
 
   final String label;
@@ -355,6 +398,8 @@ class AreaControl extends StatefulWidget {
   final ValueChanged<bool> onHover;
   final VoidCallback onTap;
   final bool dimmed;
+  final double fontSize;
+  final EdgeInsets padding;
 
   @override
   State<AreaControl> createState() => _AreaControlState();
@@ -404,10 +449,12 @@ class _AreaControlState extends State<AreaControl> {
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 80),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            padding: widget.padding,
             decoration: BoxDecoration(
               color: hot ? colors.blue : colors.figureFill,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(
+                widget.fontSize > 16 ? 28 : 20,
+              ),
               border: Border.all(color: hot ? colors.blue : ink, width: 1.5),
             ),
             child: ExcludeSemantics(
@@ -417,7 +464,7 @@ class _AreaControlState extends State<AreaControl> {
                 style: TextStyle(
                   color: hot ? Colors.white : ink,
                   fontWeight: FontWeight.w800,
-                  fontSize: 13,
+                  fontSize: widget.fontSize,
                 ),
               ),
             ),

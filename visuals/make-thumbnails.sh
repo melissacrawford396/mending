@@ -11,6 +11,8 @@ shot_for() {
   case "$1" in
     arch-roll) echo "0.5 420:420:160:0" ;;
     toe-flex) echo "0.5 470:470:30:0" ;;
+    arch-dome) echo "0.35 470:470:30:0" ;;
+    toe-yoga) echo "0.4 470:470:30:0" ;;
     small-shoulder-circles) echo "0.25 470:470:125:225" ;;
     large-arm-circles) echo "0.5 470:470:125:225" ;;
     ankle-stretch) echo "0.25 380:380:200:0" ;;

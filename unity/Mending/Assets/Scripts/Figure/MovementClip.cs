@@ -102,6 +102,8 @@ public static class MovementLibrary
         {
             ArchRoll(),
             ToeFlex(),
+            ArchDome(),
+            ToeYoga(),
             ShoulderCircles("Small shoulder circles", 14f, 12f, 4.8f),
             ShoulderCircles("Large arm circles", 48f, 42f, 4.8f),
             AnkleStretch()
@@ -149,6 +151,48 @@ public static class MovementLibrary
         keys.Add(Toes(2.6f, 0f, 0f, -15f));
         keys.Add(Toes(3.8f, 0f, 0f, 0f));
         return Clip("Toe flex", keys, 58f, -32f, 0.45f, "Toe.R.1", "Toe.R.2", "Toe.R.3", "Toe.R.4", "Toe.R.5");
+    }
+
+    static MovementClip ArchDome()
+    {
+        var keys = new List<MovementClip.Key>();
+        keys.Add(Dome(0f, 0f));
+        keys.Add(Dome(1.3f, 14f));
+        keys.Add(Dome(2.5f, 14f));
+        keys.Add(Dome(3.7f, 0f));
+        keys.Add(Dome(5.0f, 14f));
+        keys.Add(Dome(6.2f, 14f));
+        keys.Add(Dome(7.4f, 0f));
+        return Clip("Arch dome", keys, 96f, -22f, 0.7f, "Ankle.R", "Toe.R.1", "Toe.R.5");
+    }
+
+    static MovementClip.Key Dome(float time, float arch)
+    {
+        return Joints(time, Vector3.zero, ("Ankle.R", 0f, arch));
+    }
+
+    static MovementClip ToeYoga()
+    {
+        var keys = new List<MovementClip.Key>();
+        keys.Add(ToeSplit(0f, 0f, 0f));
+        keys.Add(ToeSplit(1.1f, -16f, 26f));
+        keys.Add(ToeSplit(2.1f, -16f, 26f));
+        keys.Add(ToeSplit(3.3f, 26f, -16f));
+        keys.Add(ToeSplit(4.3f, 26f, -16f));
+        keys.Add(ToeSplit(5.5f, -16f, 26f));
+        keys.Add(ToeSplit(6.5f, -16f, 26f));
+        keys.Add(ToeSplit(7.7f, 0f, 0f));
+        return Clip("Toe yoga", keys, 58f, -32f, 0.45f, "Toe.R.1", "Toe.R.2", "Toe.R.3", "Toe.R.4", "Toe.R.5");
+    }
+
+    static MovementClip.Key ToeSplit(float time, float big, float others)
+    {
+        return Joints(time, Vector3.zero,
+            ("Toe.R.1", big, 0f),
+            ("Toe.R.2", others, 0f),
+            ("Toe.R.3", others, 0f),
+            ("Toe.R.4", others, 0f),
+            ("Toe.R.5", others, 0f));
     }
 
     static MovementClip.Key Toes(float time, float hipHinge, float hipRaise, float toe)

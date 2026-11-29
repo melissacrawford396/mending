@@ -667,6 +667,92 @@ void main() {
     expect(find.byTooltip('Close'), findsNothing);
   });
 
+  testWidgets('Front sits above Back left of the feet, and All is centered', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Body'));
+    await settle(tester);
+
+    final front = tester.getRect(find.text('Front'));
+    final back = tester.getRect(find.text('Back'));
+    final feet = find.bySemanticsLabel('Feet');
+    var footLeft = tester.getRect(feet.at(0)).left;
+    for (var i = 1; i < feet.evaluate().length; i++) {
+      final next = tester.getRect(feet.at(i)).left;
+      if (next < footLeft) footLeft = next;
+    }
+    final figure = tester.getRect(find.byType(BodyFigure));
+    final all = tester.getRect(find.bySemanticsLabel('All'));
+    final whole = tester.getRect(find.bySemanticsLabel('Whole-body'));
+
+    expect(front.center.dy, lessThan(back.center.dy));
+    expect((front.center.dx - back.center.dx).abs(), lessThan(4));
+    expect(front.right, lessThan(footLeft));
+    expect(back.bottom, greaterThan(figure.center.dy));
+    expect(all.center.dx, closeTo(figure.center.dx, 4));
+    expect(all.bottom, lessThan(figure.top));
+    expect(all.height, greaterThan(whole.height * 1.4));
+  });
+
+  testWidgets('All lists every movement and filters by name', (tester) async {
+    await start(tester);
+    await tester.tap(find.text('Body'));
+    await settle(tester);
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Arch roll'), findsNothing);
+    expect(find.text('Small shoulder circles'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('All'));
+    await settle(tester);
+    expect(find.text('Arch roll'), findsOneWidget);
+    expect(find.text('Small shoulder circles'), findsOneWidget);
+    expect(find.byKey(const Key('movement-search')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('movement-search')),
+      'ShOuLdEr',
+    );
+    await tester.pump();
+    expect(find.text('Small shoulder circles'), findsOneWidget);
+    expect(find.text('Arch roll'), findsNothing);
+    expect(find.text('Large arm circles'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('movement-search')), 'zzzz');
+    await tester.pump();
+    expect(find.text('No movements match.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('movement-search')), '');
+    await tester.pump();
+    expect(find.text('Arch roll'), findsOneWidget);
+    expect(find.text('Small shoulder circles'), findsOneWidget);
+    expect(find.text('No movements match.'), findsNothing);
+  });
+
+  testWidgets('hovering All does not preview the catalog', (tester) async {
+    await start(tester, size: const Size(1280, 800));
+    await tester.tap(find.text('Body'));
+    await tester.pump();
+    expect(find.text('Arch roll'), findsNothing);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.bySemanticsLabel('All')));
+    await tester.pump();
+    expect(find.text('Arch roll'), findsNothing);
+    expect(
+      find.text('Point at a body part to see its movements.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.bySemanticsLabel('All'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Arch roll'), findsOneWidget);
+    expect(find.text('Small shoulder circles'), findsOneWidget);
+  });
+
   testWidgets('skipping a review writes nothing', (tester) async {
     final store = MemoryMendingStore(
       StoreData(
