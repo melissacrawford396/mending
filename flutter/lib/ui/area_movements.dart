@@ -11,9 +11,8 @@ import 'movement_page.dart';
 import 'movement_visual_view.dart';
 import 'theme.dart';
 
-/// Movements for [area], starred first, then catalog order.
-List<MovementType> sortedForArea(AppModel model, BodyArea area) {
-  final movements = model.catalog.forArea(area);
+/// [movements] with starred ones first, then the original order.
+List<MovementType> _starredFirst(AppModel model, List<MovementType> movements) {
   final starred = [
     for (final movement in movements)
       if (model.findExercise(movement.id)?.starred ?? false) movement,
@@ -25,31 +24,100 @@ List<MovementType> sortedForArea(AppModel model, BodyArea area) {
   ];
 }
 
+/// Movements for [area], starred first, then catalog order.
+List<MovementType> sortedForArea(AppModel model, BodyArea area) {
+  return _starredFirst(model, model.catalog.forArea(area));
+}
+
+/// Every movement, starred first, then catalog order.
+List<MovementType> _sortedAll(AppModel model) {
+  return _starredFirst(model, model.catalog.movements);
+}
+
+/// Case-insensitive match on the movement name. A blank query keeps the list.
+List<MovementType> _matchingNames(List<MovementType> movements, String query) {
+  final needle = query.trim().toLowerCase();
+  if (needle.isEmpty) return movements;
+  return [
+    for (final movement in movements)
+      if (movement.name.toLowerCase().contains(needle)) movement,
+  ];
+}
+
+List<Widget> _movementSlivers(
+  BuildContext context,
+  List<MovementType> movements, {
+  required String empty,
+  VoidCallback? onTap,
+}) {
+  return [
+    if (movements.isEmpty)
+      SliverToBoxAdapter(child: _EmptyCopy(empty))
+    else
+      SliverList.separated(
+        itemCount: movements.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (context, index) => _MovementTile(
+          movement: movements[index],
+          active: true,
+          onTap: onTap,
+        ),
+      ),
+    const SliverPadding(padding: EdgeInsets.only(bottom: 16)),
+  ];
+}
+
+class _EmptyCopy extends StatelessWidget {
+  const _EmptyCopy(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: context.mending.ink, fontSize: 16),
+      ),
+    );
+  }
+}
+
 /// The movement list on the Body tab.
 ///
-/// On a wide screen it is a side panel. With [area] null it shows a hint.
-/// With [active] false the list is a greyed preview that does not take taps.
+/// On a wide screen it is a side panel. With [area] null and [showingAll]
+/// false it shows a hint. With [active] false the list is a greyed preview
+/// that does not take taps.
+///
+/// [showingAll] lists every movement and pins a name search under the title.
 ///
 /// On a phone it is a pull-up sheet: pass the sheet's [scrollController] and
 /// the pinned header's height. While [peeking], a tap on the title or a row
-/// calls [onExpand] instead of opening the movement.
+/// calls [onExpand] instead of opening the movement. [searchHeight] is the
+/// pinned search row under that header.
 class AreaMovementsPanel extends StatelessWidget {
   const AreaMovementsPanel({
     super.key,
     required this.area,
     required this.active,
+    this.showingAll = false,
     this.onClose,
     this.scrollController,
     this.headerHeight,
+    this.searchHeight = 0,
     this.peeking = false,
     this.onExpand,
   }) : assert(scrollController == null || headerHeight != null);
 
   final BodyArea? area;
   final bool active;
+  final bool showingAll;
   final VoidCallback? onClose;
   final ScrollController? scrollController;
   final double? headerHeight;
+  final double searchHeight;
   final bool peeking;
   final VoidCallback? onExpand;
 
@@ -63,6 +131,33 @@ class AreaMovementsPanel extends StatelessWidget {
           : context.mending.ink.withValues(alpha: 0.18),
       width: 2,
     );
+    final Widget child;
+    if (showingAll) {
+      child = _AllMovements(
+        active: active,
+        onClose: onClose,
+        scrollController: controller,
+        headerHeight: headerHeight,
+        searchHeight: searchHeight,
+        peeking: peeking,
+        onExpand: onExpand,
+      );
+    } else if (controller != null) {
+      child = area == null
+          ? const SizedBox.shrink()
+          : _SheetList(
+              area: area,
+              controller: controller,
+              headerHeight: headerHeight!,
+              peeking: peeking,
+              onExpand: onExpand,
+              onClose: onClose,
+            );
+    } else {
+      child = area == null
+          ? const _Hint()
+          : _AreaList(area: area, active: active, onClose: onClose);
+    }
     if (controller != null) {
       return Material(
         color: context.mending.surface,
@@ -72,16 +167,7 @@ class AreaMovementsPanel extends StatelessWidget {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           side: border,
         ),
-        child: area == null
-            ? const SizedBox.shrink()
-            : _SheetList(
-                area: area,
-                controller: controller,
-                headerHeight: headerHeight!,
-                peeking: peeking,
-                onExpand: onExpand,
-                onClose: onClose,
-              ),
+        child: child,
       );
     }
     return Material(
@@ -91,9 +177,183 @@ class AreaMovementsPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         side: border,
       ),
-      child: area == null
-          ? const _Hint()
-          : _AreaList(area: area, active: active, onClose: onClose),
+      child: child,
+    );
+  }
+}
+
+class _AllMovements extends StatefulWidget {
+  const _AllMovements({
+    required this.active,
+    this.onClose,
+    this.scrollController,
+    this.headerHeight,
+    this.searchHeight = 0,
+    this.peeking = false,
+    this.onExpand,
+  });
+
+  final bool active;
+  final VoidCallback? onClose;
+  final ScrollController? scrollController;
+  final double? headerHeight;
+  final double searchHeight;
+  final bool peeking;
+  final VoidCallback? onExpand;
+
+  @override
+  State<_AllMovements> createState() => _AllMovementsState();
+}
+
+class _AllMovementsState extends State<_AllMovements> {
+  final _query = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _query.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _query.removeListener(_changed);
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) {
+    final model = MendingScope.of(context);
+    final movements = _matchingNames(_sortedAll(model), _query.text);
+    final controller = widget.scrollController;
+    if (controller != null) {
+      return CustomScrollView(
+        controller: controller,
+        slivers: [
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _SheetHeader(
+              height: widget.headerHeight!,
+              label: 'All',
+              onTap: widget.peeking ? widget.onExpand : null,
+              onClose: widget.onClose,
+              search: _NameSearch(controller: _query, dense: true),
+              searchHeight: widget.searchHeight,
+              filter: _query.text,
+            ),
+          ),
+          ..._movementSlivers(
+            context,
+            movements,
+            empty: _query.text.trim().isEmpty
+                ? 'No movements yet.'
+                : 'No movements match.',
+            onTap: widget.peeking ? widget.onExpand : null,
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 8, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'All',
+                  style: TextStyle(
+                    color: widget.active
+                        ? context.mending.blue
+                        : context.mending.ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (widget.active && widget.onClose != null)
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: widget.onClose,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+            ],
+          ),
+        ),
+        _NameSearch(controller: _query),
+        Expanded(
+          child: movements.isEmpty
+              ? _EmptyCopy(
+                  _query.text.trim().isEmpty
+                      ? 'No movements yet.'
+                      : 'No movements match.',
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  itemCount: movements.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) => _MovementTile(
+                    movement: movements[index],
+                    active: widget.active,
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NameSearch extends StatelessWidget {
+  const _NameSearch({required this.controller, this.dense = false});
+
+  final TextEditingController controller;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        dense ? 16 : 20,
+        0,
+        dense ? 16 : 20,
+        dense ? 4 : 8,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.mending.paper,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: ink.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Icon(Icons.search, size: dense ? 18 : 20, color: ink),
+            ),
+            Expanded(
+              child: TextField(
+                key: const Key('movement-search'),
+                controller: controller,
+                textInputAction: TextInputAction.search,
+                style: TextStyle(color: ink, fontSize: dense ? 15 : 16),
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: 'Search',
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(
+                    vertical: dense ? 6 : 10,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -131,27 +391,12 @@ class _SheetList extends StatelessWidget {
             onClose: onClose,
           ),
         ),
-        if (movements.isEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              child: Text(
-                'No movements for ${area.label} yet.',
-                style: TextStyle(color: context.mending.ink, fontSize: 16),
-              ),
-            ),
-          )
-        else
-          SliverList.separated(
-            itemCount: movements.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) => _MovementTile(
-              movement: movements[index],
-              active: true,
-              onTap: peeking ? onExpand : null,
-            ),
-          ),
-        const SliverPadding(padding: EdgeInsets.only(bottom: 16)),
+        ..._movementSlivers(
+          context,
+          movements,
+          empty: 'No movements for ${area.label} yet.',
+          onTap: peeking ? onExpand : null,
+        ),
       ],
     );
   }
@@ -163,19 +408,27 @@ class _SheetHeader extends SliverPersistentHeaderDelegate {
     required this.label,
     this.onTap,
     this.onClose,
+    this.search,
+    this.searchHeight = 0,
+    this.filter = '',
   });
 
-  /// Everything inside is sized from this, so the header scales with the page.
+  /// Title block. Everything in it is sized from this, so it scales with the page.
   final double height;
   final String label;
   final VoidCallback? onTap;
   final VoidCallback? onClose;
+  final Widget? search;
+  final double searchHeight;
+
+  /// Included so the pinned search rebuilds as the query changes.
+  final String filter;
 
   @override
-  double get minExtent => height;
+  double get minExtent => height + searchHeight;
 
   @override
-  double get maxExtent => height;
+  double get maxExtent => height + searchHeight;
 
   @override
   Widget build(
@@ -186,60 +439,68 @@ class _SheetHeader extends SliverPersistentHeaderDelegate {
     final handleGap = height * 0.14;
     final handleHeight = height * 0.09;
     final button = height * 0.72;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: ColoredBox(
-        color: context.mending.surface,
-        child: Column(
-          children: [
-            SizedBox(height: handleGap),
-            Container(
-              width: height * 0.8,
-              height: handleHeight,
-              decoration: BoxDecoration(
-                color: context.mending.ink.withValues(alpha: 0.25),
-                borderRadius: BorderRadius.circular(handleHeight / 2),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: height * 0.45,
-                  right: height * 0.1,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: context.mending.blue,
-                          fontSize: height * 0.36,
-                          fontWeight: FontWeight.w800,
-                        ),
+    return ColoredBox(
+      color: context.mending.surface,
+      child: Column(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: SizedBox(
+              height: height,
+              child: Column(
+                children: [
+                  SizedBox(height: handleGap),
+                  Container(
+                    width: height * 0.8,
+                    height: handleHeight,
+                    decoration: BoxDecoration(
+                      color: context.mending.ink.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(handleHeight / 2),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: height * 0.45,
+                        right: height * 0.1,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: context.mending.blue,
+                                fontSize: height * 0.36,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (onClose != null)
+                            IconButton(
+                              tooltip: 'Close',
+                              onPressed: onClose,
+                              iconSize: button * 0.6,
+                              padding: EdgeInsets.zero,
+                              constraints: BoxConstraints.tightFor(
+                                width: button,
+                                height: button,
+                              ),
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                        ],
                       ),
                     ),
-                    if (onClose != null)
-                      IconButton(
-                        tooltip: 'Close',
-                        onPressed: onClose,
-                        iconSize: button * 0.6,
-                        padding: EdgeInsets.zero,
-                        constraints: BoxConstraints.tightFor(
-                          width: button,
-                          height: button,
-                        ),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          if (search != null) SizedBox(height: searchHeight, child: search),
+        ],
       ),
     );
   }
@@ -249,7 +510,9 @@ class _SheetHeader extends SliverPersistentHeaderDelegate {
     return oldDelegate.height != height ||
         oldDelegate.label != label ||
         oldDelegate.onTap != onTap ||
-        oldDelegate.onClose != onClose;
+        oldDelegate.onClose != onClose ||
+        oldDelegate.searchHeight != searchHeight ||
+        oldDelegate.filter != filter;
   }
 }
 

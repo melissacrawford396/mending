@@ -24,6 +24,28 @@
       "description": "Cross one leg over the other knee, then flex your toes back and forth. Be gentle. You can use your hand to assist the movement."
     },
     {
+      "id": "arch-dome",
+      "name": "Arch dome",
+      "area": "feet",
+      "defaultSets": 1,
+      "defaultReps": 10,
+      "defaultCooldown": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "description": "Stand with your foot flat. Don't curl your toes. Shorten the arch so the middle of the foot domes up a little, out toward the outside edge of the toes. The heel and the ball of the foot stay down. Reps mean one dome and release. Then switch feet."
+    },
+    {
+      "id": "toe-yoga",
+      "name": "Toe yoga",
+      "area": "feet",
+      "defaultSets": 1,
+      "defaultReps": 10,
+      "defaultCooldown": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "description": "Stand with your foot flat. Press the big toe down and lift the other four. Then lift the big toe and press the other four down. Keep the rest of the foot quiet. Reps mean one press. Alternate which toes are down. Then switch feet."
+    },
+    {
       "id": "small-shoulder-circles",
       "name": "Small shoulder circles",
       "area": "shoulders",

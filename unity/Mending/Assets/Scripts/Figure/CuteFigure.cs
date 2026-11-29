@@ -128,7 +128,8 @@ public class CuteFigure : MonoBehaviour
 
         AddLimb(knee, "Shin." + Side(left), Vector3.down, shinLen, kneeDiameter, Leg * 0.8f, Leg * 0.72f * 0.8f);
         var ankle = AddJoint("Ankle." + Side(left), knee, Vector3.down * Span(kneeDiameter, ankleDiameter, shinLen), ankleDiameter,
-            JointControl.Kind.Hinge, Vector3.right, new Vector2(-25f, 50f), Vector3.forward, Vector2.zero, Vector3.forward);
+            JointControl.Kind.TwoAxis, Vector3.right, new Vector2(-25f, 50f), Vector3.forward, new Vector2(-18f, 18f), Vector3.forward);
+        ankle.GetComponent<JointControl>().limit = JointControl.DragLimit.Forward;
 
         AddFoot(ankle, "Foot." + Side(left), footLength, ankleDiameter, footWidth, 0.08f * (2f / 3f));
         AddToes(ankle, left, ankleDiameter, footLength);
