@@ -31,17 +31,11 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Feet').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      final header = tester.getRect(find.text('Feet'));
+      expect(find.byType(BodyFigure), findsNothing);
       final row = tester.getRect(find.text('Arch roll'));
-      await tester.tap(find.text('Feet'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      final small = tester.getRect(find.byType(BodyFigure));
-      // ignore: avoid_print
-      print(
-        '$size header ${header.height.toStringAsFixed(1)} '
-        'row top ${row.top.toStringAsFixed(0)} small $small',
-      );
+      expect(row.top, greaterThanOrEqualTo(0));
+      expect(row.bottom, lessThanOrEqualTo(size.height));
+      expect(find.byKey(const Key('area-chip-feet')), findsOneWidget);
     });
   }
 }

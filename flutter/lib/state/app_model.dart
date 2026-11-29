@@ -34,6 +34,7 @@ class AppModel extends ChangeNotifier {
   List<MyExercise> exercises = [];
   List<Completion> completions = [];
   List<DeletedCompletion> deleted = [];
+  List<DeletedCustomExercise> deletedExercises = [];
   List<ReviewRow> reviews = [];
   String? skippedReviewSession;
   var use24Hour = true;
@@ -80,6 +81,7 @@ class AppModel extends ChangeNotifier {
         reviews: reviews,
       );
     }
+    await customCatalog.purgeTrash(now());
     await _reloadCatalog();
     notifyListeners();
   }
@@ -87,6 +89,20 @@ class AppModel extends ChangeNotifier {
   Future<void> _reloadCatalog() async {
     final added = await customCatalog.load();
     catalog = bundled.mergeAdded(added.movements, added.visuals);
+    deletedExercises = await customCatalog.loadTrash();
+  }
+
+  /// Bundled ids plus added exercises, including ones still in Trash.
+  Set<String> takenMovementIds() {
+    return {
+      for (final movement in catalog.movements) movement.id,
+      for (final row in deletedExercises) row.movement.id,
+    };
+  }
+
+  /// True when [id] was added on this device and is not a bundled movement.
+  bool isAddedExercise(String id) {
+    return bundled.find(id) == null && catalog.find(id) != null;
   }
 
   /// Saves [movement] on this device and stars it. A photo or video at
@@ -103,6 +119,42 @@ class AppModel extends ChangeNotifier {
     );
     await _reloadCatalog();
     await setStarred(movement, true);
+  }
+
+  /// Moves an added exercise into Trash. A bundled id is left alone.
+  Future<void> deleteExercise(String id) async {
+    if (bundled.find(id) != null) return;
+    final movement = catalog.find(id);
+    if (movement == null) return;
+    final exercise = findExercise(id) ?? MyExercise.from(movement);
+    await customCatalog.moveToTrash(movement, exercise, now());
+    exercises = [
+      for (final row in exercises)
+        if (row.movementId != id) row,
+    ];
+    await store.saveExercises(exercises);
+    await _reloadCatalog();
+    notifyListeners();
+  }
+
+  /// Puts a trashed exercise back, including its star and overrides.
+  Future<void> restoreExercise(String id) async {
+    final exercise = await customCatalog.restore(id);
+    if (exercise == null) return;
+    final next = [...exercises];
+    final index = next.indexWhere(
+      (row) =>
+          row.user == exercise.user && row.movementId == exercise.movementId,
+    );
+    if (index < 0) {
+      next.add(exercise);
+    } else {
+      next[index] = exercise;
+    }
+    exercises = next;
+    await store.saveExercises(exercises);
+    await _reloadCatalog();
+    notifyListeners();
   }
 
   /// Zip of exercises added on this device, for the import script.
@@ -175,7 +227,20 @@ class AppModel extends ChangeNotifier {
   }
 
   Future<void> setStarred(MovementType movement, bool starred) async {
-    await updateExercise(movement, (row) => row.copyWith(starred: starred));
+    await updateExercise(
+      movement,
+      (row) =>
+          row.copyWith(starred: starred, passed: starred ? false : row.passed),
+    );
+  }
+
+  /// Marks that this person does not want [movement]. Passing clears the star.
+  Future<void> setPassed(MovementType movement, bool passed) async {
+    await updateExercise(
+      movement,
+      (row) =>
+          row.copyWith(passed: passed, starred: passed ? false : row.starred),
+    );
   }
 
   Future<void> updateExercise(
@@ -265,7 +330,7 @@ class AppModel extends ChangeNotifier {
     );
   }
 
-  /// Drops sessions that have been in Recently deleted for more than 7 days.
+  /// Drops sessions that have been in Trash for more than 7 days.
   Future<void> purgeDeleted() async {
     final kept = keptDeleted(deleted, now());
     if (kept.length == deleted.length) return;

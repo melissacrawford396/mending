@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -17,12 +19,16 @@ class SessionPage extends StatefulWidget {
     required this.sets,
     required this.reps,
     required this.restSeconds,
+    required this.timed,
   });
 
   final MovementType movement;
   final int sets;
   final int reps;
   final int restSeconds;
+
+  /// A hold in seconds. False counts reps, and the screen stays plain.
+  final bool timed;
 
   @override
   State<SessionPage> createState() => _SessionPageState();
@@ -108,9 +114,20 @@ class _SessionPageState extends State<SessionPage>
     });
   }
 
-  int get _countStep => widget.movement.timed ? holdStepSeconds : 1;
+  int get _countStep => widget.timed ? holdStepSeconds : 1;
 
-  int get _countMax => widget.movement.timed ? maxHoldSeconds : maxReps;
+  int get _countMax => widget.timed ? maxHoldSeconds : maxReps;
+
+  /// The prescribed hold has elapsed, so this round can move on.
+  bool get _holdFinished {
+    if (!widget.timed || widget.reps <= 0) return false;
+    return _setElapsed() >= Duration(seconds: widget.reps);
+  }
+
+  double get _wave {
+    final seconds = _setElapsed().inMilliseconds / 1000;
+    return (math.sin(seconds * math.pi / 1.6) + 1) / 2;
+  }
 
   Duration _setElapsed() {
     _setStartedAt ??= _now();
@@ -168,29 +185,7 @@ class _SessionPageState extends State<SessionPage>
     final saving = _setsToSave();
     final choice = await showDialog<_Leave>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('End exercise?'),
-        content: Text(
-          saving.isEmpty
-              ? 'Nothing is logged if you stop now.'
-              : 'Save and finish keeps the sets you did. End logs nothing.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(_Leave.stay),
-            child: const Text('Keep going'),
-          ),
-          if (saving.isNotEmpty)
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(_Leave.save),
-              child: const Text('Save and finish'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(_Leave.end),
-            child: const Text('End'),
-          ),
-        ],
-      ),
+      builder: (context) => _EndExerciseDialog(canSave: saving.isNotEmpty),
     );
     if (!mounted || choice == null || choice == _Leave.stay) return;
     if (choice == _Leave.end) {
@@ -201,43 +196,77 @@ class _SessionPageState extends State<SessionPage>
     await _finish(saving);
   }
 
+  Color? _wash(BuildContext context, bool holdFinished) {
+    if (!holdFinished) return null;
+    final dark = context.mending.isDark;
+    final cool = dark ? const Color(0xFF1A2C4A) : const Color(0xFFD9E6FF);
+    final warm = dark ? const Color(0xFF163528) : const Color(0xFFD7F5E3);
+    return Color.lerp(cool, warm, _wave);
+  }
+
+  Color? _doneColor(BuildContext context, bool holdFinished) {
+    if (!holdFinished) return null;
+    final ready = context.mending.isDark
+        ? const Color(0xFF3DDC97)
+        : const Color(0xFF1F9D55);
+    return Color.lerp(context.mending.blue, ready, _wave);
+  }
+
   @override
   Widget build(BuildContext context) {
     final resting = _resting;
     final restDone = resting && _remaining() == Duration.zero;
+    final holdFinished = resting ? false : _holdFinished;
+    final wash = _wash(context, holdFinished);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _confirmLeave();
       },
-      child: Scaffold(
-        appBar: AppBar(title: Text(widget.movement.name)),
-        body: resting ? _restView() : _setView(context),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: resting
-                ? OutlinedButton(
-                    onPressed: _nextSet,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                    ),
-                    child: Text(restDone ? 'Next set' : 'Skip rest'),
-                  )
-                : FilledButton(
-                    key: const Key('set-done'),
-                    onPressed: _done,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(56),
-                      textStyle: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
+      child: Stack(
+        children: [
+          Scaffold(
+            backgroundColor: wash,
+            appBar: AppBar(
+              backgroundColor: wash,
+              title: Text(widget.movement.name),
+            ),
+            body: resting ? _restView() : _setView(context),
+            bottomNavigationBar: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: resting
+                    ? OutlinedButton(
+                        onPressed: _nextSet,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        child: Text(restDone ? 'Next set' : 'Skip rest'),
+                      )
+                    : FilledButton(
+                        key: const Key('set-done'),
+                        onPressed: _done,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(56),
+                          backgroundColor: _doneColor(context, holdFinished),
+                          foregroundColor: holdFinished ? Colors.white : null,
+                          textStyle: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        child: const Text('Done'),
                       ),
-                    ),
-                    child: const Text('Done'),
-                  ),
+              ),
+            ),
           ),
-        ),
+          if (holdFinished)
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: _EdgeChecks(key: Key('set-ready')),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -313,7 +342,7 @@ class _SessionPageState extends State<SessionPage>
         ),
         const SizedBox(height: 8),
         Text(
-          widget.movement.timed
+          widget.timed
               ? 'Hold ${restLabel(widget.reps)}'
               : (widget.reps == 1 ? 'Do 1 rep' : 'Do ${widget.reps} reps'),
           textAlign: TextAlign.center,
@@ -337,7 +366,7 @@ class _SessionPageState extends State<SessionPage>
               icon: const Icon(Icons.remove),
             ),
             Text(
-              widget.movement.timed ? restLabel(_reps) : '$_reps',
+              widget.timed ? restLabel(_reps) : '$_reps',
               style: TextStyle(
                 color: context.mending.ink,
                 fontSize: 40,
@@ -446,3 +475,215 @@ String _clock(int seconds) {
 }
 
 enum _Leave { stay, save, end }
+
+class _EndExerciseDialog extends StatelessWidget {
+  const _EndExerciseDialog({required this.canSave});
+
+  final bool canSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return Dialog(
+      backgroundColor: context.mending.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'End exercise?',
+              style: TextStyle(
+                color: ink,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              canSave
+                  ? 'Cancel returns you to this exercise. Save and finish saves what you have done and ends it.'
+                  : 'Cancel returns you to this exercise. Nothing is logged yet.',
+              style: TextStyle(color: ink, height: 1.4, fontSize: 16),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(_Leave.stay),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                if (canSave) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(context).pop(_Leave.save),
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 12,
+                        ),
+                      ),
+                      child: const FittedBox(child: Text('Save and finish')),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            _DiscardSwipe(
+              onDiscard: () => Navigator.of(context).pop(_Leave.end),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Two swipes to the left throw the session away. One swipe only arms it.
+class _DiscardSwipe extends StatefulWidget {
+  const _DiscardSwipe({required this.onDiscard});
+
+  final VoidCallback onDiscard;
+
+  @override
+  State<_DiscardSwipe> createState() => _DiscardSwipeState();
+}
+
+class _DiscardSwipeState extends State<_DiscardSwipe> {
+  var _armed = false;
+  var _dx = 0.0;
+
+  void _end() {
+    final traveled = _dx;
+    setState(() => _dx = 0);
+    if (traveled > 48) {
+      setState(() => _armed = false);
+      return;
+    }
+    if (traveled > -72) return;
+    if (_armed) {
+      widget.onDiscard();
+      return;
+    }
+    setState(() => _armed = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    final pull = (-_dx).clamp(0.0, 80.0) / 80;
+    final tint = Color.lerp(
+      _armed
+          ? const Color(0xFFE35D5D).withValues(alpha: 0.14)
+          : Colors.transparent,
+      const Color(0xFFE35D5D).withValues(alpha: 0.28),
+      pull,
+    );
+    return GestureDetector(
+      key: const Key('session-discard'),
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: (details) {
+        setState(() => _dx += details.delta.dx);
+      },
+      onHorizontalDragEnd: (_) => _end(),
+      onHorizontalDragCancel: () => setState(() => _dx = 0),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tint,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                Icons.delete_outline_rounded,
+                color: _armed ? const Color(0xFFC43B3B) : ink,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Discard',
+                      style: TextStyle(
+                        color: ink,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                    Text(
+                      _armed
+                          ? 'Swipe left again to throw this away'
+                          : 'Swipe left twice',
+                      style: TextStyle(
+                        color: ink.withValues(alpha: 0.72),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small checks along the screen edge once the hold is finished.
+class _EdgeChecks extends StatelessWidget {
+  const _EdgeChecks({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.mending.isDark
+        ? const Color(0xFF8EE0B0)
+        : const Color(0xFF1B7A45);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+        if (width < 32 || height < 32) return const SizedBox.shrink();
+        const gap = 36.0;
+        const size = 16.0;
+        const pad = 4.0;
+        final marks = <Widget>[];
+        void place(double x, double y) {
+          marks.add(
+            Positioned(
+              left: x,
+              top: y,
+              child: Icon(Icons.check_rounded, size: size, color: color),
+            ),
+          );
+        }
+
+        for (var x = pad; x <= width - size - pad; x += gap) {
+          place(x, pad);
+          place(x, height - size - pad);
+        }
+        for (var y = pad + gap; y <= height - size - pad - gap; y += gap) {
+          place(pad, y);
+          place(width - size - pad, y);
+        }
+        return Stack(children: marks);
+      },
+    );
+  }
+}

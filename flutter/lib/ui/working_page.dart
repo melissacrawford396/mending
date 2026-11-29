@@ -445,7 +445,7 @@ class _WorkTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${row.movement.area.label} · ${prescription(sets, reps, cooldown, seconds: row.movement.timed)}',
+                        '${row.movement.area.label} · ${prescription(sets, reps, cooldown, seconds: effectiveTimed(row.movement, row.exercise))}',
                         style: TextStyle(
                           color: context.mending.ink.withValues(alpha: 0.72),
                           fontSize: 13,

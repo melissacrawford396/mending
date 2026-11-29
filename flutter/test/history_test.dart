@@ -69,7 +69,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Save'), findsOneWidget);
     expect(find.text('Sets'), findsOneWidget);
-    expect(find.text('Reps'), findsOneWidget);
+    expect(find.text('Hold'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('history-delete')));
     await tester.pump();
@@ -94,20 +94,18 @@ void main() {
     expect(model.deleted, hasLength(1));
     expect(find.byType(HistoryMark), findsNothing);
 
-    await tester.tap(find.byKey(const Key('history-mode')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('history-choice-deleted')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('app-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu-advanced')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu-trash')));
+    await tester.pumpAndSettle();
     expect(find.text('Nothing deleted in the last 7 days.'), findsNothing);
+    expect(find.text('Exercise'), findsNothing);
     await tester.tap(find.text('Restore'));
     await tester.pump();
 
-    await tester.tap(find.byKey(const Key('history-mode')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('history-choice-all')));
+    await tester.pageBack();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(model.completions, hasLength(1));

@@ -12,6 +12,7 @@ import 'package:mending/domain/exercise_bundle.dart';
 import 'package:mending/domain/movement_id.dart';
 import 'package:mending/domain/movement_type.dart';
 import 'package:mending/domain/movement_visual.dart';
+import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/add_exercise_page.dart';
@@ -123,6 +124,83 @@ void main() {
     ]);
     expect(archive.findFile('media/hip-hinge.png')!.content, _png);
   });
+
+  test(
+    'trash keeps an exercise and its photo until restore or 7 days',
+    () async {
+      final root = await Directory.systemTemp.createTemp('mending-trash');
+      addTearDown(() => root.delete(recursive: true));
+      final photo = File('${root.path}/shot.png');
+      await photo.writeAsBytes(_png);
+      final store = FileCustomCatalogStore(Directory('${root.path}/store'));
+      await store.save(
+        _hinge(),
+        mediaPath: photo.path,
+        mediaKind: mediaKindImage,
+      );
+      final thumb = (await store.load()).visuals.single.localThumbnail!;
+      final row = MyExercise.from(_hinge(), starred: true);
+      await store.moveToTrash(_hinge(), row, DateTime(2026, 11, 1));
+
+      expect((await store.load()).movements, isEmpty);
+      expect((await store.exportMedia()), isEmpty);
+      expect((await store.loadTrash()).single.exercise.starred, isTrue);
+      expect(await store.reservedIds(), {'hip-hinge'});
+      expect(await File(thumb).readAsBytes(), _png);
+
+      final restored = await store.restore('hip-hinge');
+      expect(restored!.starred, isTrue);
+      final back = await store.load();
+      expect(back.movements.single.name, 'Hip hinge');
+      expect(
+        await File(back.visuals.single.localThumbnail!).readAsBytes(),
+        _png,
+      );
+
+      await store.moveToTrash(_hinge(), restored, DateTime.utc(2026, 11, 1));
+      await store.purgeTrash(DateTime.utc(2026, 11, 8));
+      expect(await store.loadTrash(), hasLength(1));
+      await store.purgeTrash(DateTime.utc(2026, 11, 9));
+      expect(await store.loadTrash(), isEmpty);
+      expect(await File(thumb).exists(), isFalse);
+    },
+  );
+
+  test(
+    'delete moves an added exercise to trash and refuses a bundled id',
+    () async {
+      final model = AppModel(
+        store: MemoryMendingStore(),
+        catalog: testCatalog,
+        customCatalog: MemoryCustomCatalogStore(),
+        now: () => DateTime(2026, 11, 20),
+      );
+      await model.load();
+      await model.addExercise(_hinge());
+      await model.deleteExercise('toe-flex');
+      expect(model.catalog.find('toe-flex'), isNotNull);
+      expect(model.deletedExercises, isEmpty);
+
+      await model.deleteExercise('hip-hinge');
+      expect(model.catalog.find('hip-hinge'), isNull);
+      expect(model.findExercise('hip-hinge'), isNull);
+      expect(model.deletedExercises.single.exercise.starred, isTrue);
+      expect(model.takenMovementIds(), contains('hip-hinge'));
+
+      await model.restoreExercise('hip-hinge');
+      expect(model.catalog.byId('hip-hinge').name, 'Hip hinge');
+      expect(model.findExercise('hip-hinge')!.starred, isTrue);
+      expect(model.deletedExercises, isEmpty);
+
+      final toe = model.catalog.byId('toe-flex');
+      await model.setPassed(toe, true);
+      expect(model.findExercise('toe-flex')!.passed, isTrue);
+      expect(model.findExercise('toe-flex')!.starred, isFalse);
+      await model.setStarred(toe, true);
+      expect(model.findExercise('toe-flex')!.starred, isTrue);
+      expect(model.findExercise('toe-flex')!.passed, isFalse);
+    },
+  );
 
   test('adding an exercise stars it and leaves a bundled id alone', () async {
     final custom = MemoryCustomCatalogStore();
@@ -324,5 +402,41 @@ void main() {
             as Map<String, dynamic>;
     expect((manifest['movements'] as List).single['id'], 'hip-hinge');
     expect(manifest['visuals'], isEmpty);
+  });
+
+  testWidgets('deleting an added exercise can be restored from Trash', (
+    tester,
+  ) async {
+    final model = await start(tester);
+    await model.addExercise(_hinge());
+    await tester.pump();
+    await tester.tap(find.text('Hip hinge'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete-exercise')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('You can restore it from Trash for 7 days.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hip hinge'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('app-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu-advanced')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu-trash')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hip hinge'), findsOneWidget);
+    expect(find.text('Exercise'), findsOneWidget);
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing deleted in the last 7 days.'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Hip hinge'), findsOneWidget);
+    expect(model.findExercise('hip-hinge')!.starred, isTrue);
   });
 }

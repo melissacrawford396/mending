@@ -57,7 +57,7 @@ List<Widget> _movementSlivers(
       SliverList.separated(
         itemCount: movements.length,
         separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (context, index) => _MovementTile(
+        itemBuilder: (context, index) => MovementTile(
           movement: movements[index],
           active: true,
           onTap: onTap,
@@ -295,7 +295,7 @@ class _AllMovementsState extends State<_AllMovements> {
                   padding: const EdgeInsets.only(bottom: 8),
                   itemCount: movements.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) => _MovementTile(
+                  itemBuilder: (context, index) => MovementTile(
                     movement: movements[index],
                     active: widget.active,
                   ),
@@ -561,7 +561,7 @@ class _AreaList extends StatelessWidget {
             itemCount: movements.length,
             separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) =>
-                _MovementTile(movement: movements[index], active: active),
+                MovementTile(movement: movements[index], active: active),
           );
 
     return Column(
@@ -610,8 +610,26 @@ class _AreaList extends StatelessWidget {
   }
 }
 
-class _MovementTile extends StatelessWidget {
-  const _MovementTile({
+/// Light green for a starred exercise, grey for a passed one, otherwise the
+/// list surface.
+Color? movementMarkColor(
+  BuildContext context, {
+  required bool starred,
+  required bool passed,
+}) {
+  final dark = context.mending.isDark;
+  if (starred) {
+    return dark ? const Color(0xFF1E3A2A) : const Color(0xFFD9F5E3);
+  }
+  if (passed) {
+    return dark ? const Color(0xFF3A3E46) : const Color(0xFFE6E8EE);
+  }
+  return null;
+}
+
+class MovementTile extends StatelessWidget {
+  const MovementTile({
+    super.key,
     required this.movement,
     required this.active,
     this.onTap,
@@ -628,6 +646,7 @@ class _MovementTile extends StatelessWidget {
     final model = MendingScope.of(context);
     final exercise = model.findExercise(movement.id);
     final starred = exercise?.starred ?? false;
+    final passed = exercise?.passed ?? false;
     final sets = effectiveSets(movement, exercise);
     final reps = effectiveReps(movement, exercise);
     final cooldown = effectiveCooldown(movement, exercise);
@@ -642,32 +661,53 @@ class _MovementTile extends StatelessWidget {
             cooldown: cooldown,
           ).label
         : null;
+    final ink = passed
+        ? context.mending.ink.withValues(alpha: 0.45)
+        : context.mending.ink;
     final starIcon = Icon(
       starred ? Icons.star_rounded : Icons.star_border_rounded,
-      color: starred ? context.mending.blue : context.mending.ink,
+      color: starred ? context.mending.blue : ink,
     );
+    final passIcon = Icon(Icons.block_rounded, color: ink);
+    final buttons = active && onTap == null;
     return ListTile(
+      tileColor: movementMarkColor(context, starred: starred, passed: passed),
       leading: MovementThumbnail(visual: model.catalog.visualFor(movement.id)),
       title: Text(
         movement.name,
-        style: TextStyle(
-          color: context.mending.ink,
-          fontWeight: FontWeight.w700,
-        ),
+        style: TextStyle(color: ink, fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
         status == null
-            ? prescription(sets, reps, cooldown, seconds: movement.timed)
-            : '${prescription(sets, reps, cooldown, seconds: movement.timed)}\n$status',
+            ? prescription(
+                sets,
+                reps,
+                cooldown,
+                seconds: effectiveTimed(movement, exercise),
+              )
+            : '${prescription(sets, reps, cooldown, seconds: effectiveTimed(movement, exercise))}\n$status',
+        style: TextStyle(color: ink.withValues(alpha: 0.72)),
       ),
       isThreeLine: status != null,
-      trailing: active && onTap == null
-          ? IconButton(
-              tooltip: starred ? 'Unstar' : 'Star',
-              onPressed: () => model.setStarred(movement, !starred),
-              icon: starIcon,
-            )
-          : Padding(padding: const EdgeInsets.all(8), child: starIcon),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          buttons
+              ? IconButton(
+                  tooltip: passed ? 'Clear pass' : 'Pass',
+                  onPressed: () => model.setPassed(movement, !passed),
+                  icon: passIcon,
+                )
+              : Padding(padding: const EdgeInsets.all(8), child: passIcon),
+          buttons
+              ? IconButton(
+                  tooltip: starred ? 'Unstar' : 'Star',
+                  onPressed: () => model.setStarred(movement, !starred),
+                  icon: starIcon,
+                )
+              : Padding(padding: const EdgeInsets.all(8), child: starIcon),
+        ],
+      ),
       onTap:
           onTap ??
           (active

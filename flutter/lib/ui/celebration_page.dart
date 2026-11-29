@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../domain/completion.dart';
+import '../domain/effective.dart';
 import '../state/mending_scope.dart';
 import 'theme.dart';
 
@@ -55,9 +56,11 @@ class _CelebrationPageState extends State<CelebrationPage>
       parent: _controller,
       curve: const Interval(0.3, 0.8, curve: Curves.easeOut),
     );
-    final timed =
-        MendingScope.of(context).catalog.find(widget.movementId)?.timed ??
-        false;
+    final model = MendingScope.of(context);
+    final movement = model.catalog.find(widget.movementId);
+    final timed = movement == null
+        ? false
+        : effectiveTimed(movement, model.findExercise(widget.movementId));
     final summary = setsRepsLabel(widget.setReps, seconds: timed);
     return PopScope(
       canPop: false,

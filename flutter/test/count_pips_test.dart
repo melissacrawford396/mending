@@ -55,6 +55,7 @@ void main() {
               movementId: arch.id,
               setsOverride: 10,
               repsOverride: 49,
+              timedOverride: false,
               starred: true,
             ),
             ...seedExercises(testCatalog).skip(1),

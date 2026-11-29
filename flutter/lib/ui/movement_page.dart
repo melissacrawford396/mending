@@ -13,6 +13,33 @@ import 'movement_visual_view.dart';
 import 'session_page.dart';
 import 'theme.dart';
 
+Future<void> _confirmDeleteExercise(
+  BuildContext context,
+  MovementType movement,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Delete this exercise?'),
+      content: const Text('You can restore it from Trash for 7 days.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  await MendingScope.of(context).deleteExercise(movement.id);
+  if (!context.mounted) return;
+  Navigator.of(context).pop();
+}
+
 class MovementPage extends StatelessWidget {
   const MovementPage({super.key, required this.movement});
 
@@ -28,6 +55,7 @@ class MovementPage extends StatelessWidget {
         model.findExercise(movement.id) ?? MyExercise.from(movement);
     final sets = effectiveSets(movement, exercise);
     final reps = effectiveReps(movement, exercise);
+    final timed = effectiveTimed(movement, exercise);
     final rest = effectiveRest(movement, exercise);
     final cooldown = effectiveCooldown(movement, exercise);
     final defaults = effectiveCooldown(movement, null);
@@ -43,6 +71,21 @@ class MovementPage extends StatelessWidget {
 
     void update(MyExercise Function(MyExercise row) change) =>
         model.updateExercise(movement, change);
+
+    void setTimed(bool value) {
+      final converted = value
+          ? ((reps / holdStepSeconds).round() * holdStepSeconds).clamp(
+              minHoldSeconds,
+              maxHoldSeconds,
+            )
+          : reps.clamp(1, maxReps);
+      update(
+        (row) => row.copyWith(
+          timedOverride: value == movement.timed ? null : value,
+          repsOverride: _override(converted, movement.defaultReps),
+        ),
+      );
+    }
 
     void setCooldown(int step) {
       final next = Cooldown.atStep(step);
@@ -62,6 +105,26 @@ class MovementPage extends StatelessWidget {
         title: Text(movement.name),
         actions: [
           BodyAreaIcon(area: movement.area, size: 32),
+          if (model.isAddedExercise(movement.id))
+            IconButton(
+              key: const Key('delete-exercise'),
+              tooltip: 'Delete',
+              onPressed: () => _confirmDeleteExercise(context, movement),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: context.mending.ink,
+              ),
+            ),
+          IconButton(
+            tooltip: exercise.passed ? 'Clear pass' : 'Pass',
+            onPressed: () => model.setPassed(movement, !exercise.passed),
+            icon: Icon(
+              Icons.block_rounded,
+              color: exercise.passed
+                  ? context.mending.ink.withValues(alpha: 0.45)
+                  : context.mending.ink,
+            ),
+          ),
           IconButton(
             tooltip: exercise.starred ? 'Unstar' : 'Star',
             onPressed: () => model.setStarred(movement, !exercise.starred),
@@ -88,6 +151,7 @@ class MovementPage extends StatelessWidget {
                   sets: sets,
                   reps: reps,
                   restSeconds: rest,
+                  timed: timed,
                 ),
               ),
             ),
@@ -125,23 +189,43 @@ class MovementPage extends StatelessWidget {
             ),
             onReset: () => update((row) => row.copyWith(setsOverride: null)),
           ),
+          SwitchListTile(
+            key: const Key('exercise-timed'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              'Time',
+              style: TextStyle(
+                color: context.mending.ink,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              timed ? 'Hold for a set time' : 'Count each rep',
+              style: TextStyle(
+                color: context.mending.ink.withValues(alpha: 0.72),
+              ),
+            ),
+            value: timed,
+            onChanged: setTimed,
+          ),
           _CountRow(
-            label: movement.timed ? 'Hold' : 'Reps',
-            value: movement.timed
+            label: timed ? 'Hold' : 'Reps',
+            value: timed
                 ? _ValueText(restLabel(reps))
                 : CountPips(
                     count: reps,
                     shape: PipShape.triangle,
                     color: context.mending.ink,
                   ),
-            canRemove: movement.timed ? reps > minHoldSeconds : reps > 1,
-            canAdd: movement.timed ? reps < maxHoldSeconds : reps < maxReps,
+            canRemove: timed ? reps > minHoldSeconds : reps > 1,
+            canAdd: timed ? reps < maxHoldSeconds : reps < maxReps,
             overridden: exercise.repsOverride != null,
             addKey: const Key('reps-add'),
             onChanged: (delta) => update(
               (row) => row.copyWith(
                 repsOverride: _override(
-                  movement.timed
+                  timed
                       ? (reps + delta * holdStepSeconds).clamp(
                           minHoldSeconds,
                           maxHoldSeconds,
@@ -246,7 +330,7 @@ class MovementPage extends StatelessWidget {
               model,
               sets: sets,
               reps: reps,
-              seconds: movement.timed,
+              seconds: timed,
             ),
             child: const Text('Mark done'),
           ),

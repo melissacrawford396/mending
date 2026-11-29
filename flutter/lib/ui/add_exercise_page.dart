@@ -47,9 +47,9 @@ class _AddExercisePageState extends State<AddExercisePage> {
   final _description = TextEditingController();
   var _area = BodyArea.feet;
   var _sets = 1;
-  var _reps = 10;
+  var _reps = 30;
   var _rest = 30;
-  var _timed = false;
+  var _timed = true;
   var _cooldown = const Cooldown();
   PickedMedia? _media;
   String? _nameError;
@@ -100,10 +100,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
       _saving = true;
     });
     final model = MendingScope.of(context);
-    final id = nextMovementId(
-      name,
-      model.catalog.movements.map((movement) => movement.id),
-    );
+    final id = nextMovementId(name, model.takenMovementIds());
     final movement = MovementType(
       id: id,
       name: name,
@@ -199,7 +196,9 @@ class _AddExercisePageState extends State<AddExercisePage> {
               style: TextStyle(color: ink, fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
-              'Count seconds instead of reps',
+              _timed
+                  ? 'Hold for a set time. Turn off to count reps'
+                  : 'Count each rep. Turn on for a timed hold',
               style: TextStyle(color: ink.withValues(alpha: 0.72)),
             ),
             value: _timed,

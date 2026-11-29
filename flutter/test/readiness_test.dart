@@ -77,7 +77,15 @@ void main() {
       starred: true,
     );
     expect(effectiveSets(arch, exercise), maxSets);
-    expect(effectiveReps(arch, exercise), maxReps);
+    expect(effectiveReps(arch, exercise), 99);
+    expect(
+      effectiveReps(arch, exercise.copyWith(repsOverride: 999)),
+      maxHoldSeconds,
+    );
+    expect(
+      effectiveReps(arch, exercise.copyWith(timedOverride: false)),
+      maxReps,
+    );
     expect(effectiveCooldown(arch, exercise).days, maxCooldownDays);
     expect(
       effectiveCooldown(

@@ -9,7 +9,7 @@ String newCompletionId() {
   return '${DateTime.now().microsecondsSinceEpoch}-$_nextCompletion';
 }
 
-/// How long a deleted session stays in Recently deleted.
+/// How long a deleted session or exercise stays in Trash.
 const deletedRetention = Duration(days: 7);
 
 /// One logged session of an exercise.
@@ -90,6 +90,7 @@ class Completion {
 }
 
 /// A session removed from the calendar, kept until [deletedRetention] ends.
+/// Open Trash from the menu to restore it.
 class DeletedCompletion {
   const DeletedCompletion({required this.completion, required this.deletedAt});
 

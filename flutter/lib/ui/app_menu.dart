@@ -6,6 +6,7 @@ import 'login_page.dart';
 import 'profile_page.dart';
 import 'share_export.dart';
 import 'theme.dart';
+import 'trash_page.dart';
 
 class AppMenuButton extends StatefulWidget {
   const AppMenuButton({super.key});
@@ -156,6 +157,20 @@ class _AppMenuState extends State<_AppMenu> {
                       if (!mounted) return;
                       widget.onClose();
                       await shareExerciseBundle(bytes);
+                    },
+                  ),
+                  ListTile(
+                    key: const Key('menu-trash'),
+                    contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                    title: Text('Trash', style: TextStyle(color: ink)),
+                    onTap: () {
+                      final navigator = Navigator.of(context);
+                      widget.onClose();
+                      navigator.push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const TrashPage(),
+                        ),
+                      );
                     },
                   ),
                 ],
