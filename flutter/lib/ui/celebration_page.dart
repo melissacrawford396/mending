@@ -7,7 +7,8 @@ import '../domain/effective.dart';
 import '../state/mending_scope.dart';
 import 'theme.dart';
 
-/// A short "you did it" after a session. It stays until Back to list.
+/// A short "you did it" after a session. It returns after five seconds,
+/// or sooner from Back to list.
 class CelebrationPage extends StatefulWidget {
   const CelebrationPage({
     super.key,
@@ -25,22 +26,36 @@ class CelebrationPage extends StatefulWidget {
 }
 
 class _CelebrationPageState extends State<CelebrationPage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
   )..forward();
+  late final _return = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 5),
+  )..forward();
   var _left = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _return.addStatusListener((status) {
+      if (status == AnimationStatus.completed) _back();
+    });
+  }
 
   @override
   void dispose() {
     _controller.dispose();
+    _return.dispose();
     super.dispose();
   }
 
   void _back() {
     if (_left || !mounted) return;
     _left = true;
+    _return.stop();
     final model = MendingScope.of(context);
     Navigator.of(context).popUntil((route) => route.isFirst);
     model.showArrival(widget.movementId);
@@ -69,67 +84,91 @@ class _CelebrationPageState extends State<CelebrationPage>
       },
       child: Scaffold(
         body: SafeArea(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox.square(
-                  dimension: 220,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      AnimatedBuilder(
-                        animation: _controller,
-                        builder: (context, _) => CustomPaint(
-                          size: const Size.square(220),
-                          painter: _BurstPainter(
-                            _controller.value,
-                            context.mending.blue,
+          child: Stack(
+            children: [
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox.square(
+                      dimension: 220,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          AnimatedBuilder(
+                            animation: _controller,
+                            builder: (context, _) => CustomPaint(
+                              size: const Size.square(220),
+                              painter: _BurstPainter(
+                                _controller.value,
+                                context.mending.blue,
+                              ),
+                            ),
                           ),
-                        ),
+                          ScaleTransition(
+                            scale: pop,
+                            child: Icon(
+                              Icons.check_circle_rounded,
+                              size: 120,
+                              color: context.mending.blue,
+                            ),
+                          ),
+                        ],
                       ),
-                      ScaleTransition(
-                        scale: pop,
-                        child: Icon(
-                          Icons.check_circle_rounded,
-                          size: 120,
-                          color: context.mending.blue,
-                        ),
+                    ),
+                    FadeTransition(
+                      opacity: fade,
+                      child: Column(
+                        children: [
+                          Text(
+                            '${widget.movementName} done',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: context.mending.ink,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            summary,
+                            style: TextStyle(
+                              color: context.mending.ink.withValues(
+                                alpha: 0.72,
+                              ),
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          FilledButton(
+                            onPressed: _back,
+                            child: const Text('Back to list'),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
+                  ],
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: SizedBox.square(
+                    dimension: 28,
+                    child: AnimatedBuilder(
+                      animation: _return,
+                      builder: (context, _) => CircularProgressIndicator(
+                        value: 1 - _return.value,
+                        strokeWidth: 3,
+                        backgroundColor: const Color(0xFFB7BEC9),
+                        color: context.mending.ink,
+                      ),
+                    ),
                   ),
                 ),
-                FadeTransition(
-                  opacity: fade,
-                  child: Column(
-                    children: [
-                      Text(
-                        '${widget.movementName} done',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: context.mending.ink,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        summary,
-                        style: TextStyle(
-                          color: context.mending.ink.withValues(alpha: 0.72),
-                          fontSize: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      FilledButton(
-                        onPressed: _back,
-                        child: const Text('Back to list'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

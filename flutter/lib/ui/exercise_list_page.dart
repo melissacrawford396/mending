@@ -5,6 +5,7 @@ import '../domain/movement_type.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'area_movements.dart';
+import 'note.dart';
 import 'theme.dart';
 
 enum ExerciseMark { plain, starred, passed }
@@ -205,7 +206,11 @@ class _ExerciseListPageState extends State<ExerciseListPage> {
                       InputChip(
                         key: Key('area-chip-${area.name}'),
                         label: Text(area.label),
-                        onDeleted: () => setState(() => _areas.remove(area)),
+                        deleteButtonTooltipMessage: 'Remove ${area.label}.',
+                        onDeleted: () {
+                          setState(() => _areas.remove(area));
+                          showNote(context, 'Removed ${area.label}.');
+                        },
                       ),
                 ],
               ),

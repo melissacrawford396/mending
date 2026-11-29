@@ -10,6 +10,7 @@ import 'celebration_page.dart';
 import 'body_area_icon.dart';
 import 'count_pips.dart';
 import 'movement_visual_view.dart';
+import 'note.dart';
 import 'session_page.dart';
 import 'theme.dart';
 
@@ -117,7 +118,11 @@ class MovementPage extends StatelessWidget {
             ),
           IconButton(
             tooltip: exercise.passed ? 'Clear pass' : 'Pass',
-            onPressed: () => model.setPassed(movement, !exercise.passed),
+            onPressed: () {
+              final next = !exercise.passed;
+              model.setPassed(movement, next);
+              showPassNote(context, next);
+            },
             icon: Icon(
               Icons.block_rounded,
               color: exercise.passed
@@ -127,7 +132,11 @@ class MovementPage extends StatelessWidget {
           ),
           IconButton(
             tooltip: exercise.starred ? 'Unstar' : 'Star',
-            onPressed: () => model.setStarred(movement, !exercise.starred),
+            onPressed: () {
+              final next = !exercise.starred;
+              model.setStarred(movement, next);
+              showStarNote(context, next);
+            },
             icon: Icon(
               exercise.starred ? Icons.star_rounded : Icons.star_border_rounded,
               color: exercise.starred

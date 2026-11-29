@@ -5,10 +5,25 @@ import '../domain/effective.dart';
 import '../domain/my_exercise.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
+import 'note.dart';
 import 'theme.dart';
 
-class TrashPage extends StatelessWidget {
+class TrashPage extends StatefulWidget {
   const TrashPage({super.key});
+
+  @override
+  State<TrashPage> createState() => _TrashPageState();
+}
+
+class _TrashPageState extends State<TrashPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showNote(context, 'Deleted items stay here for 7 days.');
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,14 +38,23 @@ class TrashPage extends StatelessWidget {
                 row.completion.movementId,
             subtitle:
                 '${shortDate(row.completion.completedAt)} · ${setsRepsLabel(row.completion.setReps, seconds: _loggedSeconds(model, row.completion.movementId))}',
-            onRestore: () => model.restoreCompletion(row.completion.id),
+            onRestore: () {
+              model.restoreCompletion(row.completion.id);
+              showNote(
+                context,
+                'Restored ${model.catalog.find(row.completion.movementId)?.name ?? row.completion.movementId}.',
+              );
+            },
           ),
       for (final row in model.deletedExercises)
         _TrashRow(
           deletedAt: row.deletedAt,
           title: row.movement.name,
           subtitle: 'Exercise',
-          onRestore: () => model.restoreExercise(row.movement.id),
+          onRestore: () {
+            model.restoreExercise(row.movement.id);
+            showNote(context, 'Restored ${row.movement.name}.');
+          },
         ),
     ]..sort((a, b) => b.deletedAt.compareTo(a.deletedAt));
 
@@ -54,9 +78,12 @@ class TrashPage extends StatelessWidget {
                   ListTile(
                     title: Text(row.title),
                     subtitle: Text(row.subtitle),
-                    trailing: TextButton(
-                      onPressed: row.onRestore,
-                      child: const Text('Restore'),
+                    trailing: Tooltip(
+                      message: 'Restore',
+                      child: TextButton(
+                        onPressed: row.onRestore,
+                        child: const Text('Restore'),
+                      ),
                     ),
                   ),
               ],

@@ -9,6 +9,7 @@ import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'movement_page.dart';
 import 'movement_visual_view.dart';
+import 'note.dart';
 import 'theme.dart';
 
 /// [movements] with starred ones first, then the original order.
@@ -695,14 +696,22 @@ class MovementTile extends StatelessWidget {
           buttons
               ? IconButton(
                   tooltip: passed ? 'Clear pass' : 'Pass',
-                  onPressed: () => model.setPassed(movement, !passed),
+                  onPressed: () {
+                    final next = !passed;
+                    model.setPassed(movement, next);
+                    showPassNote(context, next);
+                  },
                   icon: passIcon,
                 )
               : Padding(padding: const EdgeInsets.all(8), child: passIcon),
           buttons
               ? IconButton(
                   tooltip: starred ? 'Unstar' : 'Star',
-                  onPressed: () => model.setStarred(movement, !starred),
+                  onPressed: () {
+                    final next = !starred;
+                    model.setStarred(movement, next);
+                    showStarNote(context, next);
+                  },
                   icon: starIcon,
                 )
               : Padding(padding: const EdgeInsets.all(8), child: starIcon),

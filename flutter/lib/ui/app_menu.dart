@@ -159,19 +159,25 @@ class _AppMenuState extends State<_AppMenu> {
                       await shareExerciseBundle(bytes);
                     },
                   ),
-                  ListTile(
-                    key: const Key('menu-trash'),
-                    contentPadding: const EdgeInsets.only(left: 32, right: 16),
-                    title: Text('Trash', style: TextStyle(color: ink)),
-                    onTap: () {
-                      final navigator = Navigator.of(context);
-                      widget.onClose();
-                      navigator.push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const TrashPage(),
-                        ),
-                      );
-                    },
+                  Tooltip(
+                    message: 'Open Trash',
+                    child: ListTile(
+                      key: const Key('menu-trash'),
+                      contentPadding: const EdgeInsets.only(
+                        left: 32,
+                        right: 16,
+                      ),
+                      title: Text('Trash', style: TextStyle(color: ink)),
+                      onTap: () {
+                        final navigator = Navigator.of(context);
+                        widget.onClose();
+                        navigator.push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const TrashPage(),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ],
                 ListTile(

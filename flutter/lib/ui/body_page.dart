@@ -5,6 +5,7 @@ import 'area_movements.dart';
 import 'body_figure.dart';
 import 'exercise_list_page.dart';
 import 'figure_layout.dart';
+import 'note.dart';
 import 'theme.dart';
 
 const _wideBreakpoint = 720.0;
@@ -37,6 +38,12 @@ class _BodyPageState extends State<BodyPage> {
   void _openList({Set<BodyArea> areas = const {}, bool focusSearch = false}) {
     if (_listOpen) return;
     _listOpen = true;
+    showNote(
+      context,
+      areas.isEmpty
+          ? 'Showing every exercise.'
+          : 'Showing ${areas.first.label}.',
+    );
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
