@@ -168,6 +168,30 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the working list springs back after a pull past the end', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(390, 480));
+    expect(find.byType(StretchingOverscrollIndicator), findsNothing);
+    final scrollable = find.descendant(
+      of: find.byKey(const Key('working-list')),
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(scrollable).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    await tester.drag(scrollable, const Offset(0, -2000));
+    final limit =
+        position.viewportDimension *
+        LimitedBouncingScrollPhysics.overscrollFraction;
+    expect(position.pixels, greaterThan(position.maxScrollExtent));
+    expect(
+      position.pixels,
+      lessThanOrEqualTo(position.maxScrollExtent + limit + 1),
+    );
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(position.maxScrollExtent, 0.5));
+  });
+
   testWidgets('cooldown steps from every 7 days down to 3x a day', (
     tester,
   ) async {

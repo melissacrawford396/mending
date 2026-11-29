@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -5,6 +7,20 @@ import '../domain/movement_visual.dart';
 import 'theme.dart';
 
 String assetFor(String repoPath) => 'assets/$repoPath';
+
+/// Builds the still for a file on the device. Tests replace this so they do
+/// not have to decode the file.
+typedef LocalStillBuilder = Widget Function(String path, Widget fallback);
+
+Widget defaultLocalStill(String path, Widget fallback) {
+  return Image.file(
+    File(path),
+    fit: BoxFit.cover,
+    errorBuilder: (_, _, _) => fallback,
+  );
+}
+
+LocalStillBuilder buildLocalStill = defaultLocalStill;
 
 /// The clip with play, pause, and a seek bar. Starts paused and loops once
 /// playing. Shows the thumbnail until the clip loads, and the placeholder when
@@ -21,7 +37,6 @@ class MovementVisualView extends StatefulWidget {
 class _MovementVisualViewState extends State<MovementVisualView> {
   VideoPlayerController? _controller;
   var _ready = false;
-  var _failed = false;
 
   @override
   void initState() {
@@ -32,19 +47,23 @@ class _MovementVisualViewState extends State<MovementVisualView> {
   @override
   void didUpdateWidget(MovementVisualView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.visual.representation != widget.visual.representation) {
+    if (oldWidget.visual.representation != widget.visual.representation ||
+        oldWidget.visual.localRepresentation !=
+            widget.visual.localRepresentation) {
       _controller?.dispose();
       _controller = null;
       _ready = false;
-      _failed = false;
       _load();
     }
   }
 
   Future<void> _load() async {
+    final local = widget.visual.localRepresentation;
     final path = widget.visual.representation;
-    if (path == null) return;
-    final controller = VideoPlayerController.asset(assetFor(path));
+    if (local == null && path == null) return;
+    final controller = local != null
+        ? VideoPlayerController.file(File(local))
+        : VideoPlayerController.asset(assetFor(path!));
     _controller = controller;
     try {
       await controller.initialize();
@@ -53,8 +72,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
       if (!mounted || _controller != controller) return;
       setState(() => _ready = true);
     } catch (_) {
-      if (!mounted || _controller != controller) return;
-      setState(() => _failed = true);
+      // A missing file stays on the still or the placeholder.
     }
   }
 
@@ -75,18 +93,13 @@ class _MovementVisualViewState extends State<MovementVisualView> {
     final visual = widget.visual;
     final controller = _controller;
     final playable = _ready && controller != null;
-    Widget picture;
-    if (visual.representation == null ||
-        (_failed && visual.thumbnail == null)) {
-      picture = const _Placeholder();
-    } else if (playable) {
+    final Widget picture;
+    if (playable) {
       picture = _Clip(controller: controller, onToggle: _toggle);
+    } else if (visual.localThumbnail != null || visual.thumbnail != null) {
+      picture = _Still(visual: visual);
     } else {
-      picture = Image.asset(
-        assetFor(visual.thumbnail!),
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => const _Placeholder(),
-      );
+      picture = const _Placeholder();
     }
 
     return Center(
@@ -111,6 +124,25 @@ class _MovementVisualViewState extends State<MovementVisualView> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Still extends StatelessWidget {
+  const _Still({required this.visual});
+
+  final MovementVisual visual;
+
+  @override
+  Widget build(BuildContext context) {
+    final local = visual.localThumbnail;
+    if (local != null) {
+      return buildLocalStill(local, const _Placeholder());
+    }
+    return Image.asset(
+      assetFor(visual.thumbnail!),
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => const _Placeholder(),
     );
   }
 }
@@ -254,6 +286,7 @@ class MovementThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final thumbnail = visual.thumbnail;
+    final local = visual.localThumbnail;
     final fallback = ColoredBox(
       color: const Color(0xFFE7ECF5),
       child: Center(
@@ -267,7 +300,9 @@ class MovementThumbnail extends StatelessWidget {
       dimension: size,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(10),
-        child: thumbnail == null
+        child: local != null
+            ? buildLocalStill(local, fallback)
+            : thumbnail == null
             ? fallback
             : Image.asset(
                 assetFor(thumbnail),

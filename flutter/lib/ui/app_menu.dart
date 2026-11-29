@@ -130,7 +130,7 @@ class _AppMenuState extends State<_AppMenu> {
                   ),
                   onTap: () => setState(() => _advanced = !_advanced),
                 ),
-                if (_advanced)
+                if (_advanced) ...[
                   ListTile(
                     key: const Key('menu-export'),
                     contentPadding: const EdgeInsets.only(left: 32, right: 16),
@@ -144,6 +144,21 @@ class _AppMenuState extends State<_AppMenu> {
                       shareExport(json);
                     },
                   ),
+                  ListTile(
+                    key: const Key('menu-export-exercises'),
+                    contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                    title: Text(
+                      'Export added exercises',
+                      style: TextStyle(color: ink),
+                    ),
+                    onTap: () async {
+                      final bytes = await model.addedExercisesZip();
+                      if (!mounted) return;
+                      widget.onClose();
+                      await shareExerciseBundle(bytes);
+                    },
+                  ),
+                ],
                 ListTile(
                   key: const Key('menu-log-out'),
                   title: Text('Log out', style: TextStyle(color: ink)),

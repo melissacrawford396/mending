@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'data/catalog_source.dart';
+import 'data/custom_catalog.dart';
 import 'data/store.dart';
 import 'state/app_model.dart';
 import 'state/mending_scope.dart';
@@ -11,7 +15,14 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final catalog = await AssetCatalogSource().load();
-  final model = AppModel(store: PrefsMendingStore(), catalog: catalog);
+  final docs = await getApplicationDocumentsDirectory();
+  final model = AppModel(
+    store: PrefsMendingStore(),
+    catalog: catalog,
+    customCatalog: FileCustomCatalogStore(
+      Directory('${docs.path}/custom-exercises'),
+    ),
+  );
   await model.load();
   runApp(MendingApp(model: model));
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:share_plus/share_plus.dart';
 
@@ -17,6 +18,26 @@ Future<void> _shareExport(String json) {
         ),
       ],
       fileNameOverrides: const ['mending.json'],
+    ),
+  );
+}
+
+/// Opens the share sheet with the added-exercise zip. Tests replace this.
+Future<void> Function(Uint8List bytes) shareExerciseBundle =
+    _shareExerciseBundle;
+
+Future<void> _shareExerciseBundle(Uint8List bytes) {
+  return SharePlus.instance.share(
+    ShareParams(
+      title: 'Mending exercises',
+      files: [
+        XFile.fromData(
+          bytes,
+          mimeType: 'application/zip',
+          name: 'mending-exercises.zip',
+        ),
+      ],
+      fileNameOverrides: const ['mending-exercises.zip'],
     ),
   );
 }

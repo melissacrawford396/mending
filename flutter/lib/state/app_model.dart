@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/catalog.dart';
+import '../data/custom_catalog.dart';
 import '../data/store.dart';
 import '../domain/completion.dart';
+import '../domain/exercise_bundle.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart' as prompt;
@@ -11,12 +13,22 @@ import '../domain/review_row.dart';
 class AppModel extends ChangeNotifier {
   AppModel({
     required this.store,
-    required this.catalog,
+    required MovementCatalog catalog,
+    CustomCatalogStore? customCatalog,
     DateTime Function()? now,
-  }) : now = now ?? DateTime.now;
+  }) : bundled = catalog,
+       catalog = catalog,
+       customCatalog = customCatalog ?? MemoryCustomCatalogStore(),
+       now = now ?? DateTime.now;
 
   final MendingStore store;
-  final MovementCatalog catalog;
+
+  /// The catalog shipped with the app. Added exercises are merged onto it.
+  final MovementCatalog bundled;
+
+  /// Bundled movements plus exercises added on this device.
+  MovementCatalog catalog;
+  final CustomCatalogStore customCatalog;
   DateTime Function() now;
 
   List<MyExercise> exercises = [];
@@ -68,7 +80,38 @@ class AppModel extends ChangeNotifier {
         reviews: reviews,
       );
     }
+    await _reloadCatalog();
     notifyListeners();
+  }
+
+  Future<void> _reloadCatalog() async {
+    final added = await customCatalog.load();
+    catalog = bundled.mergeAdded(added.movements, added.visuals);
+  }
+
+  /// Saves [movement] on this device and stars it. A photo or video at
+  /// [mediaPath] is copied into app storage. [mediaKind] is `image` or `video`.
+  Future<void> addExercise(
+    MovementType movement, {
+    String? mediaPath,
+    String? mediaKind,
+  }) async {
+    await customCatalog.save(
+      movement,
+      mediaPath: mediaPath,
+      mediaKind: mediaKind,
+    );
+    await _reloadCatalog();
+    await setStarred(movement, true);
+  }
+
+  /// Zip of exercises added on this device, for the import script.
+  Future<Uint8List> addedExercisesZip() async {
+    final added = await customCatalog.load();
+    return exerciseBundleZip(
+      movements: added.movements,
+      media: await customCatalog.exportMedia(),
+    );
   }
 
   /// Different local days that have a completion.

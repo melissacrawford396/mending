@@ -13,6 +13,8 @@ class MovementStep {
 
   final String name;
   final String cue;
+
+  Map<String, dynamic> toJson() => {'name': name, 'cue': cue};
 }
 
 /// Shared setup for a movement. Identity is [id]; [name] is display text.
@@ -94,4 +96,21 @@ class MovementType {
     if (!bothSides || stepForSet(set) == null) return null;
     return set <= steps.length ? 'Left side' : 'Right side';
   }
+
+  /// Catalog shape. Empty steps, a false [timed], and a false [bothSides]
+  /// are left out, matching the bundled file.
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'area': area.name,
+    'defaultSets': defaultSets,
+    'defaultReps': defaultReps,
+    'defaultCooldown': defaultCooldown,
+    'defaultPerDay': defaultPerDay,
+    'defaultRestSeconds': defaultRestSeconds,
+    if (timed) 'timed': true,
+    'description': description,
+    if (bothSides) 'bothSides': true,
+    if (steps.isNotEmpty) 'steps': [for (final step in steps) step.toJson()],
+  };
 }
