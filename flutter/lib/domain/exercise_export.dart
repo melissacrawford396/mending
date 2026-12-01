@@ -16,7 +16,7 @@ String exerciseSettingsExport(
     final sets = effectiveSets(movement, row);
     final reps = effectiveReps(movement, row);
     final setLabel = sets == 1 ? '1 set' : '$sets sets';
-    final count = movement.timed
+    final count = effectiveTimed(movement, row)
         ? restLabel(reps)
         : (reps == 1 ? '1 rep' : '$reps reps');
     lines.add('${movement.name} (${movement.id}): $setLabel, $count');

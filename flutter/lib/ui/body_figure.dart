@@ -244,19 +244,23 @@ class _TargetsState extends State<_Targets> {
                   cursor: SystemMouseCursors.click,
                   onEnter: (_) => widget.onHover(piece.area),
                   onExit: (_) => widget.onHover(null),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (details) {
-                      _touch = details.kind != PointerDeviceKind.mouse;
-                      widget.onHover(piece.area);
-                    },
-                    onTapCancel: () {
-                      if (_touch) widget.onHover(null);
-                    },
-                    onTapUp: (_) {
-                      _tapped(piece.area);
-                      if (_touch) widget.onHover(null);
-                    },
+                  child: Tooltip(
+                    message: piece.area.label,
+                    excludeFromSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (details) {
+                        _touch = details.kind != PointerDeviceKind.mouse;
+                        widget.onHover(piece.area);
+                      },
+                      onTapCancel: () {
+                        if (_touch) widget.onHover(null);
+                      },
+                      onTapUp: (_) {
+                        _tapped(piece.area);
+                        if (_touch) widget.onHover(null);
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -420,51 +424,55 @@ class _AreaControlState extends State<AreaControl> {
     final colors = context.mending;
     final hot = widget.selected || (!widget.dimmed && (hovered || pressed));
     final ink = widget.dimmed ? colors.ink.withValues(alpha: 0.35) : colors.ink;
-    return Semantics(
-      button: true,
-      selected: widget.selected,
-      label: widget.label,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => _setHover(true),
-        onExit: (_) {
-          pressed = false;
-          _setHover(false);
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (details) {
-            touch = details.kind != PointerDeviceKind.mouse;
-            setState(() => pressed = true);
-            if (touch) widget.onHover(true);
+    return Tooltip(
+      message: widget.label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        selected: widget.selected,
+        label: widget.label,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => _setHover(true),
+          onExit: (_) {
+            pressed = false;
+            _setHover(false);
           },
-          onTapCancel: () {
-            setState(() => pressed = false);
-            if (touch) widget.onHover(false);
-          },
-          onTapUp: (_) {
-            setState(() => pressed = false);
-            widget.onTap();
-            if (touch) widget.onHover(false);
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 80),
-            padding: widget.padding,
-            decoration: BoxDecoration(
-              color: hot ? colors.blue : colors.figureFill,
-              borderRadius: BorderRadius.circular(
-                widget.fontSize > 16 ? 28 : 20,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (details) {
+              touch = details.kind != PointerDeviceKind.mouse;
+              setState(() => pressed = true);
+              if (touch) widget.onHover(true);
+            },
+            onTapCancel: () {
+              setState(() => pressed = false);
+              if (touch) widget.onHover(false);
+            },
+            onTapUp: (_) {
+              setState(() => pressed = false);
+              widget.onTap();
+              if (touch) widget.onHover(false);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 80),
+              padding: widget.padding,
+              decoration: BoxDecoration(
+                color: hot ? colors.blue : colors.figureFill,
+                borderRadius: BorderRadius.circular(
+                  widget.fontSize > 16 ? 28 : 20,
+                ),
+                border: Border.all(color: hot ? colors.blue : ink, width: 1.5),
               ),
-              border: Border.all(color: hot ? colors.blue : ink, width: 1.5),
-            ),
-            child: ExcludeSemantics(
-              child: Text(
-                widget.label,
-                maxLines: 1,
-                style: TextStyle(
-                  color: hot ? Colors.white : ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: widget.fontSize,
+              child: ExcludeSemantics(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: hot ? Colors.white : ink,
+                    fontWeight: FontWeight.w800,
+                    fontSize: widget.fontSize,
+                  ),
                 ),
               ),
             ),

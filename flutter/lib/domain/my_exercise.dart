@@ -15,7 +15,9 @@ class MyExercise {
     this.perDayOverride,
     this.gapHoursOverride,
     this.restOverride,
+    this.timedOverride,
     required this.starred,
+    this.passed = false,
   });
 
   factory MyExercise.from(
@@ -36,7 +38,13 @@ class MyExercise {
 
   /// Seconds.
   final int? restOverride;
+
+  /// Empty keeps the movement's timed default. False counts reps.
+  final bool? timedOverride;
   final bool starred;
+
+  /// The person does not want this exercise. Never set with [starred].
+  final bool passed;
 
   /// Overrides left out keep their value. Pass null to clear one.
   MyExercise copyWith({
@@ -47,9 +55,13 @@ class MyExercise {
     Object? perDayOverride = _keep,
     Object? gapHoursOverride = _keep,
     Object? restOverride = _keep,
+    Object? timedOverride = _keep,
+    bool? passed,
   }) {
     int? pick(Object? next, int? current) =>
         identical(next, _keep) ? current : next as int?;
+    bool? pickBool(Object? next, bool? current) =>
+        identical(next, _keep) ? current : next as bool?;
     return MyExercise(
       user: user,
       movementId: movementId,
@@ -59,7 +71,9 @@ class MyExercise {
       perDayOverride: pick(perDayOverride, this.perDayOverride),
       gapHoursOverride: pick(gapHoursOverride, this.gapHoursOverride),
       restOverride: pick(restOverride, this.restOverride),
+      timedOverride: pickBool(timedOverride, this.timedOverride),
       starred: starred ?? this.starred,
+      passed: passed ?? this.passed,
     );
   }
 
@@ -72,7 +86,9 @@ class MyExercise {
     'perDayOverride': perDayOverride,
     'gapHoursOverride': gapHoursOverride,
     'restOverride': restOverride,
+    'timedOverride': timedOverride,
     'starred': starred,
+    'passed': passed,
   };
 
   factory MyExercise.fromJson(Map<String, dynamic> json) {
@@ -85,7 +101,9 @@ class MyExercise {
       perDayOverride: json['perDayOverride'] as int?,
       gapHoursOverride: json['gapHoursOverride'] as int?,
       restOverride: json['restOverride'] as int?,
+      timedOverride: json['timedOverride'] as bool?,
       starred: json['starred'] as bool? ?? false,
+      passed: json['passed'] as bool? ?? false,
     );
   }
 }

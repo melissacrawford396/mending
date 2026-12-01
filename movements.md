@@ -10,3 +10,11 @@ Each movement has an `id`, like `toe-flex`. Visuals, your exercises, the log, an
 A missing optional field falls back to a default. A field the app does not know is ignored. `flutter test` checks that ids are unique and every reference points at a real movement.
 
 The first five movements are starred on first launch. That list is `starterMovementIds` in `flutter/lib/data/catalog.dart`.
+
+Exercises added on the phone stay on the device. Advanced, then Export added exercises, shares `mending-exercises.zip`. From the repo root:
+
+```bash
+python3 scripts/import-exercises.py ~/Downloads/mending-exercises.zip
+```
+
+That writes the new movements into the catalog files above, copies the photo or video into `visuals/`, and lists a new video in `flutter/pubspec.yaml`. Run it instead of editing the JSON by hand. It does not star the movement for a fresh install.

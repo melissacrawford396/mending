@@ -7,6 +7,7 @@ import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
 import '../domain/readiness.dart';
 import '../state/mending_scope.dart';
+import 'add_exercise_page.dart';
 import 'body_area_icon.dart';
 import 'movement_page.dart';
 import 'theme.dart';
@@ -157,22 +158,21 @@ class _WorkingPageState extends State<WorkingPage> {
           .compareTo(model.catalog.indexOf(b.movement.id)),
     );
 
-    if (ready.isEmpty && waiting.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            'Nothing starred yet. Choose a body area and star a movement.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.mending.ink, fontSize: 16),
-          ),
-        ),
-      );
-    }
+    final empty = ready.isEmpty && waiting.isEmpty;
 
     return ListView(
+      key: const Key('working-list'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        if (empty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+            child: Text(
+              'Nothing starred yet. Choose a body area and star a movement.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.mending.ink, fontSize: 16),
+            ),
+          ),
         if (ready.isNotEmpty) ...[
           const _SectionTitle('Ready'),
           for (final row in ready) _AnimatedWorkTile(row: row),
@@ -185,7 +185,61 @@ class _WorkingPageState extends State<WorkingPage> {
               row: row,
             ),
         ],
+        const _AddExerciseButton(),
       ],
+    );
+  }
+}
+
+class _AddExerciseButton extends StatelessWidget {
+  const _AddExerciseButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Center(
+        child: InkWell(
+          key: const Key('add-exercise'),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AddExercisePage()),
+            );
+          },
+          customBorder: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.mending.blue,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      Icons.add,
+                      color: context.mending.isDark ? mendingInk : Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Add exercise',
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -391,7 +445,7 @@ class _WorkTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${row.movement.area.label} · ${prescription(sets, reps, cooldown, seconds: row.movement.timed)}',
+                        '${row.movement.area.label} · ${prescription(sets, reps, cooldown, seconds: effectiveTimed(row.movement, row.exercise))}',
                         style: TextStyle(
                           color: context.mending.ink.withValues(alpha: 0.72),
                           fontSize: 13,

@@ -80,9 +80,15 @@ int setCap(MovementType type) =>
 int effectiveSets(MovementType type, MyExercise? exercise) =>
     (exercise?.setsOverride ?? type.defaultSets).clamp(1, setCap(type));
 
+/// The movement default, unless this exercise chose time or counts.
+bool effectiveTimed(MovementType type, MyExercise? exercise) =>
+    exercise?.timedOverride ?? type.timed;
+
 int effectiveReps(MovementType type, MyExercise? exercise) {
   final value = exercise?.repsOverride ?? type.defaultReps;
-  if (type.timed) return value.clamp(minHoldSeconds, maxHoldSeconds);
+  if (effectiveTimed(type, exercise)) {
+    return value.clamp(minHoldSeconds, maxHoldSeconds);
+  }
   return value.clamp(1, maxReps);
 }
 

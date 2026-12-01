@@ -65,6 +65,27 @@ class MovementCatalog {
     }
     return MovementVisual(movementId: id);
   }
+
+  /// Appends movements whose ids are not already here. A bundled id keeps
+  /// its bundled record and visual, so a ported exercise is not listed twice.
+  MovementCatalog mergeAdded(
+    List<MovementType> added,
+    List<MovementVisual> addedVisuals,
+  ) {
+    final taken = {for (final movement in movements) movement.id};
+    return MovementCatalog(
+      movements: [
+        ...movements,
+        for (final movement in added)
+          if (!taken.contains(movement.id)) movement,
+      ],
+      visuals: [
+        ...visuals,
+        for (final visual in addedVisuals)
+          if (!taken.contains(visual.movementId)) visual,
+      ],
+    );
+  }
 }
 
 void _checkVersion(Map<String, dynamic> json) {

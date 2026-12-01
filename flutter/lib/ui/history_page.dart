@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../domain/completion.dart';
+import '../domain/effective.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart';
 import '../state/app_model.dart';
@@ -78,16 +79,13 @@ class HistoryPage extends StatefulWidget {
 }
 
 class _Choice {
-  const _Choice.all() : deleted = false, movementId = null;
-  const _Choice.deleted() : deleted = true, movementId = null;
-  const _Choice.exercise(this.movementId) : deleted = false;
+  const _Choice.all() : movementId = null;
+  const _Choice.exercise(this.movementId);
 
-  final bool deleted;
   final String? movementId;
 }
 
 class _HistoryPageState extends State<HistoryPage> {
-  var _showDeleted = false;
   String? _movementId;
 
   Future<void> _pick(AppModel model) async {
@@ -105,22 +103,15 @@ class _HistoryPageState extends State<HistoryPage> {
                 _choiceTile(
                   key: const Key('history-choice-all'),
                   title: 'All exercises',
-                  selected: !_showDeleted && _movementId == null,
+                  selected: _movementId == null,
                   onTap: () => Navigator.of(context).pop(const _Choice.all()),
-                ),
-                _choiceTile(
-                  key: const Key('history-choice-deleted'),
-                  title: 'Recently deleted',
-                  selected: _showDeleted,
-                  onTap: () =>
-                      Navigator.of(context).pop(const _Choice.deleted()),
                 ),
                 const Divider(),
                 for (final movement in model.catalog.movements)
                   _choiceTile(
                     key: Key('history-choice-${movement.id}'),
                     title: movement.name,
-                    selected: !_showDeleted && _movementId == movement.id,
+                    selected: _movementId == movement.id,
                     onTap: () => Navigator.of(
                       context,
                     ).pop(_Choice.exercise(movement.id)),
@@ -132,18 +123,13 @@ class _HistoryPageState extends State<HistoryPage> {
       },
     );
     if (choice == null || !mounted) return;
-    setState(() {
-      _showDeleted = choice.deleted;
-      _movementId = choice.movementId;
-    });
+    setState(() => _movementId = choice.movementId);
   }
 
   @override
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
-    final label = _showDeleted
-        ? 'Recently deleted'
-        : _movementId == null
+    final label = _movementId == null
         ? 'All exercises'
         : model.catalog.find(_movementId!)?.name ?? _movementId!;
     return Column(
@@ -162,14 +148,12 @@ class _HistoryPageState extends State<HistoryPage> {
           ),
         ),
         Expanded(
-          child: _showDeleted
-              ? _DeletedList(model: model)
-              : _HistoryCalendar(
-                  today: model.now(),
-                  byDay: _byDay(model.completions, movementId: _movementId),
-                  byArea: _movementId == null,
-                  onDay: _openDay,
-                ),
+          child: _HistoryCalendar(
+            today: model.now(),
+            byDay: _byDay(model.completions, movementId: _movementId),
+            byArea: _movementId == null,
+            onDay: _openDay,
+          ),
         ),
       ],
     );
@@ -200,48 +184,6 @@ Widget _choiceTile({
     trailing: selected ? const Icon(Icons.check, color: mendingBlue) : null,
     onTap: onTap,
   );
-}
-
-class _DeletedList extends StatelessWidget {
-  const _DeletedList({required this.model});
-
-  final AppModel model;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = [
-      for (final row in model.deleted)
-        if (row.completion.user == currentUser) row,
-    ]..sort((a, b) => b.deletedAt.compareTo(a.deletedAt));
-    if (rows.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Nothing deleted in the last 7 days.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: mendingInk, fontSize: 16),
-          ),
-        ),
-      );
-    }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-      children: [
-        for (final row in rows)
-          ListTile(
-            title: Text(_movementName(model, row.completion.movementId)),
-            subtitle: Text(
-              '${shortDate(row.completion.completedAt)} · ${setsRepsLabel(row.completion.setReps, seconds: model.catalog.find(row.completion.movementId)?.timed ?? false)}',
-            ),
-            trailing: TextButton(
-              onPressed: () => model.restoreCompletion(row.completion.id),
-              child: const Text('Restore'),
-            ),
-          ),
-      ],
-    );
-  }
 }
 
 /// The sessions on [day], each circle large enough to select on its own.
@@ -318,7 +260,12 @@ class _DaySession extends StatelessWidget {
                   Text(
                     setsRepsLabel(
                       row.setReps,
-                      seconds: movement?.timed ?? false,
+                      seconds: movement == null
+                          ? false
+                          : effectiveTimed(
+                              movement,
+                              model.findExercise(row.movementId),
+                            ),
                     ),
                     style: TextStyle(color: mendingInk.withValues(alpha: 0.72)),
                   ),

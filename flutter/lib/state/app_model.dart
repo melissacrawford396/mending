@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/catalog.dart';
+import '../data/custom_catalog.dart';
 import '../data/store.dart';
 import '../domain/completion.dart';
+import '../domain/exercise_bundle.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart' as prompt;
@@ -11,17 +13,28 @@ import '../domain/review_row.dart';
 class AppModel extends ChangeNotifier {
   AppModel({
     required this.store,
-    required this.catalog,
+    required MovementCatalog catalog,
+    CustomCatalogStore? customCatalog,
     DateTime Function()? now,
-  }) : now = now ?? DateTime.now;
+  }) : bundled = catalog,
+       catalog = catalog,
+       customCatalog = customCatalog ?? MemoryCustomCatalogStore(),
+       now = now ?? DateTime.now;
 
   final MendingStore store;
-  final MovementCatalog catalog;
+
+  /// The catalog shipped with the app. Added exercises are merged onto it.
+  final MovementCatalog bundled;
+
+  /// Bundled movements plus exercises added on this device.
+  MovementCatalog catalog;
+  final CustomCatalogStore customCatalog;
   DateTime Function() now;
 
   List<MyExercise> exercises = [];
   List<Completion> completions = [];
   List<DeletedCompletion> deleted = [];
+  List<DeletedCustomExercise> deletedExercises = [];
   List<ReviewRow> reviews = [];
   String? skippedReviewSession;
   var use24Hour = true;
@@ -68,7 +81,89 @@ class AppModel extends ChangeNotifier {
         reviews: reviews,
       );
     }
+    await customCatalog.purgeTrash(now());
+    await _reloadCatalog();
     notifyListeners();
+  }
+
+  Future<void> _reloadCatalog() async {
+    final added = await customCatalog.load();
+    catalog = bundled.mergeAdded(added.movements, added.visuals);
+    deletedExercises = await customCatalog.loadTrash();
+  }
+
+  /// Bundled ids plus added exercises, including ones still in Trash.
+  Set<String> takenMovementIds() {
+    return {
+      for (final movement in catalog.movements) movement.id,
+      for (final row in deletedExercises) row.movement.id,
+    };
+  }
+
+  /// True when [id] was added on this device and is not a bundled movement.
+  bool isAddedExercise(String id) {
+    return bundled.find(id) == null && catalog.find(id) != null;
+  }
+
+  /// Saves [movement] on this device and stars it. A photo or video at
+  /// [mediaPath] is copied into app storage. [mediaKind] is `image` or `video`.
+  Future<void> addExercise(
+    MovementType movement, {
+    String? mediaPath,
+    String? mediaKind,
+  }) async {
+    await customCatalog.save(
+      movement,
+      mediaPath: mediaPath,
+      mediaKind: mediaKind,
+    );
+    await _reloadCatalog();
+    await setStarred(movement, true);
+  }
+
+  /// Moves an added exercise into Trash. A bundled id is left alone.
+  Future<void> deleteExercise(String id) async {
+    if (bundled.find(id) != null) return;
+    final movement = catalog.find(id);
+    if (movement == null) return;
+    final exercise = findExercise(id) ?? MyExercise.from(movement);
+    await customCatalog.moveToTrash(movement, exercise, now());
+    exercises = [
+      for (final row in exercises)
+        if (row.movementId != id) row,
+    ];
+    await store.saveExercises(exercises);
+    await _reloadCatalog();
+    notifyListeners();
+  }
+
+  /// Puts a trashed exercise back, including its star and overrides.
+  Future<void> restoreExercise(String id) async {
+    final exercise = await customCatalog.restore(id);
+    if (exercise == null) return;
+    final next = [...exercises];
+    final index = next.indexWhere(
+      (row) =>
+          row.user == exercise.user && row.movementId == exercise.movementId,
+    );
+    if (index < 0) {
+      next.add(exercise);
+    } else {
+      next[index] = exercise;
+    }
+    exercises = next;
+    await store.saveExercises(exercises);
+    await _reloadCatalog();
+    notifyListeners();
+  }
+
+  /// Zip of exercises added on this device, for the import script.
+  Future<Uint8List> addedExercisesZip() async {
+    final added = await customCatalog.load();
+    return exerciseBundleZip(
+      movements: added.movements,
+      media: await customCatalog.exportMedia(),
+    );
   }
 
   /// Different local days that have a completion.
@@ -132,7 +227,20 @@ class AppModel extends ChangeNotifier {
   }
 
   Future<void> setStarred(MovementType movement, bool starred) async {
-    await updateExercise(movement, (row) => row.copyWith(starred: starred));
+    await updateExercise(
+      movement,
+      (row) =>
+          row.copyWith(starred: starred, passed: starred ? false : row.passed),
+    );
+  }
+
+  /// Marks that this person does not want [movement]. Passing clears the star.
+  Future<void> setPassed(MovementType movement, bool passed) async {
+    await updateExercise(
+      movement,
+      (row) =>
+          row.copyWith(passed: passed, starred: passed ? false : row.starred),
+    );
   }
 
   Future<void> updateExercise(
@@ -222,7 +330,7 @@ class AppModel extends ChangeNotifier {
     );
   }
 
-  /// Drops sessions that have been in Recently deleted for more than 7 days.
+  /// Drops sessions that have been in Trash for more than 7 days.
   Future<void> purgeDeleted() async {
     final kept = keptDeleted(deleted, now());
     if (kept.length == deleted.length) return;

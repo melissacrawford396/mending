@@ -9,6 +9,7 @@ import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
+import 'package:mending/ui/area_movements.dart';
 import 'package:mending/ui/body_area_icon.dart';
 import 'package:mending/ui/body_figure.dart';
 import 'package:mending/ui/movement_visual_view.dart';
@@ -93,10 +94,37 @@ void main() {
     expect(model.completions.single.reps, 10);
     expect(find.text('Arch roll done'), findsOneWidget);
     expect(find.text('Back to list'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.tap(find.text('Back to list'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 4500));
     expect(find.text('Ready in 1d 18h'), findsWidgets);
+  });
+
+  testWidgets('the check mark returns on its own after five seconds', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.text('Arch roll'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.scrollUntilVisible(
+      find.text('Mark done'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Mark done'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Done'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Arch roll done'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Arch roll done'), findsNothing);
+    expect(find.text('Back to list'), findsNothing);
   });
 
   Future<void> openMovement(WidgetTester tester, String name) async {
@@ -166,6 +194,37 @@ void main() {
     await tester.drag(list, const Offset(0, 4000));
     expect(position.pixels, closeTo(position.minScrollExtent - limit, 1));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('the working list springs back after a pull past the end', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(390, 480));
+    expect(find.byType(StretchingOverscrollIndicator), findsNothing);
+    final scrollable = find.descendant(
+      of: find.byKey(const Key('working-list')),
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(scrollable).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    final gesture = await tester.startGesture(tester.getCenter(scrollable));
+    // The first move has to clear the touch slop or the list never takes the drag.
+    await gesture.moveBy(const Offset(0, -20));
+    await gesture.moveBy(const Offset(0, -1980));
+    final limit =
+        position.viewportDimension *
+        LimitedBouncingScrollPhysics.overscrollFraction;
+    final held = position.pixels;
+    expect(held, greaterThan(position.maxScrollExtent));
+    expect(held, lessThanOrEqualTo(position.maxScrollExtent + limit + 1));
+    await gesture.up();
+    // The release frame samples the spring at t = 0, still where the finger
+    // left it. The next frame is already on the way back.
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(position.pixels, lessThan(held - 8));
+    await tester.pumpAndSettle();
+    expect(position.pixels, closeTo(position.maxScrollExtent, 0.5));
   });
 
   testWidgets('cooldown steps from every 7 days down to 3x a day', (
@@ -317,13 +376,60 @@ void main() {
     expect(find.text('Left side'), findsOneWidget);
     expect(find.textContaining('Keep the knee bent'), findsOneWidget);
     expect(find.text('Set 1 of 8'), findsNothing);
-    expect(find.text('Do 10 reps'), findsOneWidget);
+    expect(find.text('Hold 10 s'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('set-done')));
     await tester.pump();
     expect(find.text('Rest'), findsNothing);
     expect(find.text('Knee circle'), findsOneWidget);
     expect(find.text('Left side'), findsOneWidget);
+  });
+
+  testWidgets('turning time off counts reps', (tester) async {
+    await start(tester, size: const Size(390, 1600));
+    await openMovement(tester, 'Toe flex');
+    await scrollTo(tester, find.byKey(const Key('exercise-timed')));
+    await tester.tap(find.byKey(const Key('exercise-timed')));
+    await tester.pump();
+    expect(find.text('Reps'), findsOneWidget);
+
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Do 10 reps'), findsOneWidget);
+    expect(find.byKey(const Key('set-ready')), findsNothing);
+  });
+
+  testWidgets('a finished hold marks the screen and shifts Done', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await openMovement(tester, 'Ankle stretch');
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('set-ready')), findsNothing);
+
+    clock = clock.add(const Duration(seconds: 30));
+    await tester.pump();
+    expect(find.byKey(const Key('set-ready')), findsOneWidget);
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
+    expect(scaffold.backgroundColor, isNotNull);
+
+    Color? doneColor() {
+      final button = tester.widget<FilledButton>(
+        find.byKey(const Key('set-done')),
+      );
+      return button.style?.backgroundColor?.resolve(const <WidgetState>{});
+    }
+
+    final first = doneColor();
+    clock = clock.add(const Duration(milliseconds: 1600));
+    await tester.pump();
+    expect(doneColor(), isNot(first));
   });
 
   testWidgets('rest stays at zero, can grow by 30s, and leaving logs nothing', (
@@ -376,7 +482,18 @@ void main() {
     await tester.pageBack();
     await tester.pump();
     expect(find.text('End exercise?'), findsOneWidget);
-    await tester.tap(find.text('End'));
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('Save and finish'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const Key('session-discard')),
+      const Offset(-180, 0),
+    );
+    await tester.pump();
+    expect(find.text('Swipe left again to throw this away'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const Key('session-discard')),
+      const Offset(-180, 0),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Set 2 of 2'), findsNothing);
@@ -399,7 +516,7 @@ void main() {
     await tester.pageBack();
     await tester.pump();
     expect(find.text('Save and finish'), findsNothing);
-    await tester.tap(find.text('Keep going'));
+    await tester.tap(find.text('Cancel'));
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('set-done')));
@@ -511,10 +628,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Arch roll'), findsOneWidget);
+    expect(find.byKey(const Key('area-chip-feet')), findsOneWidget);
+    expect(find.text('Showing Feet.'), findsOneWidget);
+    expect(find.byType(BodyFigure), findsNothing);
 
-    await tester.tap(find.text('Feet'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Toe flex'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -523,12 +640,16 @@ void main() {
     await tester.pageBack();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Back'));
     await tester.pump();
     await tester.tap(find.bySemanticsLabel('Upper back'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('No movements for Upper back yet.'), findsOneWidget);
+    expect(find.text('No movements match.'), findsOneWidget);
+    expect(find.byType(BodyFigure), findsNothing);
   });
 
   Future<void> settle(WidgetTester tester) async {
@@ -538,80 +659,23 @@ void main() {
 
   Finder feet() => find.bySemanticsLabel('Feet').first;
 
-  testWidgets('a body part peeks its list without moving the body', (
+  testWidgets('opening a body part covers the figure and back returns', (
     tester,
   ) async {
     await start(tester);
     await tester.tap(find.text('Body'));
     await settle(tester);
-    final before = tester.getRect(find.byType(BodyFigure));
+    final before = tester.getSize(find.byType(BodyFigure));
 
     await tester.tap(feet());
     await settle(tester);
-    final tabs = tester.getTopLeft(find.byType(NavigationBar)).dy;
-    final header = tester.getRect(find.text('Feet'));
-    final firstRow = tester.getTopLeft(find.text('Arch roll')).dy;
-    expect(header.bottom, lessThan(tabs));
-    expect(firstRow, lessThan(tabs));
-    expect(tester.getRect(find.byType(BodyFigure)), before);
+    expect(find.byKey(const Key('area-chip-feet')), findsOneWidget);
+    expect(find.byType(BodyFigure), findsNothing);
 
-    await tester.tap(find.text('Feet'));
+    await tester.pageBack();
     await settle(tester);
-    final small = tester.getRect(find.byType(BodyFigure));
-    expect(small.height, lessThan(before.height * 0.5));
-    expect(small.topLeft.dx, lessThan(40));
-    expect(small.topLeft.dy, lessThan(before.top));
-
-    await tester.tap(find.bySemanticsLabel('Knees').first, warnIfMissed: false);
-    await settle(tester);
-    expect(find.text('Feet'), findsOneWidget);
-    expect(tester.getRect(find.byType(BodyFigure)), before);
-
-    await tester.drag(find.text('Feet'), const Offset(0, -400));
-    await settle(tester);
-    expect(
-      tester.getSize(find.byType(BodyFigure)).height,
-      closeTo(small.height, 1),
-    );
-  });
-
-  testWidgets('tapping the part again or beside the body closes the list', (
-    tester,
-  ) async {
-    await start(tester);
-    await tester.tap(find.text('Body'));
-    await settle(tester);
-
-    await tester.tap(feet());
-    await settle(tester);
-    expect(find.text('Feet'), findsOneWidget);
-    await tester.tap(feet());
-    await settle(tester);
-    expect(find.text('Feet'), findsNothing);
-
-    await tester.tap(feet());
-    await settle(tester);
-    final figure = tester.getRect(find.byType(BodyFigure));
-    await tester.tapAt(Offset(figure.left + 4, figure.center.dy));
-    await settle(tester);
-    expect(find.text('Feet'), findsNothing);
-  });
-
-  testWidgets('double-tapping a part opens the full list', (tester) async {
-    await start(tester);
-    await tester.tap(find.text('Body'));
-    await settle(tester);
-    final before = tester.getRect(find.byType(BodyFigure));
-
-    await tester.tap(feet());
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.tap(feet());
-    await settle(tester);
-    expect(find.text('Feet'), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(BodyFigure)).height,
-      lessThan(before.height * 0.5),
-    );
+    expect(find.byType(BodyFigure), findsOneWidget);
+    expect(tester.getSize(find.byType(BodyFigure)), before);
   });
 
   testWidgets('hover previews movements, starred first, and click selects', (
@@ -654,17 +718,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Click to choose'), findsNothing);
-    expect(find.byTooltip('Unstar'), findsOneWidget);
-    expect(find.byTooltip('Star'), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(BodyFigure)).height,
-      lessThan(before.height),
-    );
+    expect(find.byKey(const Key('area-chip-feet')), findsOneWidget);
+    expect(find.byType(BodyFigure), findsNothing);
+    expect(find.byTooltip('Unstar'), findsWidgets);
 
-    await tester.tap(find.byTooltip('Close'));
+    await tester.pageBack();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byTooltip('Close'), findsNothing);
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(find.byType(BodyFigure), findsOneWidget);
+    expect(tester.getSize(find.byType(BodyFigure)), before);
+    expect(
+      find.text('Point at a body part to see its movements.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Front sits above Back left of the feet, and All is centered', (
@@ -691,7 +759,7 @@ void main() {
     expect(front.right, lessThan(footLeft));
     expect(back.bottom, greaterThan(figure.center.dy));
     expect(all.center.dx, closeTo(figure.center.dx, 4));
-    expect(all.bottom, lessThan(figure.top));
+    expect(all.top, greaterThan(figure.bottom));
     expect(all.height, greaterThan(whole.height * 1.4));
   });
 
@@ -705,6 +773,8 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('All'));
     await settle(tester);
+    expect(find.byType(BodyFigure), findsNothing);
+    expect(find.text('Showing every exercise.'), findsOneWidget);
     expect(find.text('Arch roll'), findsOneWidget);
     expect(find.text('Small shoulder circles'), findsOneWidget);
     expect(find.byKey(const Key('movement-search')), findsOneWidget);
@@ -727,6 +797,116 @@ void main() {
     expect(find.text('Arch roll'), findsOneWidget);
     expect(find.text('Small shoulder circles'), findsOneWidget);
     expect(find.text('No movements match.'), findsNothing);
+  });
+
+  testWidgets('the search button and handle open every exercise', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Body'));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('body-search')));
+    await settle(tester);
+    expect(find.byType(BodyFigure), findsNothing);
+    expect(find.text('Arch roll'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('movement-search')))
+          .focusNode
+          ?.hasFocus,
+      isTrue,
+    );
+
+    await tester.pageBack();
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('exercise-handle')));
+    await settle(tester);
+    expect(find.byType(BodyFigure), findsNothing);
+    expect(find.byKey(const Key('area-chip-feet')), findsNothing);
+  });
+
+  testWidgets('a starred row is green, a passed row is grey, and filters mix', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Body'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('All'));
+    await settle(tester);
+
+    ListTile tile(String name) =>
+        tester.widget<ListTile>(find.widgetWithText(ListTile, name));
+    final liked = movementMarkColor(
+      tester.element(find.text('Toe flex')),
+      starred: true,
+      passed: false,
+    );
+    final skipped = movementMarkColor(
+      tester.element(find.text('Toe flex')),
+      starred: false,
+      passed: true,
+    );
+    expect(tile('Toe flex').tileColor, liked);
+    final list = find.descendant(
+      of: find.byKey(const Key('exercise-list')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Arch dome'),
+      300,
+      scrollable: list,
+    );
+    expect(tile('Arch dome').tileColor, isNull);
+    await tester.scrollUntilVisible(
+      find.text('Arch roll'),
+      300,
+      scrollable: list,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Arch roll'),
+        matching: find.byTooltip('Pass'),
+      ),
+    );
+    await tester.pump();
+    expect(tile('Arch roll').tileColor, skipped);
+    expect(find.text('Passed. It is grey and off Working.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('exercise-filter')));
+    await tester.pumpAndSettle();
+    final filters = find.descendant(
+      of: find.byKey(const Key('exercise-filter-list')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.tap(find.byKey(const Key('filter-area-shoulders')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('filter-area-feet')),
+      200,
+      scrollable: filters,
+    );
+    await tester.tap(find.byKey(const Key('filter-area-feet')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('filter-mark-starred')),
+      200,
+      scrollable: filters,
+    );
+    await tester.tap(find.byKey(const Key('filter-mark-starred')));
+    await tester.pump();
+    Navigator.of(
+      tester.element(find.byKey(const Key('exercise-filter'))),
+    ).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Toe flex'), findsOneWidget);
+    expect(find.text('Small shoulder circles'), findsOneWidget);
+    expect(find.text('Arch roll'), findsNothing);
+    expect(find.text('Arch dome'), findsNothing);
+    expect(find.byKey(const Key('area-chip-feet')), findsOneWidget);
+    expect(find.byKey(const Key('area-chip-shoulders')), findsOneWidget);
   });
 
   testWidgets('hovering All does not preview the catalog', (tester) async {

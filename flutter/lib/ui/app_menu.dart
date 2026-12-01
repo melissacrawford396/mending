@@ -6,6 +6,7 @@ import 'login_page.dart';
 import 'profile_page.dart';
 import 'share_export.dart';
 import 'theme.dart';
+import 'trash_page.dart';
 
 class AppMenuButton extends StatefulWidget {
   const AppMenuButton({super.key});
@@ -130,7 +131,7 @@ class _AppMenuState extends State<_AppMenu> {
                   ),
                   onTap: () => setState(() => _advanced = !_advanced),
                 ),
-                if (_advanced)
+                if (_advanced) ...[
                   ListTile(
                     key: const Key('menu-export'),
                     contentPadding: const EdgeInsets.only(left: 32, right: 16),
@@ -144,6 +145,41 @@ class _AppMenuState extends State<_AppMenu> {
                       shareExport(json);
                     },
                   ),
+                  ListTile(
+                    key: const Key('menu-export-exercises'),
+                    contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                    title: Text(
+                      'Export added exercises',
+                      style: TextStyle(color: ink),
+                    ),
+                    onTap: () async {
+                      final bytes = await model.addedExercisesZip();
+                      if (!mounted) return;
+                      widget.onClose();
+                      await shareExerciseBundle(bytes);
+                    },
+                  ),
+                  Tooltip(
+                    message: 'Open Trash',
+                    child: ListTile(
+                      key: const Key('menu-trash'),
+                      contentPadding: const EdgeInsets.only(
+                        left: 32,
+                        right: 16,
+                      ),
+                      title: Text('Trash', style: TextStyle(color: ink)),
+                      onTap: () {
+                        final navigator = Navigator.of(context);
+                        widget.onClose();
+                        navigator.push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const TrashPage(),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
                 ListTile(
                   key: const Key('menu-log-out'),
                   title: Text('Log out', style: TextStyle(color: ink)),

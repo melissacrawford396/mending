@@ -1,6 +1,11 @@
+import 'dart:io';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'data/catalog_source.dart';
+import 'data/custom_catalog.dart';
 import 'data/store.dart';
 import 'state/app_model.dart';
 import 'state/mending_scope.dart';
@@ -11,7 +16,14 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final catalog = await AssetCatalogSource().load();
-  final model = AppModel(store: PrefsMendingStore(), catalog: catalog);
+  final docs = await getApplicationDocumentsDirectory();
+  final model = AppModel(
+    store: PrefsMendingStore(),
+    catalog: catalog,
+    customCatalog: FileCustomCatalogStore(
+      Directory('${docs.path}/custom-exercises'),
+    ),
+  );
   await model.load();
   runApp(MendingApp(model: model));
 }
@@ -52,10 +64,23 @@ class MendingApp extends StatelessWidget {
 }
 
 /// Slides past the end, then stops. The slack is a tenth of the screen.
+/// Letting go starts back toward the edge on the next frame.
 class LimitedBouncingScrollPhysics extends BouncingScrollPhysics {
   const LimitedBouncingScrollPhysics({super.parent});
 
   static const overscrollFraction = 0.10;
+
+  /// Stiff enough that a release is moving on the next frame, and damped so
+  /// it settles on the edge instead of bouncing past it.
+  static final SpringDescription returnSpring =
+      SpringDescription.withDampingRatio(
+        mass: 0.25,
+        stiffness: 400,
+        ratio: 1.05,
+      );
+
+  @override
+  SpringDescription get spring => returnSpring;
 
   @override
   LimitedBouncingScrollPhysics applyTo(ScrollPhysics? ancestor) {
@@ -76,6 +101,37 @@ class LimitedBouncingScrollPhysics extends BouncingScrollPhysics {
     if (value < min && min < position.pixels) return value - min;
     if (position.pixels < max && max < value) return value - max;
     return 0.0;
+  }
+
+  /// Already past an edge. Spring straight back, and do not keep traveling
+  /// further out — that hold is what makes the release look stuck.
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    final tolerance = toleranceFor(position);
+    if (position.pixels < position.minScrollExtent) {
+      final overscroll = position.minScrollExtent - position.pixels;
+      return ScrollSpringSimulation(
+        spring,
+        position.pixels,
+        position.minScrollExtent,
+        math.max(velocity, overscroll * 12),
+        tolerance: tolerance,
+      );
+    }
+    if (position.pixels > position.maxScrollExtent) {
+      final overscroll = position.pixels - position.maxScrollExtent;
+      return ScrollSpringSimulation(
+        spring,
+        position.pixels,
+        position.maxScrollExtent,
+        math.min(velocity, -overscroll * 12),
+        tolerance: tolerance,
+      );
+    }
+    return super.createBallisticSimulation(position, velocity);
   }
 }
 

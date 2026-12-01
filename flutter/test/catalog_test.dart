@@ -66,8 +66,8 @@ void main() {
         inInclusiveRange(1, movement.timed ? maxHoldSeconds : maxReps),
         reason: reason,
       );
+      expect(movement.timed, isTrue, reason: reason);
       if (movement.id == 'ankle-stretch') {
-        expect(movement.timed, isTrue);
         expect(movement.defaultReps, 30);
       }
       expect(

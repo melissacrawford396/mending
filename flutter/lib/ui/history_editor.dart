@@ -49,10 +49,14 @@ class _HistoryEditorState extends State<_HistoryEditor> {
     final local = widget.completion.completedAt.toLocal();
     _date = DateTime(local.year, local.month, local.day);
     _time = TimeOfDay(hour: local.hour, minute: local.minute);
-    final movement = MendingScope.of(
-      context,
-    ).catalog.find(widget.completion.movementId);
-    _timed = movement?.timed ?? false;
+    final model = MendingScope.of(context);
+    final movement = model.catalog.find(widget.completion.movementId);
+    _timed = movement == null
+        ? false
+        : effectiveTimed(
+            movement,
+            model.findExercise(widget.completion.movementId),
+          );
     _name = movement?.name ?? widget.completion.movementId;
     final count = widget.completion.setReps.isEmpty
         ? widget.completion.reps
@@ -124,9 +128,7 @@ class _HistoryEditorState extends State<_HistoryEditor> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete this exercise?'),
-        content: const Text(
-          'You can restore it from Recently deleted for 7 days.',
-        ),
+        content: const Text('You can restore it from Trash for 7 days.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
