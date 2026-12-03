@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/completion.dart';
+import '../domain/hold_look.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_row.dart';
 
@@ -19,7 +20,9 @@ class StoreData {
     required this.skippedReviewSession,
     this.use24Hour = true,
     this.darkMode = false,
+    this.vibrate = true,
     this.signedIn = true,
+    this.hold = const HoldSettings(),
   });
 
   static const empty = StoreData(
@@ -38,7 +41,13 @@ class StoreData {
   final String? skippedReviewSession;
   final bool use24Hour;
   final bool darkMode;
+
+  /// Buzz the phone when a hold timer finishes.
+  final bool vibrate;
   final bool signedIn;
+
+  /// Blink speeds and any chosen colors for a finished hold.
+  final HoldSettings hold;
 
   StoreData copyWith({
     bool? initialized,
@@ -49,7 +58,9 @@ class StoreData {
     Object? skippedReviewSession = _keep,
     bool? use24Hour,
     bool? darkMode,
+    bool? vibrate,
     bool? signedIn,
+    HoldSettings? hold,
   }) {
     return StoreData(
       initialized: initialized ?? this.initialized,
@@ -62,7 +73,9 @@ class StoreData {
           : skippedReviewSession as String?,
       use24Hour: use24Hour ?? this.use24Hour,
       darkMode: darkMode ?? this.darkMode,
+      vibrate: vibrate ?? this.vibrate,
       signedIn: signedIn ?? this.signedIn,
+      hold: hold ?? this.hold,
     );
   }
 
@@ -76,7 +89,9 @@ class StoreData {
     'skippedReviewSession': skippedReviewSession,
     'use24Hour': use24Hour,
     'darkMode': darkMode,
+    'vibrate': vibrate,
     'signedIn': signedIn,
+    'hold': hold.toJson(),
   };
 
   factory StoreData.fromJson(Map<String, dynamic> raw) {
@@ -90,7 +105,9 @@ class StoreData {
       skippedReviewSession: json['skippedReviewSession'] as String?,
       use24Hour: json['use24Hour'] as bool? ?? true,
       darkMode: json['darkMode'] as bool? ?? false,
+      vibrate: json['vibrate'] as bool? ?? true,
       signedIn: json['signedIn'] as bool? ?? true,
+      hold: HoldSettings.fromJson(json['hold']),
     );
   }
 }
@@ -168,7 +185,9 @@ abstract class MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
+    required bool vibrate,
     required bool signedIn,
+    required HoldSettings hold,
   });
 }
 
@@ -229,13 +248,17 @@ class MemoryMendingStore implements MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
+    required bool vibrate,
     required bool signedIn,
+    required HoldSettings hold,
   }) async {
     _guard();
     _cache = _cache.copyWith(
       use24Hour: use24Hour,
       darkMode: darkMode,
+      vibrate: vibrate,
       signedIn: signedIn,
+      hold: hold,
     );
   }
 
@@ -256,7 +279,9 @@ StoreData _copy(StoreData data) {
     skippedReviewSession: data.skippedReviewSession,
     use24Hour: data.use24Hour,
     darkMode: data.darkMode,
+    vibrate: data.vibrate,
     signedIn: data.signedIn,
+    hold: data.hold,
   );
 }
 
@@ -333,13 +358,17 @@ class PrefsMendingStore implements MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
+    required bool vibrate,
     required bool signedIn,
+    required HoldSettings hold,
   }) async {
     _guard();
     _cache = _cache.copyWith(
       use24Hour: use24Hour,
       darkMode: darkMode,
+      vibrate: vibrate,
       signedIn: signedIn,
+      hold: hold,
     );
     await _write();
   }

@@ -178,6 +178,30 @@ void main() {
     );
     expect(isReady(tue(15), [mon(21)], daily), isTrue);
     expect(isReady(tue(4), [mon(21)], daily), isFalse);
+    expect(
+      cooldownProgress(
+        now: mon(21),
+        completedTimes: [mon(21)],
+        cooldown: daily,
+      ),
+      0,
+    );
+    expect(
+      cooldownProgress(now: tue(6), completedTimes: [mon(21)], cooldown: daily),
+      closeTo(0.5, 0.001),
+    );
+    expect(
+      cooldownProgress(
+        now: tue(15),
+        completedTimes: [mon(21)],
+        cooldown: daily,
+      ),
+      1,
+    );
+    expect(
+      cooldownProgress(now: wed(8), completedTimes: const [], cooldown: daily),
+      1,
+    );
   });
 
   test('every 2 days waits 42 hours from the last completion', () {

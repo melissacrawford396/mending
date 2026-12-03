@@ -404,9 +404,21 @@ class _WorkTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final model = MendingScope.of(context);
     final sets = effectiveSets(row.movement, row.exercise);
     final reps = effectiveReps(row.movement, row.exercise);
     final cooldown = effectiveCooldown(row.movement, row.exercise);
+    final reveal = done || row.status.ready
+        ? 1.0
+        : cooldownProgress(
+            now: model.now(),
+            completedTimes: completionTimes(
+              model.completions,
+              currentUser,
+              row.movement.id,
+            ),
+            cooldown: cooldown,
+          );
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -429,7 +441,7 @@ class _WorkTile extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                BodyAreaIcon(area: row.movement.area, size: 64),
+                BodyAreaIcon(area: row.movement.area, size: 64, reveal: reveal),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

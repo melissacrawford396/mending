@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../domain/body_area.dart';
 import '../domain/effective.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
@@ -60,18 +63,56 @@ class MovementPage extends StatelessWidget {
     final rest = effectiveRest(movement, exercise);
     final cooldown = effectiveCooldown(movement, exercise);
     final defaults = effectiveCooldown(movement, null);
-    final status = exerciseStatus(
-      now: model.now(),
-      completedTimes: completionTimes(
-        model.completions,
-        currentUser,
-        movement.id,
-      ),
-      cooldown: cooldown,
+    final completed = completionTimes(
+      model.completions,
+      currentUser,
+      movement.id,
     );
+    final customized =
+        exercise.setsOverride != null ||
+        exercise.repsOverride != null ||
+        exercise.timedOverride != null ||
+        exercise.restOverride != null ||
+        exercise.cooldownOverride != null ||
+        exercise.perDayOverride != null ||
+        exercise.gapHoursOverride != null;
 
     void update(MyExercise Function(MyExercise row) change) =>
         model.updateExercise(movement, change);
+
+    Future<void> revertDefaults() async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: const Text(
+            'Are you sure you want to apply defaults for this exercise?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              key: const Key('revert-defaults-confirm'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Revert'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+      update(
+        (row) => row.copyWith(
+          setsOverride: null,
+          repsOverride: null,
+          timedOverride: null,
+          restOverride: null,
+          cooldownOverride: null,
+          perDayOverride: null,
+          gapHoursOverride: null,
+        ),
+      );
+    }
 
     void setTimed(bool value) {
       final converted = value
@@ -101,11 +142,23 @@ class MovementPage extends StatelessWidget {
       );
     }
 
+    final titleSize = _exerciseTitleSize(MediaQuery.sizeOf(context).width);
     return Scaffold(
       appBar: AppBar(
-        title: Text(movement.name),
+        leadingWidth: 96,
+        leading: Row(
+          children: [
+            const BackButton(),
+            _LiveCooldownIcon(
+              area: movement.area,
+              size: 32,
+              completedTimes: completed,
+              cooldown: cooldown,
+              now: model.now,
+            ),
+          ],
+        ),
         actions: [
-          BodyAreaIcon(area: movement.area, size: 32),
           if (model.isAddedExercise(movement.id))
             IconButton(
               key: const Key('delete-exercise'),
@@ -151,6 +204,17 @@ class MovementPage extends StatelessWidget {
         children: [
           MovementVisualView(visual: model.catalog.visualFor(movement.id)),
           const SizedBox(height: 16),
+          Text(
+            movement.name,
+            key: const Key('exercise-title'),
+            style: TextStyle(
+              color: context.mending.ink,
+              fontSize: titleSize,
+              fontWeight: FontWeight.w800,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 16),
           FilledButton.icon(
             key: const Key('start-exercise'),
             onPressed: () => Navigator.of(context).push(
@@ -189,14 +253,12 @@ class MovementPage extends StatelessWidget {
             ),
             canRemove: sets > 1,
             canAdd: sets < setCap(movement),
-            overridden: exercise.setsOverride != null,
             addKey: const Key('sets-add'),
             onChanged: (delta) => update(
               (row) => row.copyWith(
                 setsOverride: _override(sets + delta, movement.defaultSets),
               ),
             ),
-            onReset: () => update((row) => row.copyWith(setsOverride: null)),
           ),
           SwitchListTile(
             key: const Key('exercise-timed'),
@@ -229,7 +291,6 @@ class MovementPage extends StatelessWidget {
                   ),
             canRemove: timed ? reps > minHoldSeconds : reps > 1,
             canAdd: timed ? reps < maxHoldSeconds : reps < maxReps,
-            overridden: exercise.repsOverride != null,
             addKey: const Key('reps-add'),
             onChanged: (delta) => update(
               (row) => row.copyWith(
@@ -244,14 +305,12 @@ class MovementPage extends StatelessWidget {
                 ),
               ),
             ),
-            onReset: () => update((row) => row.copyWith(repsOverride: null)),
           ),
           _CountRow(
             label: 'Rest',
             value: _ValueText(restLabel(rest)),
             canRemove: rest > 0,
             canAdd: rest < maxRestSeconds,
-            overridden: exercise.restOverride != null,
             addKey: const Key('rest-add'),
             onChanged: (delta) => update(
               (row) => row.copyWith(
@@ -261,26 +320,15 @@ class MovementPage extends StatelessWidget {
                 ),
               ),
             ),
-            onReset: () => update((row) => row.copyWith(restOverride: null)),
           ),
           _CountRow(
             label: 'Cooldown',
             value: _ValueText(cooldown.frequency),
             canRemove: cooldown.step > 0,
             canAdd: cooldown.step < Cooldown.lastStep,
-            overridden:
-                exercise.cooldownOverride != null ||
-                exercise.perDayOverride != null,
             addKey: const Key('cooldown-add'),
             removeKey: const Key('cooldown-remove'),
             onChanged: (delta) => setCooldown(cooldown.step + delta),
-            onReset: () => update(
-              (row) => row.copyWith(
-                cooldownOverride: null,
-                perDayOverride: null,
-                gapHoursOverride: null,
-              ),
-            ),
           ),
           _CountRow(
             label: 'Gap',
@@ -289,7 +337,6 @@ class MovementPage extends StatelessWidget {
             canAdd:
                 cooldown.gapHours <
                 maxGapHoursFor(cooldown.days, cooldown.perDay),
-            overridden: exercise.gapHoursOverride != null,
             addKey: const Key('gap-add'),
             onChanged: (delta) => update(
               (row) => row.copyWith(
@@ -302,28 +349,28 @@ class MovementPage extends StatelessWidget {
                 ),
               ),
             ),
-            onReset: () =>
-                update((row) => row.copyWith(gapHoursOverride: null)),
           ),
-          const SizedBox(height: 8),
-          Text(
-            status.label,
-            style: TextStyle(
-              color: status.ready ? context.mending.blue : context.mending.ink,
-              fontWeight: FontWeight.w800,
-              fontSize: 16,
-            ),
-          ),
-          if (!status.ready) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Doing this now restarts the countdown.',
-              style: TextStyle(
-                color: context.mending.ink.withValues(alpha: 0.72),
+          if (customized) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('revert-defaults'),
+                onPressed: revertDefaults,
+                child: const Text('Revert to defaults'),
               ),
             ),
           ],
           const SizedBox(height: 16),
+          Text(
+            'Description',
+            style: TextStyle(
+              color: context.mending.ink,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
           Text(
             movement.description,
             style: TextStyle(
@@ -405,9 +452,7 @@ class _CountRow extends StatelessWidget {
     required this.value,
     required this.canRemove,
     required this.canAdd,
-    required this.overridden,
     required this.onChanged,
-    required this.onReset,
     required this.addKey,
     this.removeKey,
   });
@@ -416,9 +461,7 @@ class _CountRow extends StatelessWidget {
   final Widget value;
   final bool canRemove;
   final bool canAdd;
-  final bool overridden;
   final ValueChanged<int> onChanged;
-  final VoidCallback onReset;
   final Key addKey;
   final Key? removeKey;
 
@@ -426,45 +469,109 @@ class _CountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 108,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+          SizedBox(
+            width: 108,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: context.mending.ink,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
               ),
-              Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: value),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                key: removeKey,
-                visualDensity: VisualDensity.compact,
-                onPressed: canRemove ? () => onChanged(-1) : null,
-                icon: const Icon(Icons.remove),
-              ),
-              IconButton(
-                key: addKey,
-                visualDensity: VisualDensity.compact,
-                onPressed: canAdd ? () => onChanged(1) : null,
-                icon: const Icon(Icons.add),
-              ),
-            ],
+            ),
           ),
-          if (overridden)
-            TextButton(onPressed: onReset, child: const Text('Use default')),
+          Expanded(
+            child: Align(alignment: Alignment.centerLeft, child: value),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            key: removeKey,
+            visualDensity: VisualDensity.compact,
+            onPressed: canRemove ? () => onChanged(-1) : null,
+            icon: const Icon(Icons.remove),
+          ),
+          IconButton(
+            key: addKey,
+            visualDensity: VisualDensity.compact,
+            onPressed: canAdd ? () => onChanged(1) : null,
+            icon: const Icon(Icons.add),
+          ),
         ],
       ),
     );
+  }
+}
+
+/// Phone widths use a larger share of the screen than a desktop window.
+double _exerciseTitleSize(double width) {
+  if (width < 600) return width * 0.058;
+  return (width * 0.024).clamp(22.0, 32.0);
+}
+
+/// Body icon that advances the cooldown clock while this page is open.
+class _LiveCooldownIcon extends StatefulWidget {
+  const _LiveCooldownIcon({
+    required this.area,
+    required this.size,
+    required this.completedTimes,
+    required this.cooldown,
+    required this.now,
+  });
+
+  final BodyArea area;
+  final double size;
+  final List<DateTime> completedTimes;
+  final Cooldown cooldown;
+  final DateTime Function() now;
+
+  @override
+  State<_LiveCooldownIcon> createState() => _LiveCooldownIconState();
+}
+
+class _LiveCooldownIconState extends State<_LiveCooldownIcon> {
+  Timer? _ticker;
+
+  double get _reveal => cooldownProgress(
+    now: widget.now(),
+    completedTimes: widget.completedTimes,
+    cooldown: widget.cooldown,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureTicker();
+  }
+
+  @override
+  void didUpdateWidget(_LiveCooldownIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _ensureTicker();
+  }
+
+  void _ensureTicker() {
+    if (_reveal >= 1) {
+      _ticker?.cancel();
+      _ticker = null;
+      return;
+    }
+    _ticker ??= Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted) return;
+      setState(_ensureTicker);
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BodyAreaIcon(area: widget.area, size: widget.size, reveal: _reveal);
   }
 }
 

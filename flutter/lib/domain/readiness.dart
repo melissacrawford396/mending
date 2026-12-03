@@ -78,6 +78,28 @@ class ExerciseStatus {
   final String label;
 }
 
+/// How much of the current cooldown has passed, from 0 to 1.
+///
+/// 1 means it was never logged or it is ready again. 0 means it was just
+/// finished. The span runs from the latest completion to [readyAt].
+double cooldownProgress({
+  required DateTime now,
+  required Iterable<DateTime> completedTimes,
+  required Cooldown cooldown,
+}) {
+  final end = readyAt(completedTimes, cooldown);
+  if (end == null || !now.isBefore(end)) return 1;
+  DateTime? start;
+  for (final time in completedTimes) {
+    if (start == null || time.isAfter(start)) start = time;
+  }
+  if (start == null || !end.isAfter(start)) return 0;
+  final total = end.difference(start).inMilliseconds;
+  if (total <= 0) return 0;
+  final elapsed = now.difference(start).inMilliseconds;
+  return (elapsed / total).clamp(0.0, 1.0);
+}
+
 ExerciseStatus exerciseStatus({
   required DateTime now,
   required Iterable<DateTime> completedTimes,
