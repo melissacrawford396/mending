@@ -540,106 +540,18 @@ class _EndExerciseDialog extends StatelessWidget {
                 ],
               ],
             ),
-            const SizedBox(height: 12),
-            const Divider(height: 1),
-            _DiscardSwipe(
-              onDiscard: () => Navigator.of(context).pop(_Leave.end),
+            const SizedBox(height: 4),
+            TextButton.icon(
+              key: const Key('session-discard'),
+              onPressed: () => Navigator.of(context).pop(_Leave.end),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFC43B3B),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: const Text('Discard'),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Two swipes to the left throw the session away. One swipe only arms it.
-class _DiscardSwipe extends StatefulWidget {
-  const _DiscardSwipe({required this.onDiscard});
-
-  final VoidCallback onDiscard;
-
-  @override
-  State<_DiscardSwipe> createState() => _DiscardSwipeState();
-}
-
-class _DiscardSwipeState extends State<_DiscardSwipe> {
-  var _armed = false;
-  var _dx = 0.0;
-
-  void _end() {
-    final traveled = _dx;
-    setState(() => _dx = 0);
-    if (traveled > 48) {
-      setState(() => _armed = false);
-      return;
-    }
-    if (traveled > -72) return;
-    if (_armed) {
-      widget.onDiscard();
-      return;
-    }
-    setState(() => _armed = true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = context.mending.ink;
-    final pull = (-_dx).clamp(0.0, 80.0) / 80;
-    final tint = Color.lerp(
-      _armed
-          ? const Color(0xFFE35D5D).withValues(alpha: 0.14)
-          : Colors.transparent,
-      const Color(0xFFE35D5D).withValues(alpha: 0.28),
-      pull,
-    );
-    return GestureDetector(
-      key: const Key('session-discard'),
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragUpdate: (details) {
-        setState(() => _dx += details.delta.dx);
-      },
-      onHorizontalDragEnd: (_) => _end(),
-      onHorizontalDragCancel: () => setState(() => _dx = 0),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: tint,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-          child: Row(
-            children: [
-              Icon(
-                Icons.delete_outline_rounded,
-                color: _armed ? const Color(0xFFC43B3B) : ink,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Discard',
-                      style: TextStyle(
-                        color: ink,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
-                    ),
-                    Text(
-                      _armed
-                          ? 'Swipe left again to throw this away'
-                          : 'Swipe left twice',
-                      style: TextStyle(
-                        color: ink.withValues(alpha: 0.72),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

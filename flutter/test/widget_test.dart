@@ -484,16 +484,8 @@ void main() {
     expect(find.text('End exercise?'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('Save and finish'), findsOneWidget);
-    await tester.drag(
-      find.byKey(const Key('session-discard')),
-      const Offset(-180, 0),
-    );
-    await tester.pump();
-    expect(find.text('Swipe left again to throw this away'), findsOneWidget);
-    await tester.drag(
-      find.byKey(const Key('session-discard')),
-      const Offset(-180, 0),
-    );
+    expect(find.text('Discard'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('session-discard')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Set 2 of 2'), findsNothing);
