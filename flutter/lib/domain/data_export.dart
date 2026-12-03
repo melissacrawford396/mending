@@ -7,9 +7,11 @@ import 'my_exercise.dart';
 String dataExportJson({
   required List<MyExercise> exercises,
   required List<Completion> completions,
+  required Map<String, Object> animation,
 }) {
   return const JsonEncoder.withIndent('  ').convert({
     'exercises': [for (final row in exercises) row.toJson()],
     'completions': [for (final row in completions) row.toJson()],
+    'animation': animation,
   });
 }

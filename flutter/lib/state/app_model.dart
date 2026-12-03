@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../data/custom_catalog.dart';
 import '../data/store.dart';
 import '../domain/completion.dart';
+import '../domain/hold_look.dart';
 import '../domain/exercise_bundle.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
@@ -39,7 +40,9 @@ class AppModel extends ChangeNotifier {
   String? skippedReviewSession;
   var use24Hour = true;
   var darkMode = false;
+  var vibrate = true;
   var signedIn = true;
+  HoldSettings hold = const HoldSettings();
 
   /// Set after a guided session, once its celebration closes, so the Working
   /// list can show the movement moving to Waiting. Cleared by
@@ -66,7 +69,9 @@ class AppModel extends ChangeNotifier {
     skippedReviewSession = data.skippedReviewSession;
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
+    vibrate = data.vibrate;
     signedIn = data.signedIn;
+    hold = data.hold;
     final missingId =
         data.completions.any((row) => row.id.isEmpty) ||
         data.deleted.any((row) => row.completion.id.isEmpty);
@@ -179,6 +184,18 @@ class AppModel extends ChangeNotifier {
 
   Future<void> setDarkMode(bool value) => _saveSettings(darkMode: value);
 
+  Future<void> setVibrate(bool value) => _saveSettings(vibrate: value);
+
+  /// Colors in use for a finished hold, including theme defaults.
+  HoldLook get look => HoldLook.resolve(hold, dark: darkMode);
+
+  Future<void> setHold(HoldSettings value) {
+    hold = value;
+    return _saveSettings();
+  }
+
+  Future<void> resetHold() => setHold(const HoldSettings());
+
   Future<void> signOut() => _saveSettings(signedIn: false);
 
   Future<void> signIn() => _saveSettings(signedIn: true);
@@ -186,15 +203,19 @@ class AppModel extends ChangeNotifier {
   Future<void> _saveSettings({
     bool? use24Hour,
     bool? darkMode,
+    bool? vibrate,
     bool? signedIn,
   }) async {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
+    this.vibrate = vibrate ?? this.vibrate;
     this.signedIn = signedIn ?? this.signedIn;
     await store.saveSettings(
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
+      vibrate: this.vibrate,
       signedIn: this.signedIn,
+      hold: hold,
     );
     notifyListeners();
   }

@@ -1,11 +1,11 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../domain/effective.dart';
+import '../domain/hold_look.dart';
 import '../domain/movement_type.dart';
 import '../state/mending_scope.dart';
+import 'buzz.dart';
 import 'celebration_page.dart';
 import 'movement_visual_view.dart';
 import 'theme.dart';
@@ -45,6 +45,7 @@ class _SessionPageState extends State<SessionPage>
   var _restBudgetSeconds = 0;
   Ticker? _ticker;
   var _finishing = false;
+  var _buzzed = false;
 
   bool get _resting => _restEndsAt != null;
 
@@ -53,7 +54,9 @@ class _SessionPageState extends State<SessionPage>
     super.initState();
     _reps = widget.reps;
     _ticker = createTicker((_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      _watchHold();
+      setState(() {});
     })..start();
   }
 
@@ -124,9 +127,17 @@ class _SessionPageState extends State<SessionPage>
     return _setElapsed() >= Duration(seconds: widget.reps);
   }
 
-  double get _wave {
-    final seconds = _setElapsed().inMilliseconds / 1000;
-    return (math.sin(seconds * math.pi / 1.6) + 1) / 2;
+  /// Buzz once when a hold finishes, if vibration is on.
+  void _watchHold() {
+    final finished = !_resting && _holdFinished;
+    if (!finished) {
+      _buzzed = false;
+      return;
+    }
+    if (_buzzed) return;
+    _buzzed = true;
+    if (!MendingScope.of(context).vibrate) return;
+    buzzPhone();
   }
 
   Duration _setElapsed() {
@@ -196,20 +207,33 @@ class _SessionPageState extends State<SessionPage>
     await _finish(saving);
   }
 
-  Color? _wash(BuildContext context, bool holdFinished) {
+  HoldLook get _look => MendingScope.of(context).look;
+
+  HoldSettings get _hold => MendingScope.of(context).hold;
+
+  Color? _wash(BuildContext _, bool holdFinished) {
     if (!holdFinished) return null;
-    final dark = context.mending.isDark;
-    final cool = dark ? const Color(0xFF1A2C4A) : const Color(0xFFD9E6FF);
-    final warm = dark ? const Color(0xFF163528) : const Color(0xFFD7F5E3);
-    return Color.lerp(cool, warm, _wave);
+    final look = _look;
+    return Color.lerp(
+      look.background,
+      look.backgroundFlash,
+      holdWave(_setElapsed(), _hold.backgroundPerSecond),
+    );
   }
 
-  Color? _doneColor(BuildContext context, bool holdFinished) {
+  Color? _doneColor(BuildContext _, bool holdFinished) {
     if (!holdFinished) return null;
-    final ready = context.mending.isDark
-        ? const Color(0xFF3DDC97)
-        : const Color(0xFF1F9D55);
-    return Color.lerp(context.mending.blue, ready, _wave);
+    final look = _look;
+    return Color.lerp(
+      look.button,
+      look.buttonFlash,
+      holdWave(_setElapsed(), _hold.buttonPerSecond),
+    );
+  }
+
+  Color? _doneForeground(bool holdFinished) {
+    if (!holdFinished) return null;
+    return _look.text;
   }
 
   @override
@@ -249,7 +273,7 @@ class _SessionPageState extends State<SessionPage>
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(56),
                           backgroundColor: _doneColor(context, holdFinished),
-                          foregroundColor: holdFinished ? Colors.white : null,
+                          foregroundColor: _doneForeground(holdFinished),
                           textStyle: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
@@ -262,9 +286,7 @@ class _SessionPageState extends State<SessionPage>
           ),
           if (holdFinished)
             const Positioned.fill(
-              child: IgnorePointer(
-                child: _EdgeChecks(key: Key('set-ready')),
-              ),
+              child: IgnorePointer(child: _EdgeChecks(key: Key('set-ready'))),
             ),
         ],
       ),
@@ -275,39 +297,47 @@ class _SessionPageState extends State<SessionPage>
   Widget _setHeading(int set) {
     final step = widget.movement.stepForSet(set);
     final side = widget.movement.sideForSet(set);
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          step?.name ?? 'Set $set of ${widget.sets}',
-          style: TextStyle(
-            color: context.mending.ink,
-            fontSize: 28,
-            fontWeight: FontWeight.w800,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                step?.name ?? 'Set $set of ${widget.sets}',
+                style: TextStyle(
+                  color: context.mending.ink,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (side != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  side,
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              if (step != null && step.cue.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  step.cue,
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    height: 1.4,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
-        if (side != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            side,
-            style: TextStyle(
-              color: context.mending.ink,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-        if (step != null && step.cue.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            step.cue,
-            style: TextStyle(
-              color: context.mending.ink,
-              height: 1.4,
-              fontSize: 16,
-            ),
-          ),
-        ],
+        const _VibrateButton(),
       ],
     );
   }
@@ -551,6 +581,46 @@ class _EndExerciseDialog extends StatelessWidget {
               icon: const Icon(Icons.delete_outline_rounded),
               label: const Text('Discard'),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Megaphone when vibration is on. A slash turns it off for the whole app.
+class _VibrateButton extends StatelessWidget {
+  const _VibrateButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final model = MendingScope.of(context);
+    final on = model.vibrate;
+    final ink = context.mending.ink;
+    return IconButton(
+      key: const Key('session-vibrate'),
+      tooltip: on ? 'Vibrate on' : 'Vibrate off',
+      onPressed: () => model.setVibrate(!on),
+      icon: SizedBox(
+        width: 28,
+        height: 28,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(Icons.campaign_rounded, color: ink, size: 26),
+            if (!on)
+              Transform.rotate(
+                angle: -0.9,
+                child: Container(
+                  key: const Key('vibrate-off'),
+                  width: 2.5,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: ink,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

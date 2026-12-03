@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../domain/data_export.dart';
 import '../state/mending_scope.dart';
+import 'animation_page.dart';
 import 'login_page.dart';
 import 'profile_page.dart';
 import 'share_export.dart';
@@ -122,6 +123,31 @@ class _AppMenuState extends State<_AppMenu> {
                   value: model.darkMode,
                   onChanged: model.setDarkMode,
                 ),
+                SwitchListTile(
+                  key: const Key('vibrate'),
+                  secondary: Icon(Icons.campaign_rounded, color: ink),
+                  title: Text('Vibrate', style: TextStyle(color: ink)),
+                  subtitle: Text(
+                    'Buzz when a hold ends',
+                    style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                  ),
+                  value: model.vibrate,
+                  onChanged: model.setVibrate,
+                ),
+                ListTile(
+                  key: const Key('menu-animations'),
+                  title: Text('Animations', style: TextStyle(color: ink)),
+                  trailing: Icon(Icons.chevron_right, color: ink),
+                  onTap: () {
+                    final navigator = Navigator.of(context);
+                    widget.onClose();
+                    navigator.push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AnimationPage(),
+                      ),
+                    );
+                  },
+                ),
                 ListTile(
                   key: const Key('menu-advanced'),
                   title: Text('Advanced', style: TextStyle(color: ink)),
@@ -140,6 +166,7 @@ class _AppMenuState extends State<_AppMenu> {
                       final json = dataExportJson(
                         exercises: model.exercises,
                         completions: model.completions,
+                        animation: model.look.export(model.hold),
                       );
                       widget.onClose();
                       shareExport(json);

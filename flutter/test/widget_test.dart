@@ -10,6 +10,7 @@ import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/area_movements.dart';
+import 'package:mending/ui/buzz.dart';
 import 'package:mending/ui/body_area_icon.dart';
 import 'package:mending/ui/body_figure.dart';
 import 'package:mending/ui/movement_visual_view.dart';
@@ -99,6 +100,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 4500));
     expect(find.text('Ready in 1d 18h'), findsWidgets);
+    final waiting = tester
+        .widgetList<BodyAreaIcon>(find.byType(BodyAreaIcon))
+        .where((icon) => icon.reveal < 1);
+    expect(waiting, hasLength(1));
   });
 
   testWidgets('the check mark returns on its own after five seconds', (
@@ -150,23 +155,50 @@ void main() {
     final startButton = tester.getTopLeft(
       find.byKey(const Key('start-exercise')),
     );
+    final title = tester.getTopLeft(find.byKey(const Key('exercise-title')));
     final description = tester.getTopLeft(find.textContaining('lacrosse ball'));
     expect(
       tester.getBottomLeft(find.byType(MovementVisualView)).dy,
-      lessThanOrEqualTo(startButton.dy),
+      lessThanOrEqualTo(title.dy),
     );
+    expect(title.dy, lessThan(startButton.dy));
     expect(
       startButton.dy,
       lessThan(tester.getTopLeft(find.byKey(const Key('sets-add'))).dy),
     );
     expect(
       tester.getTopLeft(find.byKey(const Key('cooldown-add'))).dy,
+      lessThan(tester.getTopLeft(find.text('Description')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Description')).dy,
       lessThan(description.dy),
     );
     expect(
       tester.getTopLeft(find.text('Mark done')).dy,
       greaterThan(description.dy),
     );
+    expect(find.text('Doing this now restarts the countdown.'), findsNothing);
+
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+
+    Future<void> expectTitleSize(Size size, double fontSize) async {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('exercise-title')))
+            .style
+            ?.fontSize,
+        closeTo(fontSize, 0.01),
+      );
+    }
+
+    await expectTitleSize(const Size(390, 2000), 390 * 0.058);
+    await expectTitleSize(const Size(800, 900), 22);
+    await expectTitleSize(const Size(1200, 900), 28.8);
   });
 
   testWidgets('pulling past the end stops within a tenth of the screen', (
@@ -267,7 +299,9 @@ void main() {
     expect(find.text('162 h apart'), findsOneWidget);
     expect(button(add).onPressed, isNull);
 
-    await tester.tap(find.text('Use default'));
+    await tester.tap(find.text('Revert to defaults'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('revert-defaults-confirm')));
     await tester.pump();
     expect(find.text('every day'), findsOneWidget);
     expect(model.findExercise('toe-flex')!.cooldownOverride, isNull);
@@ -404,6 +438,14 @@ void main() {
   testWidgets('a finished hold marks the screen and shifts Done', (
     tester,
   ) async {
+    var buzzes = 0;
+    final previous = buzzPhone;
+    buzzPhone = () {
+      buzzes += 1;
+      return Future<void>.value();
+    };
+    addTearDown(() => buzzPhone = previous);
+
     var clock = DateTime(2026, 11, 25, 8);
     await start(tester, now: () => clock, size: const Size(390, 1400));
     await openMovement(tester, 'Ankle stretch');
@@ -417,7 +459,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('set-ready')), findsOneWidget);
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
-    expect(scaffold.backgroundColor, isNotNull);
+    expect(scaffold.backgroundColor, const Color(0xFFA8E6C3));
 
     Color? doneColor() {
       final button = tester.widget<FilledButton>(
@@ -426,10 +468,57 @@ void main() {
       return button.style?.backgroundColor?.resolve(const <WidgetState>{});
     }
 
+    expect(doneColor(), isNotNull);
+    expect(buzzes, 1);
     final first = doneColor();
-    clock = clock.add(const Duration(milliseconds: 1600));
+    clock = clock.add(const Duration(milliseconds: 250));
     await tester.pump();
     expect(doneColor(), isNot(first));
+    expect(buzzes, 1);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
+      const Color(0xFFA8E6C3),
+    );
+  });
+
+  testWidgets('the noisemaker and the menu share one vibrate setting', (
+    tester,
+  ) async {
+    var buzzes = 0;
+    final previous = buzzPhone;
+    buzzPhone = () {
+      buzzes += 1;
+      return Future<void>.value();
+    };
+    addTearDown(() => buzzPhone = previous);
+
+    var clock = DateTime(2026, 11, 25, 8);
+    final model = await start(
+      tester,
+      now: () => clock,
+      size: const Size(390, 1400),
+    );
+    await openMovement(tester, 'Ankle stretch');
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(
+      tester.getTopRight(find.text('Set 1 of 2')).dx,
+      lessThan(tester.getTopLeft(find.byKey(const Key('session-vibrate'))).dx),
+    );
+    expect(find.byKey(const Key('vibrate-off')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('session-vibrate')));
+    await tester.pump();
+    expect(model.vibrate, isFalse);
+    expect(find.byKey(const Key('vibrate-off')), findsOneWidget);
+
+    clock = clock.add(const Duration(seconds: 30));
+    await tester.pump();
+    expect(buzzes, 0);
+    expect(find.byKey(const Key('set-ready')), findsOneWidget);
   });
 
   testWidgets('rest stays at zero, can grow by 30s, and leaving logs nothing', (
@@ -604,7 +693,14 @@ void main() {
     await tester.pump();
     expect(model.findExercise('arch-roll')!.setsOverride, 2);
 
-    await tester.tap(find.text('Use default'));
+    await tester.scrollUntilVisible(
+      find.text('Revert to defaults'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Revert to defaults'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('revert-defaults-confirm')));
     await tester.pump();
     expect(model.findExercise('arch-roll')!.setsOverride, isNull);
     expect(model.findExercise('arch-roll')!.starred, isTrue);
@@ -627,7 +723,11 @@ void main() {
     await tester.tap(find.text('Toe flex'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.widgetWithText(AppBar, 'Toe flex'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Toe flex'), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('exercise-title'))).data,
+      'Toe flex',
+    );
 
     await tester.pageBack();
     await tester.pump();
