@@ -233,7 +233,12 @@ class _SessionPageState extends State<SessionPage>
 
   Color? _doneForeground(bool holdFinished) {
     if (!holdFinished) return null;
-    return _look.text;
+    final look = _look;
+    return Color.lerp(
+      look.text,
+      look.textFlash,
+      holdWave(_setElapsed(), _hold.buttonPerSecond),
+    );
   }
 
   @override

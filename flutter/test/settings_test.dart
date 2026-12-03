@@ -119,7 +119,7 @@ void main() {
       expect(fresh.darkMode, isFalse);
       expect(fresh.vibrate, isTrue);
       expect(fresh.signedIn, isTrue);
-      expect(fresh.hold.buttonPerSecond, 0.5);
+      expect(fresh.hold.buttonPerSecond, 0.25);
       expect(fresh.hold.backgroundPerSecond, 0);
       expect(fresh.hold.buttonColor, isNull);
 
@@ -249,9 +249,10 @@ void main() {
     expect(shared, contains('"setsOverride": 3'));
     expect(shared, contains('"cooldownOverride": 2'));
     expect(shared, contains('"movementId": "arch-roll"'));
-    expect(shared, contains('"buttonPerSecond": 0.5'));
+    expect(shared, contains('"buttonPerSecond": 0.25'));
     expect(shared, contains('"backgroundColor": "#145C38"'));
     expect(shared, contains('"textColor": "#0E3B24"'));
+    expect(shared, contains('"textFlashColor": "#141820"'));
     expect(find.byKey(const Key('menu-export')), findsNothing);
 
     await tester.tap(find.byKey(const Key('app-menu')));
@@ -298,20 +299,54 @@ void main() {
     }
 
     await openAnimations();
-    expect(find.text('Every 2 seconds'), findsOneWidget);
-    expect(find.text('Steady'), findsOneWidget);
-    expect(find.text('text'), findsWidgets);
-    expect(find.text('Done'), findsNothing);
-    expect(find.text('Revert to defaults'), findsNothing);
-
-    tester.widget<Slider>(find.byKey(const Key('button-speed'))).onChanged!(
-      4.0,
+    expect(find.text('color 1'), findsWidgets);
+    expect(find.text('color 2'), findsWidgets);
+    expect(find.text('text 1'), findsOneWidget);
+    expect(find.text('text 2'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('button-speed')))
+          .controller!
+          .text,
+      '0.25',
     );
-    await tester.pump();
-    expect(find.text('2 times a second'), findsOneWidget);
-    expect(model.hold.buttonPerSecond, 0.5);
+    expect(model.hold.buttonPerSecond, 0.25);
 
-    await tester.tap(find.byKey(const Key('button-color')));
+    Color buttonFill() {
+      return tester
+          .widget<ColoredBox>(find.byKey(const Key('button-color-fill')))
+          .color;
+    }
+
+    final resting = buttonFill();
+    await tester.enterText(find.byKey(const Key('button-speed')), '0.3');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(
+      tester
+          .widget<Slider>(find.byKey(const Key('button-speed-line')))
+          .onChanged,
+      isNull,
+    );
+
+    await tester.tap(find.byKey(const Key('button-preset-1')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<Slider>(find.byKey(const Key('button-speed-line')))
+          .onChanged,
+      isNotNull,
+    );
+
+    await tester.tap(find.byKey(const Key('animation-play')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(buttonFill(), isNot(resting));
+    await tester.tap(find.byKey(const Key('animation-play')));
+    await tester.pump();
+    expect(buttonFill(), resting);
+
+    await tester.tap(find.byKey(const Key('button-color-fill')));
     await tester.pumpAndSettle();
     expect(
       tester
@@ -320,32 +355,38 @@ void main() {
           .text,
       '#148F4A',
     );
-    expect(find.text('text'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('color-hex')), '#0f0');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(model.hold.buttonColor, isNull);
-
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('animation-cancel')));
-    await tester.pumpAndSettle();
-    expect(model.hold.buttonPerSecond, 0.5);
-    expect(model.hold.buttonColor, isNull);
-    expect(find.byKey(const Key('app-menu')), findsOneWidget);
-
-    await openAnimations();
-    tester.widget<Slider>(find.byKey(const Key('button-speed'))).onChanged!(
-      4.0,
-    );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('button-color')));
+    await tester.tap(find.byKey(const Key('color-cancel')));
+    await tester.pumpAndSettle();
+    expect(buttonFill(), resting);
+    expect(model.hold.buttonColor, isNull);
+
+    await tester.tap(find.byKey(const Key('button-color-fill')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('color-hex')), '#0f0');
     await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('color-revert')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('color-hex')))
+          .controller!
+          .text,
+      '#148F4A',
+    );
+    await tester.enterText(find.byKey(const Key('color-hex')), '#0f0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('color-apply')));
     await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    expect(buttonFill(), const Color(0xFF00FF00));
+    expect(model.hold.buttonColor, isNull);
+
+    await tester.tap(find.byKey(const Key('button-preset-4')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('animation-apply')));
     await tester.pumpAndSettle();
     expect(model.hold.buttonPerSecond, 2);
