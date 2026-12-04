@@ -21,6 +21,9 @@ class StoreData {
     this.use24Hour = true,
     this.darkMode = false,
     this.vibrate = true,
+    this.exerciseTimer = true,
+    this.timerLockScreen = true,
+    this.timerStatusBar = true,
     this.signedIn = true,
     this.hold = const HoldSettings(),
   });
@@ -44,6 +47,15 @@ class StoreData {
 
   /// Buzz the phone when a hold timer finishes.
   final bool vibrate;
+
+  /// Count outside the app while an exercise is running.
+  final bool exerciseTimer;
+
+  /// Show that timer on the Lock Screen.
+  final bool timerLockScreen;
+
+  /// Show that timer in the status bar, on phones that can.
+  final bool timerStatusBar;
   final bool signedIn;
 
   /// Blink speeds and any chosen colors for a finished hold.
@@ -59,6 +71,9 @@ class StoreData {
     bool? use24Hour,
     bool? darkMode,
     bool? vibrate,
+    bool? exerciseTimer,
+    bool? timerLockScreen,
+    bool? timerStatusBar,
     bool? signedIn,
     HoldSettings? hold,
   }) {
@@ -74,6 +89,9 @@ class StoreData {
       use24Hour: use24Hour ?? this.use24Hour,
       darkMode: darkMode ?? this.darkMode,
       vibrate: vibrate ?? this.vibrate,
+      exerciseTimer: exerciseTimer ?? this.exerciseTimer,
+      timerLockScreen: timerLockScreen ?? this.timerLockScreen,
+      timerStatusBar: timerStatusBar ?? this.timerStatusBar,
       signedIn: signedIn ?? this.signedIn,
       hold: hold ?? this.hold,
     );
@@ -90,6 +108,9 @@ class StoreData {
     'use24Hour': use24Hour,
     'darkMode': darkMode,
     'vibrate': vibrate,
+    'exerciseTimer': exerciseTimer,
+    'timerLockScreen': timerLockScreen,
+    'timerStatusBar': timerStatusBar,
     'signedIn': signedIn,
     'hold': hold.toJson(),
   };
@@ -106,6 +127,9 @@ class StoreData {
       use24Hour: json['use24Hour'] as bool? ?? true,
       darkMode: json['darkMode'] as bool? ?? false,
       vibrate: json['vibrate'] as bool? ?? true,
+      exerciseTimer: json['exerciseTimer'] as bool? ?? true,
+      timerLockScreen: json['timerLockScreen'] as bool? ?? true,
+      timerStatusBar: json['timerStatusBar'] as bool? ?? true,
       signedIn: json['signedIn'] as bool? ?? true,
       hold: HoldSettings.fromJson(json['hold']),
     );
@@ -186,6 +210,9 @@ abstract class MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required bool vibrate,
+    required bool exerciseTimer,
+    required bool timerLockScreen,
+    required bool timerStatusBar,
     required bool signedIn,
     required HoldSettings hold,
   });
@@ -249,6 +276,9 @@ class MemoryMendingStore implements MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required bool vibrate,
+    required bool exerciseTimer,
+    required bool timerLockScreen,
+    required bool timerStatusBar,
     required bool signedIn,
     required HoldSettings hold,
   }) async {
@@ -257,6 +287,9 @@ class MemoryMendingStore implements MendingStore {
       use24Hour: use24Hour,
       darkMode: darkMode,
       vibrate: vibrate,
+      exerciseTimer: exerciseTimer,
+      timerLockScreen: timerLockScreen,
+      timerStatusBar: timerStatusBar,
       signedIn: signedIn,
       hold: hold,
     );
@@ -280,6 +313,9 @@ StoreData _copy(StoreData data) {
     use24Hour: data.use24Hour,
     darkMode: data.darkMode,
     vibrate: data.vibrate,
+    exerciseTimer: data.exerciseTimer,
+    timerLockScreen: data.timerLockScreen,
+    timerStatusBar: data.timerStatusBar,
     signedIn: data.signedIn,
     hold: data.hold,
   );
@@ -359,6 +395,9 @@ class PrefsMendingStore implements MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required bool vibrate,
+    required bool exerciseTimer,
+    required bool timerLockScreen,
+    required bool timerStatusBar,
     required bool signedIn,
     required HoldSettings hold,
   }) async {
@@ -367,6 +406,9 @@ class PrefsMendingStore implements MendingStore {
       use24Hour: use24Hour,
       darkMode: darkMode,
       vibrate: vibrate,
+      exerciseTimer: exerciseTimer,
+      timerLockScreen: timerLockScreen,
+      timerStatusBar: timerStatusBar,
       signedIn: signedIn,
       hold: hold,
     );

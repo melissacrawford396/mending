@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/catalog.dart';
 import '../data/custom_catalog.dart';
+import '../data/exercise_timer.dart';
 import '../data/store.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
@@ -41,6 +42,9 @@ class AppModel extends ChangeNotifier {
   var use24Hour = true;
   var darkMode = false;
   var vibrate = true;
+  var exerciseTimer = true;
+  var timerLockScreen = true;
+  var timerStatusBar = true;
   var signedIn = true;
   HoldSettings hold = const HoldSettings();
 
@@ -70,6 +74,9 @@ class AppModel extends ChangeNotifier {
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
     vibrate = data.vibrate;
+    exerciseTimer = data.exerciseTimer;
+    timerLockScreen = data.timerLockScreen;
+    timerStatusBar = data.timerStatusBar;
     signedIn = data.signedIn;
     hold = data.hold;
     final missingId =
@@ -186,6 +193,27 @@ class AppModel extends ChangeNotifier {
 
   Future<void> setVibrate(bool value) => _saveSettings(vibrate: value);
 
+  Future<void> setExerciseTimer(bool value) async {
+    if (!value) await stopExerciseTimer();
+    await _saveSettings(exerciseTimer: value);
+  }
+
+  Future<void> setTimerLockScreen(bool value) async {
+    await _saveSettings(timerLockScreen: value);
+    await applyExerciseTimerSurfaces(
+      lockScreen: timerLockScreen,
+      statusBar: timerStatusBar,
+    );
+  }
+
+  Future<void> setTimerStatusBar(bool value) async {
+    await _saveSettings(timerStatusBar: value);
+    await applyExerciseTimerSurfaces(
+      lockScreen: timerLockScreen,
+      statusBar: timerStatusBar,
+    );
+  }
+
   /// Colors in use for a finished hold, including theme defaults.
   HoldLook get look => HoldLook.resolve(hold, dark: darkMode);
 
@@ -204,16 +232,25 @@ class AppModel extends ChangeNotifier {
     bool? use24Hour,
     bool? darkMode,
     bool? vibrate,
+    bool? exerciseTimer,
+    bool? timerLockScreen,
+    bool? timerStatusBar,
     bool? signedIn,
   }) async {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
     this.vibrate = vibrate ?? this.vibrate;
+    this.exerciseTimer = exerciseTimer ?? this.exerciseTimer;
+    this.timerLockScreen = timerLockScreen ?? this.timerLockScreen;
+    this.timerStatusBar = timerStatusBar ?? this.timerStatusBar;
     this.signedIn = signedIn ?? this.signedIn;
     await store.saveSettings(
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
       vibrate: this.vibrate,
+      exerciseTimer: this.exerciseTimer,
+      timerLockScreen: this.timerLockScreen,
+      timerStatusBar: this.timerStatusBar,
       signedIn: this.signedIn,
       hold: hold,
     );

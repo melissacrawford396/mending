@@ -118,6 +118,9 @@ void main() {
       expect(fresh.use24Hour, isTrue);
       expect(fresh.darkMode, isFalse);
       expect(fresh.vibrate, isTrue);
+      expect(fresh.exerciseTimer, isTrue);
+      expect(fresh.timerLockScreen, isTrue);
+      expect(fresh.timerStatusBar, isTrue);
       expect(fresh.signedIn, isTrue);
       expect(fresh.hold.buttonPerSecond, 0.25);
       expect(fresh.hold.backgroundPerSecond, 0);
@@ -129,6 +132,9 @@ void main() {
       await model.setUse24Hour(false);
       await model.setDarkMode(true);
       await model.setVibrate(false);
+      await model.setExerciseTimer(false);
+      await model.setTimerLockScreen(false);
+      await model.setTimerStatusBar(false);
       await model.setHold(
         model.hold.copyWith(buttonPerSecond: 2, buttonColor: '#112233'),
       );
@@ -139,6 +145,9 @@ void main() {
       expect(again.use24Hour, isFalse);
       expect(again.darkMode, isTrue);
       expect(again.vibrate, isFalse);
+      expect(again.exerciseTimer, isFalse);
+      expect(again.timerLockScreen, isFalse);
+      expect(again.timerStatusBar, isFalse);
       expect(again.signedIn, isFalse);
       expect(again.hold.buttonPerSecond, 2);
       expect(again.hold.buttonColor, '#112233');
@@ -232,6 +241,15 @@ void main() {
     expect(colors.figureFill, Colors.white);
     expect(find.byKey(const Key('dark-mode')), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('menu-notifications')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('timer-unavailable')), findsOneWidget);
+    expect(find.byKey(const Key('exercise-timer')), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('app-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('menu-profile')));
     await tester.pumpAndSettle();
     expect(find.text('Days logged'), findsOneWidget);

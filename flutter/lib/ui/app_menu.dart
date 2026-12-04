@@ -4,6 +4,7 @@ import '../domain/data_export.dart';
 import '../state/mending_scope.dart';
 import 'animation_page.dart';
 import 'login_page.dart';
+import 'notifications_page.dart';
 import 'profile_page.dart';
 import 'share_export.dart';
 import 'theme.dart';
@@ -133,6 +134,20 @@ class _AppMenuState extends State<_AppMenu> {
                   ),
                   value: model.vibrate,
                   onChanged: model.setVibrate,
+                ),
+                ListTile(
+                  key: const Key('menu-notifications'),
+                  title: Text('Notifications', style: TextStyle(color: ink)),
+                  trailing: Icon(Icons.chevron_right, color: ink),
+                  onTap: () {
+                    final navigator = Navigator.of(context);
+                    widget.onClose();
+                    navigator.push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const NotificationsPage(),
+                      ),
+                    );
+                  },
                 ),
                 ListTile(
                   key: const Key('menu-animations'),
