@@ -97,7 +97,7 @@ void _checkVersion(Map<String, dynamic> json) {
   }
 }
 
-/// The first working list. New catalog entries are not added here.
+/// The first starred list. New catalog entries are not added here.
 const starterMovementIds = [
   'arch-roll',
   'toe-flex',

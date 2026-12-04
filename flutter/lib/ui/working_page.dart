@@ -12,6 +12,22 @@ import 'body_area_icon.dart';
 import 'movement_page.dart';
 import 'theme.dart';
 
+/// Route name for the starred list, so a celebration can return to it.
+const starredRouteName = 'starred';
+
+/// The starred ready and waiting list, with its own back bar.
+class StarredPage extends StatelessWidget {
+  const StarredPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Starred')),
+      body: const WorkingPage(),
+    );
+  }
+}
+
 class WorkingPage extends StatefulWidget {
   const WorkingPage({super.key});
 
@@ -168,7 +184,7 @@ class _WorkingPageState extends State<WorkingPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
             child: Text(
-              'Nothing starred yet. Choose a body area and star a movement.',
+              'Nothing starred yet. Star a movement to keep it here.',
               textAlign: TextAlign.center,
               style: TextStyle(color: context.mending.ink, fontSize: 16),
             ),

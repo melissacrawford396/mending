@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../data/exercise_timer.dart';
 import '../domain/effective.dart';
+import '../domain/exercise_timer.dart';
 import '../domain/hold_look.dart';
 import '../domain/movement_type.dart';
 import '../state/mending_scope.dart';
@@ -9,6 +13,20 @@ import 'buzz.dart';
 import 'celebration_page.dart';
 import 'movement_visual_view.dart';
 import 'theme.dart';
+
+/// A finished exercise inside a routine. The page pops this instead of a
+/// celebration. Cancelling pops nothing.
+class SessionStepResult {
+  const SessionStepResult({
+    required this.movementId,
+    required this.movementName,
+    required this.setReps,
+  });
+
+  final String movementId;
+  final String movementName;
+  final List<int> setReps;
+}
 
 /// Walks through the sets. Each set records its own rep count. Rest waits
 /// until you continue. Leaving can save the sets already done, or log nothing.
@@ -20,6 +38,7 @@ class SessionPage extends StatefulWidget {
     required this.reps,
     required this.restSeconds,
     required this.timed,
+    this.routineStep = false,
   });
 
   final MovementType movement;
@@ -29,6 +48,10 @@ class SessionPage extends StatefulWidget {
 
   /// A hold in seconds. False counts reps, and the screen stays plain.
   final bool timed;
+
+  /// Pops a [SessionStepResult] instead of opening a celebration. A null pop
+  /// means the routine should stop.
+  final bool routineStep;
 
   @override
   State<SessionPage> createState() => _SessionPageState();
@@ -58,12 +81,40 @@ class _SessionPageState extends State<SessionPage>
       _watchHold();
       setState(() {});
     })..start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _setStartedAt ??= _now();
+      _pushTimer();
+    });
   }
 
   @override
   void dispose() {
     _ticker?.dispose();
+    unawaited(showExerciseTimer(null));
     super.dispose();
+  }
+
+  void _pushTimer() {
+    if (!mounted) return;
+    final model = MendingScope.of(context);
+    final request = phoneTimer(
+      enabled: model.exerciseTimer,
+      name: widget.movement.name,
+      resting: _resting,
+      timed: widget.timed,
+      seconds: _reps,
+      setStartedAt: _setStartedAt,
+      restStartedAt: _restStartedAt,
+      restEndsAt: _restEndsAt,
+      lockScreen: model.timerLockScreen,
+      statusBar: model.timerStatusBar,
+    );
+    unawaited(
+      showExerciseTimer(request).then((denied) {
+        if (denied && mounted) model.setExerciseTimer(false);
+      }),
+    );
   }
 
   DateTime _now() => MendingScope.of(context).now();
@@ -78,10 +129,13 @@ class _SessionPageState extends State<SessionPage>
     if (_set < widget.sets) {
       setState(() => _doneReps.add(_reps));
       if (widget.restSeconds == 0) {
+        final now = _now();
         setState(() {
           _set++;
           _reps = widget.reps;
+          _setStartedAt = now;
         });
+        _pushTimer();
         return;
       }
       _startRest();
@@ -98,6 +152,7 @@ class _SessionPageState extends State<SessionPage>
       _restEndsAt = now.add(Duration(seconds: widget.restSeconds));
     });
     if (_ticker?.isActive != true) _ticker?.start();
+    _pushTimer();
   }
 
   void _addRest() {
@@ -105,16 +160,19 @@ class _SessionPageState extends State<SessionPage>
       _restEndsAt = _restEndsAt?.add(const Duration(seconds: 30));
       _restBudgetSeconds += 30;
     });
+    _pushTimer();
   }
 
   void _nextSet() {
+    final now = _now();
     setState(() {
       _restStartedAt = null;
       _restEndsAt = null;
-      _setStartedAt = null;
+      _setStartedAt = now;
       _set++;
       _reps = widget.reps;
     });
+    _pushTimer();
   }
 
   int get _countStep => widget.timed ? holdStepSeconds : 1;
@@ -183,6 +241,16 @@ class _SessionPageState extends State<SessionPage>
       setReps: setReps,
     );
     if (!mounted) return;
+    if (widget.routineStep) {
+      Navigator.of(context).pop(
+        SessionStepResult(
+          movementId: widget.movement.id,
+          movementName: widget.movement.name,
+          setReps: setReps,
+        ),
+      );
+      return;
+    }
     await Navigator.of(context).pushReplacement(
       celebrationRoute(
         movementId: widget.movement.id,
@@ -394,9 +462,12 @@ class _SessionPageState extends State<SessionPage>
             IconButton(
               key: const Key('session-reps-remove'),
               onPressed: _reps > 0
-                  ? () => setState(
-                      () => _reps = (_reps - _countStep).clamp(0, _countMax),
-                    )
+                  ? () {
+                      setState(
+                        () => _reps = (_reps - _countStep).clamp(0, _countMax),
+                      );
+                      _pushTimer();
+                    }
                   : null,
               icon: const Icon(Icons.remove),
             ),
@@ -412,9 +483,12 @@ class _SessionPageState extends State<SessionPage>
             IconButton(
               key: const Key('session-reps-add'),
               onPressed: _reps < _countMax
-                  ? () => setState(
-                      () => _reps = (_reps + _countStep).clamp(0, _countMax),
-                    )
+                  ? () {
+                      setState(
+                        () => _reps = (_reps + _countStep).clamp(0, _countMax),
+                      );
+                      _pushTimer();
+                    }
                   : null,
               icon: const Icon(Icons.add),
             ),

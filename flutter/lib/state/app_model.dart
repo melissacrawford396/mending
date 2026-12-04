@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/catalog.dart';
 import '../data/custom_catalog.dart';
+import '../data/exercise_timer.dart';
 import '../data/store.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
@@ -10,6 +11,7 @@ import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart' as prompt;
 import '../domain/review_row.dart';
+import '../domain/routine.dart';
 
 class AppModel extends ChangeNotifier {
   AppModel({
@@ -37,14 +39,18 @@ class AppModel extends ChangeNotifier {
   List<DeletedCompletion> deleted = [];
   List<DeletedCustomExercise> deletedExercises = [];
   List<ReviewRow> reviews = [];
+  List<Routine> routines = [];
   String? skippedReviewSession;
   var use24Hour = true;
   var darkMode = false;
   var vibrate = true;
+  var exerciseTimer = true;
+  var timerLockScreen = true;
+  var timerStatusBar = true;
   var signedIn = true;
   HoldSettings hold = const HoldSettings();
 
-  /// Set after a guided session, once its celebration closes, so the Working
+  /// Set after a guided session, once its celebration closes, so the starred
   /// list can show the movement moving to Waiting. Cleared by
   /// [clearJustCompleted].
   String? justCompletedId;
@@ -70,6 +76,9 @@ class AppModel extends ChangeNotifier {
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
     vibrate = data.vibrate;
+    exerciseTimer = data.exerciseTimer;
+    timerLockScreen = data.timerLockScreen;
+    timerStatusBar = data.timerStatusBar;
     signedIn = data.signedIn;
     hold = data.hold;
     final missingId =
@@ -79,6 +88,7 @@ class AppModel extends ChangeNotifier {
     this.completions = completions;
     this.deleted = deleted;
     this.reviews = reviews;
+    routines = data.routines;
     if (missingId || purged) {
       await store.saveLog(
         completions: completions,
@@ -186,6 +196,27 @@ class AppModel extends ChangeNotifier {
 
   Future<void> setVibrate(bool value) => _saveSettings(vibrate: value);
 
+  Future<void> setExerciseTimer(bool value) async {
+    if (!value) await stopExerciseTimer();
+    await _saveSettings(exerciseTimer: value);
+  }
+
+  Future<void> setTimerLockScreen(bool value) async {
+    await _saveSettings(timerLockScreen: value);
+    await applyExerciseTimerSurfaces(
+      lockScreen: timerLockScreen,
+      statusBar: timerStatusBar,
+    );
+  }
+
+  Future<void> setTimerStatusBar(bool value) async {
+    await _saveSettings(timerStatusBar: value);
+    await applyExerciseTimerSurfaces(
+      lockScreen: timerLockScreen,
+      statusBar: timerStatusBar,
+    );
+  }
+
   /// Colors in use for a finished hold, including theme defaults.
   HoldLook get look => HoldLook.resolve(hold, dark: darkMode);
 
@@ -204,16 +235,25 @@ class AppModel extends ChangeNotifier {
     bool? use24Hour,
     bool? darkMode,
     bool? vibrate,
+    bool? exerciseTimer,
+    bool? timerLockScreen,
+    bool? timerStatusBar,
     bool? signedIn,
   }) async {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
     this.vibrate = vibrate ?? this.vibrate;
+    this.exerciseTimer = exerciseTimer ?? this.exerciseTimer;
+    this.timerLockScreen = timerLockScreen ?? this.timerLockScreen;
+    this.timerStatusBar = timerStatusBar ?? this.timerStatusBar;
     this.signedIn = signedIn ?? this.signedIn;
     await store.saveSettings(
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
       vibrate: this.vibrate,
+      exerciseTimer: this.exerciseTimer,
+      timerLockScreen: this.timerLockScreen,
+      timerStatusBar: this.timerStatusBar,
       signedIn: this.signedIn,
       hold: hold,
     );
@@ -398,6 +438,122 @@ class AppModel extends ChangeNotifier {
   Future<void> skipReview(String sessionKey) async {
     await store.setSkippedReviewSession(sessionKey);
     skippedReviewSession = sessionKey;
+    notifyListeners();
+  }
+
+  Routine? findRoutine(String id) {
+    for (final routine in routines) {
+      if (routine.id == id) return routine;
+    }
+    return null;
+  }
+
+  Future<Routine> createRoutine() async {
+    final routine = Routine(
+      id: newRoutineId(),
+      name: nextRoutineName([for (final routine in routines) routine.name]),
+    );
+    await _saveRoutines([...routines, routine]);
+    return routine;
+  }
+
+  Future<void> renameRoutine(String id, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    await _changeRoutine(id, (routine) => routine.copyWith(name: trimmed));
+  }
+
+  Future<void> setRoutineSets(String id, int sets) async {
+    await _changeRoutine(
+      id,
+      (routine) => routine.copyWith(sets: sets < 1 ? 1 : sets),
+    );
+  }
+
+  Future<void> addExerciseSlot(String id, String movementId) async {
+    await _changeRoutine(id, (routine) {
+      return routine.copyWith(
+        slots: [
+          ...routine.slots,
+          RoutineSlot.exercise(id: newRoutineSlotId(), movementId: movementId),
+        ],
+      );
+    });
+  }
+
+  Future<void> addRestSlot(String id) async {
+    await _changeRoutine(id, (routine) {
+      return routine.copyWith(
+        slots: [
+          ...routine.slots,
+          RoutineSlot.rest(id: newRoutineSlotId()),
+        ],
+      );
+    });
+  }
+
+  Future<void> setSlotCount(String id, String slotId, int count) async {
+    if (count < 1) return;
+    await _changeRoutine(id, (routine) {
+      return routine.copyWith(
+        slots: [
+          for (final slot in routine.slots)
+            if (slot.id == slotId && !slot.isRest)
+              slot.copyWith(count: count)
+            else
+              slot,
+        ],
+      );
+    });
+  }
+
+  Future<void> setRestSeconds(String id, String slotId, int seconds) async {
+    final next = seconds < minRestSeconds ? minRestSeconds : seconds;
+    await _changeRoutine(id, (routine) {
+      return routine.copyWith(
+        slots: [
+          for (final slot in routine.slots)
+            if (slot.id == slotId && slot.isRest)
+              slot.copyWith(seconds: next)
+            else
+              slot,
+        ],
+      );
+    });
+  }
+
+  Future<void> removeSlots(String id, Iterable<String> slotIds) async {
+    final drop = slotIds.toSet();
+    if (drop.isEmpty) return;
+    await _changeRoutine(id, (routine) {
+      return routine.copyWith(
+        slots: [
+          for (final slot in routine.slots)
+            if (!drop.contains(slot.id)) slot,
+        ],
+      );
+    });
+  }
+
+  Future<void> reorderSlots(String id, List<RoutineSlot> slots) async {
+    await _changeRoutine(id, (routine) => routine.copyWith(slots: slots));
+  }
+
+  Future<void> _changeRoutine(
+    String id,
+    Routine Function(Routine) change,
+  ) async {
+    final current = findRoutine(id);
+    if (current == null) return;
+    await _saveRoutines([
+      for (final routine in routines)
+        if (routine.id == id) change(routine) else routine,
+    ]);
+  }
+
+  Future<void> _saveRoutines(List<Routine> next) async {
+    routines = next;
+    await store.saveRoutines(routines);
     notifyListeners();
   }
 

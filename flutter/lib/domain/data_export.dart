@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'completion.dart';
 import 'my_exercise.dart';
 
-/// Working-exercise rows and the completion history, as one JSON document.
+/// Starred exercise rows and the completion history, as one JSON document.
 String dataExportJson({
   required List<MyExercise> exercises,
   required List<Completion> completions,

@@ -1,0 +1,133 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mending/data/store.dart';
+import 'package:mending/domain/body_area.dart';
+import 'package:mending/domain/exercise_order.dart';
+import 'package:mending/domain/movement_type.dart';
+import 'package:mending/domain/routine.dart';
+
+void main() {
+  MovementType movement(String id, String name, BodyArea area) {
+    return MovementType(
+      id: id,
+      name: name,
+      area: area,
+      defaultSets: 1,
+      defaultReps: 10,
+      defaultCooldown: 1,
+      defaultPerDay: 1,
+      defaultRestSeconds: 30,
+      description: name,
+    );
+  }
+
+  test('a missing routine list loads empty', () {
+    final data = StoreData.fromJson({
+      'initialized': true,
+      'exercises': [],
+      'completions': [],
+      'reviews': [],
+    });
+    expect(data.routines, isEmpty);
+  });
+
+  test('routine json keeps slots and the loop count', () {
+    final routine = Routine(
+      id: 'routine-1',
+      name: 'Sleepy Teapot',
+      sets: 3,
+      slots: const [
+        RoutineSlot.exercise(id: 'slot-1', movementId: 'toe-flex'),
+        RoutineSlot.rest(id: 'slot-2', seconds: 45),
+      ],
+    );
+    final again = Routine.fromJson(routine.toJson());
+    expect(again.name, 'Sleepy Teapot');
+    expect(again.sets, 3);
+    expect(again.slots.first.movementId, 'toe-flex');
+    expect(again.slots.first.count, isNull);
+    expect(again.slots.last.restSeconds, 45);
+    final counted = again.slots.first.copyWith(count: 20);
+    expect(counted.isRest, isFalse);
+    expect(counted.movementId, 'toe-flex');
+    expect(counted.count, 20);
+    final saved = Routine.fromJson({
+      ...routine.toJson(),
+      'slots': [counted.toJson(), again.slots.last.toJson()],
+    });
+    expect(saved.slots.first.count, 20);
+    expect(saved.slots.first.isRest, isFalse);
+    expect(again.slots.last.isRest, isTrue);
+  });
+
+  test('generated names skip ones already used', () {
+    final taken = [
+      for (final adjective in routineAdjectives)
+        for (final noun in routineNouns) '$adjective $noun',
+    ];
+    taken.remove('Wobbly Pebble');
+    expect(nextRoutineName(taken, random: Random(1)), 'Wobbly Pebble');
+  });
+
+  test('a dragged group keeps its order and lands as a block', () {
+    const slots = [
+      RoutineSlot.exercise(id: 'a', movementId: 'a'),
+      RoutineSlot.exercise(id: 'b', movementId: 'b'),
+      RoutineSlot.exercise(id: 'c', movementId: 'c'),
+      RoutineSlot.rest(id: 'd'),
+    ];
+    final moved = placeSlots(slots, const ['b', 'd'], 0);
+    expect(moved.map((slot) => slot.id), ['b', 'd', 'a', 'c']);
+
+    final end = placeSlots(slots, const ['a'], slots.length);
+    expect(end.map((slot) => slot.id), ['b', 'c', 'd', 'a']);
+  });
+
+  test('order keys apply in selection order', () {
+    final movements = [
+      movement('b', 'Bravo', BodyArea.feet),
+      movement('a', 'Alpha', BodyArea.shoulders),
+      movement('c', 'Charlie', BodyArea.feet),
+    ];
+    final alphabetical = orderedMovements(
+      movements: movements,
+      order: const [ExerciseOrder.alphabetical],
+      catalogIndex: (id) => id.codeUnitAt(0),
+      starred: (_) => false,
+      latest: (_) => null,
+    );
+    expect(alphabetical.map((row) => row.id), ['a', 'b', 'c']);
+
+    final grouped = orderedMovements(
+      movements: movements,
+      order: const [ExerciseOrder.bodyPart, ExerciseOrder.alphabetical],
+      catalogIndex: (id) => 0,
+      starred: (_) => false,
+      latest: (_) => null,
+    );
+    expect(grouped.map((row) => row.name), ['Alpha', 'Bravo', 'Charlie']);
+
+    final starredFirst = orderedMovements(
+      movements: movements,
+      order: const [],
+      catalogIndex: (id) => id.codeUnitAt(0),
+      starred: (id) => id == 'c',
+      latest: (_) => null,
+    );
+    expect(starredFirst.first.id, 'c');
+
+    final recent = orderedMovements(
+      movements: movements,
+      order: const [ExerciseOrder.recentlyDone],
+      catalogIndex: (id) => 0,
+      starred: (_) => false,
+      latest: (id) => switch (id) {
+        'a' => DateTime(2026, 1, 2),
+        'b' => DateTime(2026, 1, 3),
+        _ => null,
+      },
+    );
+    expect(recent.map((row) => row.id), ['b', 'a', 'c']);
+  });
+}

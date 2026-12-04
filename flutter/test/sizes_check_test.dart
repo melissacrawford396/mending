@@ -26,16 +26,30 @@ void main() {
       await model.load();
       await tester.pumpWidget(MendingApp(model: model));
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('Body'));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.bySemanticsLabel('Feet').first);
+      await tester.tap(find.text('Exercises'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(BodyFigure), findsNothing);
-      final row = tester.getRect(find.text('Arch roll'));
-      expect(row.top, greaterThanOrEqualTo(0));
-      expect(row.bottom, lessThanOrEqualTo(size.height));
-      expect(find.byKey(const Key('area-chip-feet')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('make-routine')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const Key('add-routine-slot')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('exercise-filter')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('body-fold')),
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('exercise-filter-list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('body-fold')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BodyFigure), findsOneWidget);
+      final figure = tester.getRect(find.byType(BodyFigure));
+      expect(figure.top, greaterThanOrEqualTo(0));
+      expect(figure.bottom, lessThanOrEqualTo(size.height));
+      expect(figure.width, lessThanOrEqualTo(size.width));
     });
   }
 }

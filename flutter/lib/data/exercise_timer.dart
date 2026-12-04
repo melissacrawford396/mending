@@ -1,0 +1,142 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import '../domain/exercise_timer.dart';
+
+const _channel = MethodChannel('app.mending/exercise_timer');
+
+class TimerCapabilities {
+  const TimerCapabilities({
+    required this.available,
+    required this.notificationsAllowed,
+    required this.canPromote,
+  });
+
+  static const unsupported = TimerCapabilities(
+    available: false,
+    notificationsAllowed: false,
+    canPromote: false,
+  );
+
+  /// This phone can show a notification timer. iPhone cannot.
+  final bool available;
+
+  final bool notificationsAllowed;
+
+  /// The status bar can show the counting chip.
+  final bool canPromote;
+}
+
+/// Shows [timer], or clears it when [timer] is null.
+///
+/// Returns true when the person denied notifications, so the switch can turn
+/// off. Missing support and other failures return false and change nothing.
+/// Tests replace this.
+Future<bool> Function(PhoneTimer? timer) showExerciseTimer = _showExerciseTimer;
+
+var _ticket = 0;
+
+Future<bool> _showExerciseTimer(PhoneTimer? timer) async {
+  final ticket = ++_ticket;
+  if (!Platform.isAndroid) return false;
+  try {
+    if (timer == null) {
+      await _channel.invokeMethod<void>('stop');
+      return false;
+    }
+    final caps = await exerciseTimerCapabilities();
+    if (ticket != _ticket || !caps.available) return false;
+    if (!caps.notificationsAllowed) {
+      final granted =
+          await _channel.invokeMethod<bool>('requestPermission') ?? false;
+      if (!granted) return true;
+      if (ticket != _ticket) return false;
+    }
+    await _channel.invokeMethod<void>('start', {
+      'name': timer.name,
+      'label': timer.label,
+      'startedAt': timer.startedAt.millisecondsSinceEpoch,
+      'endsAt': timer.endsAt?.millisecondsSinceEpoch,
+      'lockScreen': timer.lockScreen,
+      'statusBar': timer.statusBar,
+    });
+    return false;
+  } on MissingPluginException {
+    return false;
+  } on PlatformException {
+    return false;
+  }
+}
+
+Future<TimerCapabilities> exerciseTimerCapabilities() async {
+  if (!Platform.isAndroid) return TimerCapabilities.unsupported;
+  try {
+    final raw = await _channel.invokeMapMethod<String, Object?>('capabilities');
+    if (raw == null) return TimerCapabilities.unsupported;
+    return TimerCapabilities(
+      available: raw['available'] == true,
+      notificationsAllowed: raw['notificationsAllowed'] == true,
+      canPromote: raw['canPromote'] == true,
+    );
+  } on MissingPluginException {
+    return TimerCapabilities.unsupported;
+  } on PlatformException {
+    return TimerCapabilities.unsupported;
+  }
+}
+
+/// Asks for notification permission. True when it is already granted or the
+/// person allows it. False on iPhone, on a denial, or when the call fails.
+Future<bool> requestExerciseTimerPermission() async {
+  if (!Platform.isAndroid) return false;
+  try {
+    final caps = await exerciseTimerCapabilities();
+    if (!caps.available) return false;
+    if (caps.notificationsAllowed) return true;
+    return await _channel.invokeMethod<bool>('requestPermission') ?? false;
+  } on MissingPluginException {
+    return false;
+  } on PlatformException {
+    return false;
+  }
+}
+
+Future<void> stopExerciseTimer() async {
+  if (!Platform.isAndroid) return;
+  try {
+    await _channel.invokeMethod<void>('stop');
+  } on MissingPluginException {
+    return;
+  } on PlatformException {
+    return;
+  }
+}
+
+Future<void> applyExerciseTimerSurfaces({
+  required bool lockScreen,
+  required bool statusBar,
+}) async {
+  if (!Platform.isAndroid) return;
+  try {
+    await _channel.invokeMethod<void>('surfaces', {
+      'lockScreen': lockScreen,
+      'statusBar': statusBar,
+    });
+  } on MissingPluginException {
+    return;
+  } on PlatformException {
+    return;
+  }
+}
+
+Future<void> openExerciseTimerSettings() async {
+  if (!Platform.isAndroid) return;
+  try {
+    await _channel.invokeMethod<void>('openSettings');
+  } on MissingPluginException {
+    return;
+  } on PlatformException {
+    return;
+  }
+}

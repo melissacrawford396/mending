@@ -6,6 +6,7 @@ import '../domain/completion.dart';
 import '../domain/hold_look.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_row.dart';
+import '../domain/routine.dart';
 
 const _keep = Object();
 
@@ -18,9 +19,13 @@ class StoreData {
     this.deleted = const [],
     required this.reviews,
     required this.skippedReviewSession,
+    this.routines = const [],
     this.use24Hour = true,
     this.darkMode = false,
     this.vibrate = true,
+    this.exerciseTimer = true,
+    this.timerLockScreen = true,
+    this.timerStatusBar = true,
     this.signedIn = true,
     this.hold = const HoldSettings(),
   });
@@ -39,11 +44,21 @@ class StoreData {
   final List<DeletedCompletion> deleted;
   final List<ReviewRow> reviews;
   final String? skippedReviewSession;
+  final List<Routine> routines;
   final bool use24Hour;
   final bool darkMode;
 
   /// Buzz the phone when a hold timer finishes.
   final bool vibrate;
+
+  /// Count outside the app while an exercise is running.
+  final bool exerciseTimer;
+
+  /// Show that timer on the Lock Screen.
+  final bool timerLockScreen;
+
+  /// Show that timer in the status bar, on phones that can.
+  final bool timerStatusBar;
   final bool signedIn;
 
   /// Blink speeds and any chosen colors for a finished hold.
@@ -55,10 +70,14 @@ class StoreData {
     List<Completion>? completions,
     List<DeletedCompletion>? deleted,
     List<ReviewRow>? reviews,
+    List<Routine>? routines,
     Object? skippedReviewSession = _keep,
     bool? use24Hour,
     bool? darkMode,
     bool? vibrate,
+    bool? exerciseTimer,
+    bool? timerLockScreen,
+    bool? timerStatusBar,
     bool? signedIn,
     HoldSettings? hold,
   }) {
@@ -68,12 +87,16 @@ class StoreData {
       completions: completions ?? this.completions,
       deleted: deleted ?? this.deleted,
       reviews: reviews ?? this.reviews,
+      routines: routines ?? this.routines,
       skippedReviewSession: identical(skippedReviewSession, _keep)
           ? this.skippedReviewSession
           : skippedReviewSession as String?,
       use24Hour: use24Hour ?? this.use24Hour,
       darkMode: darkMode ?? this.darkMode,
       vibrate: vibrate ?? this.vibrate,
+      exerciseTimer: exerciseTimer ?? this.exerciseTimer,
+      timerLockScreen: timerLockScreen ?? this.timerLockScreen,
+      timerStatusBar: timerStatusBar ?? this.timerStatusBar,
       signedIn: signedIn ?? this.signedIn,
       hold: hold ?? this.hold,
     );
@@ -86,10 +109,14 @@ class StoreData {
     'completions': [for (final row in completions) row.toJson()],
     'deleted': [for (final row in deleted) row.toJson()],
     'reviews': [for (final row in reviews) row.toJson()],
+    'routines': [for (final row in routines) row.toJson()],
     'skippedReviewSession': skippedReviewSession,
     'use24Hour': use24Hour,
     'darkMode': darkMode,
     'vibrate': vibrate,
+    'exerciseTimer': exerciseTimer,
+    'timerLockScreen': timerLockScreen,
+    'timerStatusBar': timerStatusBar,
     'signedIn': signedIn,
     'hold': hold.toJson(),
   };
@@ -102,10 +129,14 @@ class StoreData {
       completions: _rows(json['completions'], Completion.fromJson),
       deleted: _rows(json['deleted'], DeletedCompletion.fromJson),
       reviews: _rows(json['reviews'], ReviewRow.fromJson),
+      routines: _rows(json['routines'], Routine.fromJson),
       skippedReviewSession: json['skippedReviewSession'] as String?,
       use24Hour: json['use24Hour'] as bool? ?? true,
       darkMode: json['darkMode'] as bool? ?? false,
       vibrate: json['vibrate'] as bool? ?? true,
+      exerciseTimer: json['exerciseTimer'] as bool? ?? true,
+      timerLockScreen: json['timerLockScreen'] as bool? ?? true,
+      timerStatusBar: json['timerStatusBar'] as bool? ?? true,
       signedIn: json['signedIn'] as bool? ?? true,
       hold: HoldSettings.fromJson(json['hold']),
     );
@@ -171,6 +202,7 @@ List<T> _rows<T>(Object? raw, T Function(Map<String, dynamic>) parse) {
 abstract class MendingStore {
   Future<StoreData> load();
   Future<void> saveExercises(List<MyExercise> exercises);
+  Future<void> saveRoutines(List<Routine> routines);
   Future<void> appendCompletion(Completion row);
   Future<void> appendReviews(List<ReviewRow> rows);
   Future<void> setSkippedReviewSession(String sessionKey);
@@ -186,6 +218,9 @@ abstract class MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required bool vibrate,
+    required bool exerciseTimer,
+    required bool timerLockScreen,
+    required bool timerStatusBar,
     required bool signedIn,
     required HoldSettings hold,
   });
@@ -209,6 +244,12 @@ class MemoryMendingStore implements MendingStore {
   Future<void> saveExercises(List<MyExercise> exercises) async {
     _guard();
     _cache = _cache.copyWith(initialized: true, exercises: List.of(exercises));
+  }
+
+  @override
+  Future<void> saveRoutines(List<Routine> routines) async {
+    _guard();
+    _cache = _cache.copyWith(routines: List.of(routines));
   }
 
   @override
@@ -249,6 +290,9 @@ class MemoryMendingStore implements MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required bool vibrate,
+    required bool exerciseTimer,
+    required bool timerLockScreen,
+    required bool timerStatusBar,
     required bool signedIn,
     required HoldSettings hold,
   }) async {
@@ -257,6 +301,9 @@ class MemoryMendingStore implements MendingStore {
       use24Hour: use24Hour,
       darkMode: darkMode,
       vibrate: vibrate,
+      exerciseTimer: exerciseTimer,
+      timerLockScreen: timerLockScreen,
+      timerStatusBar: timerStatusBar,
       signedIn: signedIn,
       hold: hold,
     );
@@ -276,10 +323,14 @@ StoreData _copy(StoreData data) {
     completions: List.of(data.completions),
     deleted: List.of(data.deleted),
     reviews: List.of(data.reviews),
+    routines: List.of(data.routines),
     skippedReviewSession: data.skippedReviewSession,
     use24Hour: data.use24Hour,
     darkMode: data.darkMode,
     vibrate: data.vibrate,
+    exerciseTimer: data.exerciseTimer,
+    timerLockScreen: data.timerLockScreen,
+    timerStatusBar: data.timerStatusBar,
     signedIn: data.signedIn,
     hold: data.hold,
   );
@@ -318,6 +369,13 @@ class PrefsMendingStore implements MendingStore {
   }
 
   @override
+  Future<void> saveRoutines(List<Routine> routines) async {
+    _guard();
+    _cache = _cache.copyWith(routines: List.of(routines));
+    await _write();
+  }
+
+  @override
   Future<void> appendCompletion(Completion row) async {
     _guard();
     _cache = _cache.copyWith(completions: [..._cache.completions, row]);
@@ -359,6 +417,9 @@ class PrefsMendingStore implements MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required bool vibrate,
+    required bool exerciseTimer,
+    required bool timerLockScreen,
+    required bool timerStatusBar,
     required bool signedIn,
     required HoldSettings hold,
   }) async {
@@ -367,6 +428,9 @@ class PrefsMendingStore implements MendingStore {
       use24Hour: use24Hour,
       darkMode: darkMode,
       vibrate: vibrate,
+      exerciseTimer: exerciseTimer,
+      timerLockScreen: timerLockScreen,
+      timerStatusBar: timerStatusBar,
       signedIn: signedIn,
       hold: hold,
     );
