@@ -86,7 +86,7 @@ class _EmptyCopy extends StatelessWidget {
   }
 }
 
-/// The movement list on the Body tab.
+/// A movement list for one body area, or for every movement.
 ///
 /// On a wide screen it is a side panel. With [area] null and [showingAll]
 /// false it shows a hint. With [active] false the list is a greyed preview
@@ -634,13 +634,18 @@ class MovementTile extends StatelessWidget {
     required this.movement,
     required this.active,
     this.onTap,
+    this.showActions,
   });
 
   final MovementType movement;
   final bool active;
 
-  /// Replaces opening the movement, and the star button, while set.
+  /// Replaces opening the movement while set.
   final VoidCallback? onTap;
+
+  /// Star and pass stay tappable. Defaults to on when [onTap] is unset, so a
+  /// preview that only substitutes the tap does not change the marks.
+  final bool? showActions;
 
   @override
   Widget build(BuildContext context) {
@@ -670,7 +675,7 @@ class MovementTile extends StatelessWidget {
       color: starred ? context.mending.blue : ink,
     );
     final passIcon = Icon(Icons.block_rounded, color: ink);
-    final buttons = active && onTap == null;
+    final buttons = active && (showActions ?? onTap == null);
     return ListTile(
       tileColor: movementMarkColor(context, starred: starred, passed: passed),
       leading: MovementThumbnail(visual: model.catalog.visualFor(movement.id)),

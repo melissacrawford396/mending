@@ -1,0 +1,10 @@
+---
+description: Buttons in the Flutter app get a visible outline. Use when adding or changing a button.
+alwaysApply: true
+---
+
+# Outlined buttons
+
+Give a button a visible outline. A labeled button uses a stadium outline. An icon button uses a circle outline.
+
+A filled button is only the one main action on a screen. On the routine page, that button is Play.

@@ -275,8 +275,11 @@ void main() {
     await model.load();
     await tester.pumpWidget(MendingApp(model: model));
     await tester.pump();
+    await tester.tap(find.byKey(const Key('starred-exercises')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(
-      find.text('Nothing starred yet. Choose a body area and star a movement.'),
+      find.text('Nothing starred yet. Star a movement to keep it here.'),
       findsOneWidget,
     );
     expect(find.byKey(const Key('add-exercise')), findsOneWidget);
@@ -284,6 +287,9 @@ void main() {
 
   testWidgets('the working list can add an exercise', (tester) async {
     final model = await start(tester);
+    await tester.tap(find.byKey(const Key('starred-exercises')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.scrollUntilVisible(
       find.byKey(const Key('add-exercise')),
       300,
@@ -335,6 +341,9 @@ void main() {
     });
 
     final model = await start(tester);
+    await tester.tap(find.byKey(const Key('starred-exercises')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.scrollUntilVisible(
       find.byKey(const Key('add-exercise')),
       300,
@@ -410,6 +419,9 @@ void main() {
     final model = await start(tester);
     await model.addExercise(_hinge());
     await tester.pump();
+    await tester.tap(find.byKey(const Key('starred-exercises')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Hip hinge'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-exercise')));
@@ -421,6 +433,8 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Hip hinge'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
@@ -436,6 +450,9 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('starred-exercises')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Hip hinge'), findsOneWidget);
     expect(model.findExercise('hip-hinge')!.starred, isTrue);
   });

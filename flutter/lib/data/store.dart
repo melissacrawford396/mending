@@ -6,6 +6,7 @@ import '../domain/completion.dart';
 import '../domain/hold_look.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_row.dart';
+import '../domain/routine.dart';
 
 const _keep = Object();
 
@@ -18,6 +19,7 @@ class StoreData {
     this.deleted = const [],
     required this.reviews,
     required this.skippedReviewSession,
+    this.routines = const [],
     this.use24Hour = true,
     this.darkMode = false,
     this.vibrate = true,
@@ -42,6 +44,7 @@ class StoreData {
   final List<DeletedCompletion> deleted;
   final List<ReviewRow> reviews;
   final String? skippedReviewSession;
+  final List<Routine> routines;
   final bool use24Hour;
   final bool darkMode;
 
@@ -67,6 +70,7 @@ class StoreData {
     List<Completion>? completions,
     List<DeletedCompletion>? deleted,
     List<ReviewRow>? reviews,
+    List<Routine>? routines,
     Object? skippedReviewSession = _keep,
     bool? use24Hour,
     bool? darkMode,
@@ -83,6 +87,7 @@ class StoreData {
       completions: completions ?? this.completions,
       deleted: deleted ?? this.deleted,
       reviews: reviews ?? this.reviews,
+      routines: routines ?? this.routines,
       skippedReviewSession: identical(skippedReviewSession, _keep)
           ? this.skippedReviewSession
           : skippedReviewSession as String?,
@@ -104,6 +109,7 @@ class StoreData {
     'completions': [for (final row in completions) row.toJson()],
     'deleted': [for (final row in deleted) row.toJson()],
     'reviews': [for (final row in reviews) row.toJson()],
+    'routines': [for (final row in routines) row.toJson()],
     'skippedReviewSession': skippedReviewSession,
     'use24Hour': use24Hour,
     'darkMode': darkMode,
@@ -123,6 +129,7 @@ class StoreData {
       completions: _rows(json['completions'], Completion.fromJson),
       deleted: _rows(json['deleted'], DeletedCompletion.fromJson),
       reviews: _rows(json['reviews'], ReviewRow.fromJson),
+      routines: _rows(json['routines'], Routine.fromJson),
       skippedReviewSession: json['skippedReviewSession'] as String?,
       use24Hour: json['use24Hour'] as bool? ?? true,
       darkMode: json['darkMode'] as bool? ?? false,
@@ -195,6 +202,7 @@ List<T> _rows<T>(Object? raw, T Function(Map<String, dynamic>) parse) {
 abstract class MendingStore {
   Future<StoreData> load();
   Future<void> saveExercises(List<MyExercise> exercises);
+  Future<void> saveRoutines(List<Routine> routines);
   Future<void> appendCompletion(Completion row);
   Future<void> appendReviews(List<ReviewRow> rows);
   Future<void> setSkippedReviewSession(String sessionKey);
@@ -236,6 +244,12 @@ class MemoryMendingStore implements MendingStore {
   Future<void> saveExercises(List<MyExercise> exercises) async {
     _guard();
     _cache = _cache.copyWith(initialized: true, exercises: List.of(exercises));
+  }
+
+  @override
+  Future<void> saveRoutines(List<Routine> routines) async {
+    _guard();
+    _cache = _cache.copyWith(routines: List.of(routines));
   }
 
   @override
@@ -309,6 +323,7 @@ StoreData _copy(StoreData data) {
     completions: List.of(data.completions),
     deleted: List.of(data.deleted),
     reviews: List.of(data.reviews),
+    routines: List.of(data.routines),
     skippedReviewSession: data.skippedReviewSession,
     use24Hour: data.use24Hour,
     darkMode: data.darkMode,
@@ -350,6 +365,13 @@ class PrefsMendingStore implements MendingStore {
   Future<void> saveExercises(List<MyExercise> exercises) async {
     _guard();
     _cache = _cache.copyWith(initialized: true, exercises: List.of(exercises));
+    await _write();
+  }
+
+  @override
+  Future<void> saveRoutines(List<Routine> routines) async {
+    _guard();
+    _cache = _cache.copyWith(routines: List.of(routines));
     await _write();
   }
 

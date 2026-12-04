@@ -10,13 +10,17 @@ void showNote(BuildContext context, String message) {
 void showPassNote(BuildContext context, bool passed) {
   showNote(
     context,
-    passed ? 'Passed. It is grey and off Working.' : 'Cleared the pass.',
+    passed
+        ? 'Passed. It is grey and off your starred list.'
+        : 'Cleared the pass.',
   );
 }
 
 void showStarNote(BuildContext context, bool starred) {
   showNote(
     context,
-    starred ? 'Starred. It is light green and on Working.' : 'Unstarred.',
+    starred
+        ? 'Starred. It is light green and on your starred list.'
+        : 'Unstarred.',
   );
 }

@@ -1,0 +1,20 @@
+---
+description: Size layout from the screen, not a fixed pixel height or width
+alwaysApply: true
+---
+
+# Responsive layout
+
+Size a region that should grow with the screen from the available width or height, or from a flexible widget (`Expanded`, `Flexible`, `FractionallySizedBox`, `LayoutBuilder`). A fixed pixel height or width will not adjust between a phone and a desktop window.
+
+When one fraction is too large on a wide window or too small on a phone, use a different share for each. Under 600 wide is the phone share. At 600 and wider, use a smaller share and clamp it.
+
+A fixed size is only for something that should not scale: a hairline, an icon glyph, or a border stroke.
+
+```text
+❌ SizedBox(height: 320) for a video that should fill the screen
+✅ Fraction of the screen width, with a shorter share on a wide window
+
+❌ fontSize: 22 for a page title
+✅ About 5.8% of the width on a phone, about 2.4% from 600 wide, clamped between 22 and 32
+```

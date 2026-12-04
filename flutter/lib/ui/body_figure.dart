@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -31,6 +32,7 @@ class BodyFigure extends StatelessWidget {
     required this.onHover,
     required this.onSelected,
     this.onDoubleSelected,
+    this.picked = const <BodyArea>{},
     this.dimmed = false,
     this.ignoreTargets = false,
     this.besideHeadLeft,
@@ -47,6 +49,9 @@ class BodyFigure extends StatelessWidget {
   /// A second tap on the same part, inside the double-tap window. The first
   /// tap has already gone to [onSelected].
   final ValueChanged<BodyArea>? onDoubleSelected;
+
+  /// Parts drawn as chosen. The single [selected] highlight still works.
+  final Set<BodyArea> picked;
   final bool dimmed;
 
   /// Body parts and the head pills ignore taps. The feet control still takes them.
@@ -109,6 +114,7 @@ class BodyFigure extends StatelessWidget {
                               side: side,
                               hovered: hovered,
                               selected: selected,
+                              picked: picked,
                               dimmed: dimmed,
                               colors: colors,
                             ),
@@ -276,6 +282,7 @@ class FigurePainter extends CustomPainter {
     required this.colors,
     this.hovered,
     this.selected,
+    this.picked = const <BodyArea>{},
     this.dimmed = false,
   });
 
@@ -283,6 +290,7 @@ class FigurePainter extends CustomPainter {
   final MendingColors colors;
   final BodyArea? hovered;
   final BodyArea? selected;
+  final Set<BodyArea> picked;
   final bool dimmed;
 
   @override
@@ -296,7 +304,8 @@ class FigurePainter extends CustomPainter {
         : [...backOutlinePieces, ...backFillPieces];
     for (final piece in pieces) {
       final target = side == FigureSide.front || backFillPieces.contains(piece);
-      final isSelected = target && piece.area == selected;
+      final isSelected =
+          target && (piece.area == selected || picked.contains(piece.area));
       final isHovered = target && piece.area == hovered;
 
       Color? fill;
@@ -378,6 +387,7 @@ class FigurePainter extends CustomPainter {
     return oldDelegate.side != side ||
         oldDelegate.hovered != hovered ||
         oldDelegate.selected != selected ||
+        !setEquals(oldDelegate.picked, picked) ||
         oldDelegate.dimmed != dimmed ||
         oldDelegate.colors != colors;
   }

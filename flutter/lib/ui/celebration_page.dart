@@ -6,6 +6,7 @@ import '../domain/completion.dart';
 import '../domain/effective.dart';
 import '../state/mending_scope.dart';
 import 'theme.dart';
+import 'working_page.dart';
 
 /// A short "you did it" after a session. It returns after five seconds,
 /// or sooner from Back to list.
@@ -15,11 +16,20 @@ class CelebrationPage extends StatefulWidget {
     required this.movementId,
     required this.movementName,
     required this.setReps,
+    this.summary,
+    this.returnHome = true,
   });
 
   final String movementId;
   final String movementName;
   final List<int> setReps;
+
+  /// Replaces the sets-and-reps line when the session was a routine.
+  final String? summary;
+
+  /// Pops back to the starred list, or Home when that list is not open, and
+  /// plays the arrival there. A routine celebration only closes itself.
+  final bool returnHome;
 
   @override
   State<CelebrationPage> createState() => _CelebrationPageState();
@@ -56,8 +66,14 @@ class _CelebrationPageState extends State<CelebrationPage>
     if (_left || !mounted) return;
     _left = true;
     _return.stop();
+    if (!widget.returnHome) {
+      Navigator.of(context).pop();
+      return;
+    }
     final model = MendingScope.of(context);
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    Navigator.of(context).popUntil((route) {
+      return route.isFirst || route.settings.name == starredRouteName;
+    });
     model.showArrival(widget.movementId);
   }
 
@@ -76,7 +92,8 @@ class _CelebrationPageState extends State<CelebrationPage>
     final timed = movement == null
         ? false
         : effectiveTimed(movement, model.findExercise(widget.movementId));
-    final summary = setsRepsLabel(widget.setReps, seconds: timed);
+    final summary =
+        widget.summary ?? setsRepsLabel(widget.setReps, seconds: timed);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -207,17 +224,21 @@ class _BurstPainter extends CustomPainter {
   bool shouldRepaint(_BurstPainter old) => old.t != t || old.blue != blue;
 }
 
-/// Fade into the celebration. Back to list returns to the Working list.
+/// Fade into the celebration. Back to list returns to the starred list.
 Route<void> celebrationRoute({
   required String movementId,
   required String movementName,
   required List<int> setReps,
+  String? summary,
+  bool returnHome = true,
 }) {
   return PageRouteBuilder<void>(
     pageBuilder: (_, _, _) => CelebrationPage(
       movementId: movementId,
       movementName: movementName,
       setReps: setReps,
+      summary: summary,
+      returnHome: returnHome,
     ),
     transitionsBuilder: (_, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),

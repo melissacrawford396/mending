@@ -14,6 +14,20 @@ import 'celebration_page.dart';
 import 'movement_visual_view.dart';
 import 'theme.dart';
 
+/// A finished exercise inside a routine. The page pops this instead of a
+/// celebration. Cancelling pops nothing.
+class SessionStepResult {
+  const SessionStepResult({
+    required this.movementId,
+    required this.movementName,
+    required this.setReps,
+  });
+
+  final String movementId;
+  final String movementName;
+  final List<int> setReps;
+}
+
 /// Walks through the sets. Each set records its own rep count. Rest waits
 /// until you continue. Leaving can save the sets already done, or log nothing.
 class SessionPage extends StatefulWidget {
@@ -24,6 +38,7 @@ class SessionPage extends StatefulWidget {
     required this.reps,
     required this.restSeconds,
     required this.timed,
+    this.routineStep = false,
   });
 
   final MovementType movement;
@@ -33,6 +48,10 @@ class SessionPage extends StatefulWidget {
 
   /// A hold in seconds. False counts reps, and the screen stays plain.
   final bool timed;
+
+  /// Pops a [SessionStepResult] instead of opening a celebration. A null pop
+  /// means the routine should stop.
+  final bool routineStep;
 
   @override
   State<SessionPage> createState() => _SessionPageState();
@@ -222,6 +241,16 @@ class _SessionPageState extends State<SessionPage>
       setReps: setReps,
     );
     if (!mounted) return;
+    if (widget.routineStep) {
+      Navigator.of(context).pop(
+        SessionStepResult(
+          movementId: widget.movement.id,
+          movementName: widget.movement.name,
+          setReps: setReps,
+        ),
+      );
+      return;
+    }
     await Navigator.of(context).pushReplacement(
       celebrationRoute(
         movementId: widget.movement.id,
