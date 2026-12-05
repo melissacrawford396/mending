@@ -23,8 +23,9 @@ Widget defaultLocalStill(String path, Widget fallback) {
 LocalStillBuilder buildLocalStill = defaultLocalStill;
 
 /// The clip with play, pause, and a seek bar. Starts paused and loops once
-/// playing. Shows the thumbnail until the clip loads, and the placeholder when
-/// there is no clip or it fails to load.
+/// playing. The first frame shown is the start of the clip. A thumbnail is a
+/// cropped later frame, so it is only the stand-in when the clip cannot load.
+/// With no clip, the placeholder stays.
 class MovementVisualView extends StatefulWidget {
   const MovementVisualView({super.key, required this.visual});
 
@@ -37,6 +38,7 @@ class MovementVisualView extends StatefulWidget {
 class _MovementVisualViewState extends State<MovementVisualView> {
   VideoPlayerController? _controller;
   var _ready = false;
+  var _failed = false;
 
   @override
   void initState() {
@@ -53,6 +55,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
       _controller?.dispose();
       _controller = null;
       _ready = false;
+      _failed = false;
       _load();
     }
   }
@@ -72,7 +75,8 @@ class _MovementVisualViewState extends State<MovementVisualView> {
       if (!mounted || _controller != controller) return;
       setState(() => _ready = true);
     } catch (_) {
-      // A missing file stays on the still or the placeholder.
+      if (!mounted || _controller != controller) return;
+      setState(() => _failed = true);
     }
   }
 
@@ -93,9 +97,13 @@ class _MovementVisualViewState extends State<MovementVisualView> {
     final visual = widget.visual;
     final controller = _controller;
     final playable = _ready && controller != null;
+    final hasClip =
+        visual.localRepresentation != null || visual.representation != null;
     final Widget picture;
     if (playable) {
       picture = _Clip(controller: controller, onToggle: _toggle);
+    } else if (hasClip && !_failed) {
+      picture = const ColoredBox(color: Color(0xFFE7ECF5));
     } else if (visual.localThumbnail != null || visual.thumbnail != null) {
       picture = _Still(visual: visual);
     } else {
@@ -105,20 +113,26 @@ class _MovementVisualViewState extends State<MovementVisualView> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: const Color(0xFFE7ECF5),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.mending.ink, width: 2),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE7ECF5),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: context.mending.ink, width: 2),
+            ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                AspectRatio(aspectRatio: 1, child: picture),
-                if (playable)
-                  _Controls(controller: controller, onToggle: _toggle),
+                Expanded(child: picture),
+                _Controls(
+                  controller: playable ? controller : null,
+                  onToggle: _toggle,
+                  grey: !hasClip || _failed,
+                ),
               ],
             ),
           ),
@@ -188,58 +202,111 @@ class _Clip extends StatelessWidget {
 }
 
 class _Controls extends StatelessWidget {
-  const _Controls({required this.controller, required this.onToggle});
+  const _Controls({
+    required this.controller,
+    required this.onToggle,
+    required this.grey,
+  });
 
-  final VideoPlayerController controller;
+  final VideoPlayerController? controller;
   final VoidCallback onToggle;
+  final bool grey;
 
   @override
   Widget build(BuildContext context) {
+    final controller = this.controller;
+    if (controller == null) {
+      return _bar(
+        context,
+        playing: false,
+        label: '0:00 / 0:00',
+        enabled: false,
+        progress: _Track(value: 0, grey: grey),
+      );
+    }
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: controller,
+      builder: (context, value, _) => _bar(
+        context,
+        playing: value.isPlaying,
+        label: '${_clock(value.position)} / ${_clock(value.duration)}',
+        enabled: true,
+        progress: VideoProgressIndicator(
+          controller,
+          allowScrubbing: true,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          colors: VideoProgressColors(
+            playedColor: context.mending.blue,
+            bufferedColor: const Color(0xFFC9D3E6),
+            backgroundColor: const Color(0xFFE7ECF5),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(
+    BuildContext context, {
+    required bool playing,
+    required String label,
+    required bool enabled,
+    required Widget progress,
+  }) {
+    final ink = grey
+        ? context.mending.ink.withValues(alpha: 0.35)
+        : context.mending.ink;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: context.mending.surface,
         border: Border(top: BorderSide(color: context.mending.ink, width: 2)),
       ),
-      child: ValueListenableBuilder<VideoPlayerValue>(
-        valueListenable: controller,
-        builder: (context, value, _) => Padding(
-          padding: const EdgeInsets.fromLTRB(4, 2, 16, 2),
-          child: Row(
-            children: [
-              IconButton(
-                key: const Key('play-pause'),
-                tooltip: value.isPlaying ? 'Pause' : 'Play',
-                onPressed: onToggle,
-                icon: Icon(
-                  value.isPlaying
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
-                  color: context.mending.ink,
-                ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 2, 16, 2),
+        child: Row(
+          children: [
+            IconButton(
+              key: enabled ? const Key('play-pause') : null,
+              tooltip: enabled ? (playing ? 'Pause' : 'Play') : null,
+              onPressed: enabled ? onToggle : null,
+              icon: Icon(
+                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                color: ink,
               ),
-              Expanded(
-                child: VideoProgressIndicator(
-                  controller,
-                  allowScrubbing: true,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  colors: VideoProgressColors(
-                    playedColor: context.mending.blue,
-                    bufferedColor: Color(0xFFC9D3E6),
-                    backgroundColor: Color(0xFFE7ECF5),
-                  ),
-                ),
+            ),
+            Expanded(child: progress),
+            const SizedBox(width: 12),
+            Text(
+              label,
+              style: TextStyle(
+                color: ink,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
-              const SizedBox(width: 12),
-              Text(
-                '${_clock(value.position)} / ${_clock(value.duration)}',
-                style: TextStyle(
-                  color: context.mending.ink,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _Track extends StatelessWidget {
+  const _Track({required this.value, required this.grey});
+
+  final double value;
+  final bool grey;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: LinearProgressIndicator(
+        value: value,
+        minHeight: 2,
+        color: grey ? ink.withValues(alpha: 0.35) : context.mending.blue,
+        backgroundColor: grey
+            ? ink.withValues(alpha: 0.12)
+            : const Color(0xFFE7ECF5),
       ),
     );
   }

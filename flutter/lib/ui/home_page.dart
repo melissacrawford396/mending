@@ -9,6 +9,7 @@ import 'history_page.dart';
 import 'review_page.dart';
 import 'routine_edit_page.dart';
 import 'routine_row.dart';
+import 'session_page.dart';
 import 'theme.dart';
 import 'working_page.dart';
 
@@ -22,6 +23,19 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   var index = 0;
   var askedReview = false;
+  final _navKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
+  final _hideBar = [false, false, false];
+  final _depth = [0, 0, 0];
+  late final List<_TabObserver> _observers = [
+    _TabObserver(() => _onStack(0)),
+    _TabObserver(() => _onStack(1)),
+    _TabObserver(() => _onStack(2)),
+  ];
+  late final List<List<NavigatorObserver>> _observerLists = [
+    [_observers[0]],
+    [_observers[1]],
+    [_observers[2]],
+  ];
 
   @override
   void initState() {
@@ -31,7 +45,7 @@ class _HomePageState extends State<HomePage> {
       askedReview = true;
       final pending = MendingScope.of(context).pendingReview();
       if (pending == null) return;
-      Navigator.of(context).push(
+      _navKeys[0].currentState?.push(
         MaterialPageRoute<void>(builder: (_) => ReviewPage(pending: pending)),
       );
     });
@@ -43,6 +57,91 @@ class _HomePageState extends State<HomePage> {
     if (MendingScope.of(context).justCompletedId != null) index = 0;
   }
 
+  void _onStack(int tab) {
+    final observer = _observers[tab];
+    final name = observer.top?.settings.name;
+    final hide = name == sessionRouteName;
+    final depth = observer.depth;
+    if (_hideBar[tab] == hide && _depth[tab] == depth) return;
+    _hideBar[tab] = hide;
+    _depth[tab] = depth;
+    // The first routes report during the opening build. A setState then
+    // paints the red error screen, so the shell rebuilds on the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  bool _innerCanPop(int tab) => _navKeys[tab].currentState?.canPop() ?? false;
+
+  Widget _tab(int tab, Widget body) {
+    return Navigator(
+      key: _navKeys[tab],
+      observers: _observerLists[tab],
+      onGenerateRoute: (settings) {
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => _TabPage(body: body),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final navigator = _navKeys[index].currentState;
+    return PopScope(
+      canPop: !_innerCanPop(index),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) navigator?.maybePop();
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: index,
+          children: [
+            _tab(0, const HomeList()),
+            _tab(1, const ExercisesPage()),
+            _tab(2, const HistoryPage()),
+          ],
+        ),
+        bottomNavigationBar: _hideBar[index]
+            ? null
+            : NavigationBar(
+                selectedIndex: index,
+                onDestinationSelected: (value) {
+                  setState(() => index = value);
+                  if (value == 2) {
+                    unawaited(MendingScope.of(context).purgeDeleted());
+                  }
+                },
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: 'Home',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.accessibility_new_outlined),
+                    selectedIcon: Icon(Icons.accessibility_new_rounded),
+                    label: 'Exercises',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.calendar_month_outlined),
+                    selectedIcon: Icon(Icons.calendar_month),
+                    label: 'History',
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _TabPage extends StatelessWidget {
+  const _TabPage({required this.body});
+
+  final Widget body;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -50,37 +149,56 @@ class _HomePageState extends State<HomePage> {
         title: const Text('Mending'),
         actions: const [AppMenuButton()],
       ),
-      body: IndexedStack(
-        index: index,
-        children: const [HomeList(), ExercisesPage(), HistoryPage()],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (value) {
-          setState(() => index = value);
-          if (value == 2) {
-            unawaited(MendingScope.of(context).purgeDeleted());
-          }
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.accessibility_new_outlined),
-            selectedIcon: Icon(Icons.accessibility_new_rounded),
-            label: 'Exercises',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'History',
-          ),
-        ],
-      ),
+      body: body,
     );
+  }
+}
+
+/// Tracks the top route so the shell can hide the tab bar during a session.
+class _TabObserver extends NavigatorObserver {
+  _TabObserver(this.onChanged);
+
+  final VoidCallback onChanged;
+  final _stack = <Route<dynamic>>[];
+
+  Route<dynamic>? get top => _stack.isEmpty ? null : _stack.last;
+
+  int get depth => _stack.length;
+
+  void _changed() => onChanged();
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.add(route);
+    _changed();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.remove(route);
+    _changed();
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.remove(route);
+    _changed();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute != null) {
+      final at = _stack.indexOf(oldRoute);
+      if (at >= 0 && newRoute != null) {
+        _stack[at] = newRoute;
+      } else {
+        _stack.remove(oldRoute);
+        if (newRoute != null) _stack.add(newRoute);
+      }
+    } else if (newRoute != null) {
+      _stack.add(newRoute);
+    }
+    _changed();
   }
 }
 

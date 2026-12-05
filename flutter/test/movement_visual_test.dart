@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mending/domain/movement_visual.dart';
 import 'package:mending/ui/movement_visual_view.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
@@ -81,6 +82,14 @@ void main() {
     expect(platform.playing, isFalse);
     expect(find.byTooltip('Play'), findsOneWidget);
     expect(find.text('0:00 / 0:08'), findsOneWidget);
+    Size box() => tester.getSize(
+      find.descendant(
+        of: find.byType(MovementVisualView),
+        matching: find.byType(AspectRatio),
+      ),
+    );
+    final clip = box();
+    expect(clip.height, clip.width);
 
     await tester.tap(find.byKey(const Key('play-pause')));
     await tester.pump();
@@ -91,5 +100,14 @@ void main() {
     await tester.pump();
     expect(platform.playing, isFalse);
     expect(find.byTooltip('Play'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: MovementVisualView(visual: MovementVisual(movementId: 'none')),
+        ),
+      ),
+    );
+    expect(box(), clip);
   });
 }

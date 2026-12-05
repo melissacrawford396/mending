@@ -8,7 +8,6 @@ import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
 import 'celebration_page.dart';
 import 'pick_exercise_page.dart';
-import 'rest_countdown_page.dart';
 import 'session_page.dart';
 import 'slot_length_page.dart';
 import 'theme.dart';
@@ -376,23 +375,17 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     final model = MendingScope.of(context);
     setState(() => _playing = true);
     final slots = List<RoutineSlot>.of(routine.slots);
-    final rounds = routine.sets;
-    final routineName = routine.name;
-    SessionStepResult? last;
-    var stopped = false;
-    for (var round = 0; round < rounds && !stopped; round++) {
+    final steps = <SessionPlanStep>[];
+    for (var round = 0; round < routine.sets; round++) {
       for (final slot in slots) {
-        if (!mounted) return;
         if (slot.isRest) {
-          final goOn = await Navigator.of(context).push<bool>(
-            MaterialPageRoute<bool>(
-              builder: (_) => RestCountdownPage(seconds: slot.restSeconds),
+          steps.add(
+            SessionPlanStep.rest(
+              slot.restSeconds,
+              round: round,
+              roundCount: routine.sets,
             ),
           );
-          if (goOn != true) {
-            stopped = true;
-            break;
-          }
           continue;
         }
         final movement = model.catalog.find(slot.movementId!);
@@ -403,34 +396,39 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         final reps = timed
             ? raw.clamp(minHoldSeconds, maxHoldSeconds)
             : raw.clamp(1, maxReps);
-        final result = await Navigator.of(context).push<SessionStepResult>(
-          MaterialPageRoute<SessionStepResult>(
-            builder: (_) => SessionPage(
-              movement: movement,
-              sets: 1,
-              reps: reps,
-              restSeconds: 0,
-              timed: timed,
-              routineStep: true,
-            ),
+        steps.add(
+          SessionPlanStep.exercise(
+            movement: movement,
+            reps: reps,
+            timed: timed,
+            setNumber: 1,
+            setCount: 1,
+            round: round,
+            roundCount: routine.sets,
           ),
         );
-        if (result == null) {
-          stopped = true;
-          break;
-        }
-        last = result;
       }
     }
     if (!mounted) return;
+    if (steps.isEmpty) {
+      setState(() => _playing = false);
+      return;
+    }
+    final result = await Navigator.of(context).push<SessionStepResult>(
+      MaterialPageRoute<SessionStepResult>(
+        settings: const RouteSettings(name: sessionRouteName),
+        builder: (_) =>
+            SessionPage.routine(steps: steps, routineName: routine.name),
+      ),
+    );
+    if (!mounted) return;
     setState(() => _playing = false);
-    if (stopped) return;
+    if (result == null) return;
     await Navigator.of(context).push(
       celebrationRoute(
-        movementId: last?.movementId ?? '',
-        movementName: routineName,
-        setReps: last?.setReps ?? const [],
-        summary: last == null ? 'Rest' : null,
+        movementId: result.movementId,
+        movementName: routine.name,
+        setReps: result.setReps,
         returnHome: false,
       ),
     );
@@ -486,69 +484,72 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
           color: context.mending.surface,
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _CircleButton(
-                      buttonKey: const Key('selection-undo'),
-                      tooltip: 'Undo',
-                      icon: Icons.undo,
-                      onPressed: _undo.isEmpty ? null : _undoEdit,
-                    ),
-                    _CircleButton(
-                      buttonKey: const Key('selection-redo'),
-                      tooltip: 'Redo',
-                      icon: Icons.redo,
-                      onPressed: _redo.isEmpty ? null : _redoEdit,
-                    ),
-                    _CircleButton(
-                      buttonKey: const Key('selection-up'),
-                      tooltip: hasSelection
-                          ? 'Move up'
-                          : 'Tap the box on a row first.',
-                      icon: Icons.arrow_upward,
-                      tapShowsTooltip: !hasSelection,
-                      onPressed: !hasSelection
-                          ? () {}
-                          : canUp
-                          ? () => _nudge(-1)
-                          : null,
-                    ),
-                    _CircleButton(
-                      buttonKey: const Key('selection-down'),
-                      tooltip: hasSelection
-                          ? 'Move down'
-                          : 'Tap the box on a row first.',
-                      icon: Icons.arrow_downward,
-                      tapShowsTooltip: !hasSelection,
-                      onPressed: !hasSelection
-                          ? () {}
-                          : canDown
-                          ? () => _nudge(1)
-                          : null,
-                    ),
-                    _CircleButton(
-                      buttonKey: const Key('selection-delete'),
-                      tooltip: hasSelection
-                          ? 'Delete'
-                          : 'Tap the box on a row first.',
-                      icon: Icons.delete_outline,
-                      tapShowsTooltip: !hasSelection,
-                      onPressed: !hasSelection ? () {} : _deleteSelected,
-                    ),
-                    _CircleButton(
-                      buttonKey: const Key('selection-copy'),
-                      tooltip: hasSelection
-                          ? 'Copy'
-                          : 'Tap the box on a row first.',
-                      icon: Icons.copy_outlined,
-                      tapShowsTooltip: !hasSelection,
-                      onPressed: !hasSelection ? () {} : _copySelected,
-                    ),
-                  ],
-                ),
+              padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _CircleButton(
+                    buttonKey: const Key('selection-undo'),
+                    tooltip: 'Undo',
+                    icon: Icons.undo,
+                    onPressed: _undo.isEmpty ? null : _undoEdit,
+                  ),
+                  const SizedBox(width: 6),
+                  _CircleButton(
+                    buttonKey: const Key('selection-redo'),
+                    tooltip: 'Redo',
+                    icon: Icons.redo,
+                    onPressed: _redo.isEmpty ? null : _redoEdit,
+                  ),
+                  const SizedBox(width: 16),
+                  _CircleButton(
+                    buttonKey: const Key('selection-up'),
+                    tooltip: hasSelection
+                        ? 'Move up'
+                        : 'Tap the box on a row first.',
+                    icon: Icons.arrow_upward,
+                    tapShowsTooltip: !hasSelection,
+                    onPressed: !hasSelection
+                        ? () {}
+                        : canUp
+                        ? () => _nudge(-1)
+                        : null,
+                  ),
+                  const SizedBox(width: 6),
+                  _CircleButton(
+                    buttonKey: const Key('selection-down'),
+                    tooltip: hasSelection
+                        ? 'Move down'
+                        : 'Tap the box on a row first.',
+                    icon: Icons.arrow_downward,
+                    tapShowsTooltip: !hasSelection,
+                    onPressed: !hasSelection
+                        ? () {}
+                        : canDown
+                        ? () => _nudge(1)
+                        : null,
+                  ),
+                  const SizedBox(width: 16),
+                  _CircleButton(
+                    buttonKey: const Key('selection-delete'),
+                    tooltip: hasSelection
+                        ? 'Delete'
+                        : 'Tap the box on a row first.',
+                    icon: Icons.delete_outline,
+                    tapShowsTooltip: !hasSelection,
+                    onPressed: !hasSelection ? () {} : _deleteSelected,
+                  ),
+                  const SizedBox(width: 20),
+                  _CircleButton(
+                    buttonKey: const Key('selection-copy'),
+                    tooltip: hasSelection
+                        ? 'Copy'
+                        : 'Tap the box on a row first.',
+                    icon: Icons.copy_outlined,
+                    tapShowsTooltip: !hasSelection,
+                    onPressed: !hasSelection ? () {} : _copySelected,
+                  ),
+                ],
               ),
             ),
           ),

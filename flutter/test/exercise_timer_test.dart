@@ -198,7 +198,7 @@ void main() {
     await tester.pump();
     expect(shown.last!.endsAt, now.add(const Duration(seconds: 25)));
 
-    await tester.tap(find.byKey(const Key('set-done')));
+    await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
     expect(shown.last!.label, 'Rest');
     expect(shown.last!.endsAt, now.add(const Duration(seconds: 30)));
@@ -207,13 +207,13 @@ void main() {
     await tester.pump();
     expect(shown.last!.endsAt, now.add(const Duration(seconds: 60)));
 
-    await tester.tap(find.text('Skip rest'));
+    await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
     expect(shown.last!.label, 'Exercising');
     expect(shown.last!.startedAt, now);
     expect(shown.last!.endsAt, now.add(const Duration(seconds: 30)));
 
-    await tester.tap(find.byKey(const Key('set-done')));
+    await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(shown.last, isNull);
