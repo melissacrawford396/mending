@@ -91,19 +91,35 @@ class Routine {
     required this.id,
     required this.name,
     this.sets = 1,
+    this.cooldownDays = 1,
+    this.cooldownPerDay = 1,
     this.slots = const [],
   });
 
   final String id;
   final String name;
   final int sets;
+
+  /// How many days between repeats. 1 with [cooldownPerDay] of 1 is every day.
+  final int cooldownDays;
+
+  /// Repeats on the same day. Above 1, [cooldownDays] stays 1.
+  final int cooldownPerDay;
   final List<RoutineSlot> slots;
 
-  Routine copyWith({String? name, int? sets, List<RoutineSlot>? slots}) {
+  Routine copyWith({
+    String? name,
+    int? sets,
+    int? cooldownDays,
+    int? cooldownPerDay,
+    List<RoutineSlot>? slots,
+  }) {
     return Routine(
       id: id,
       name: name ?? this.name,
       sets: sets ?? this.sets,
+      cooldownDays: cooldownDays ?? this.cooldownDays,
+      cooldownPerDay: cooldownPerDay ?? this.cooldownPerDay,
       slots: slots ?? this.slots,
     );
   }
@@ -112,6 +128,8 @@ class Routine {
     'id': id,
     'name': name,
     'sets': sets,
+    'cooldownDays': cooldownDays,
+    'cooldownPerDay': cooldownPerDay,
     'slots': [for (final slot in slots) slot.toJson()],
   };
 
@@ -126,10 +144,14 @@ class Routine {
       }
     }
     final sets = json['sets'] as int? ?? 1;
+    final perDay = json['cooldownPerDay'] as int? ?? 1;
+    final days = json['cooldownDays'] as int? ?? 1;
     return Routine(
       id: json['id'] as String,
       name: json['name'] as String? ?? 'Routine',
       sets: sets < 1 ? 1 : sets,
+      cooldownPerDay: perDay < 1 ? 1 : perDay,
+      cooldownDays: days < 1 ? 1 : days,
       slots: slots,
     );
   }

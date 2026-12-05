@@ -173,9 +173,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    await tester.tap(find.byKey(const Key('starred-exercises')));
+    await tester.tap(find.text('Exercises'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.scrollUntilVisible(
+      find.text('Ankle stretch'),
+      400,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('Ankle stretch'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

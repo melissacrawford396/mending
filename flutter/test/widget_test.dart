@@ -10,7 +10,6 @@ import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/area_movements.dart';
 import 'package:mending/ui/buzz.dart';
-import 'package:mending/ui/body_area_icon.dart';
 import 'package:mending/ui/body_figure.dart';
 import 'package:mending/ui/movement_visual_view.dart';
 import 'package:mending/ui/session_page.dart';
@@ -45,14 +44,21 @@ void main() {
     expect(find.text('Working'), findsNothing);
     expect(find.text('Body'), findsNothing);
     expect(find.byIcon(Icons.home_rounded), findsOneWidget);
-    await openStarred(tester);
-    expect(find.text('Arch roll'), findsOneWidget);
-    expect(find.text('Toe flex'), findsOneWidget);
-    expect(find.text('Small shoulder circles'), findsOneWidget);
-    expect(find.text('Large arm circles'), findsOneWidget);
-    expect(find.text('Ankle stretch'), findsOneWidget);
-    expect(find.byType(BodyAreaIcon), findsNWidgets(5));
-    expect(find.text('Ready'), findsWidgets);
+    await tester.tap(find.text('Exercises'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final list = find.byType(Scrollable).last;
+    for (final name in const [
+      'Arch roll',
+      'Toe flex',
+      'Small shoulder circles',
+      'Large arm circles',
+      'Ankle stretch',
+    ]) {
+      await tester.scrollUntilVisible(find.text(name), 400, scrollable: list);
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(find.textContaining('Ready'), findsWidgets);
   });
 
   testWidgets('marking a movement done starts its countdown', (tester) async {
@@ -105,11 +111,12 @@ void main() {
     await tester.tap(find.text('Back to list'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 4500));
-    expect(find.text('Ready in 1d 18h'), findsWidgets);
-    final waiting = tester
-        .widgetList<BodyAreaIcon>(find.byType(BodyAreaIcon))
-        .where((icon) => icon.reveal < 1);
-    expect(waiting, hasLength(1));
+    await tester.scrollUntilVisible(
+      find.text('Arch roll'),
+      400,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('Ready in 1d 18h'), findsWidgets);
   });
 
   testWidgets('the check mark returns on its own after five seconds', (
@@ -232,12 +239,11 @@ void main() {
     tester,
   ) async {
     await start(tester, size: const Size(390, 480));
-    await openStarred(tester);
+    await tester.tap(find.text('Exercises'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(StretchingOverscrollIndicator), findsNothing);
-    final scrollable = find.descendant(
-      of: find.byKey(const Key('working-list')),
-      matching: find.byType(Scrollable),
-    );
+    final scrollable = find.byType(Scrollable).last;
     final position = tester.state<ScrollableState>(scrollable).position;
     expect(position.maxScrollExtent, greaterThan(0));
     final gesture = await tester.startGesture(tester.getCenter(scrollable));
@@ -366,17 +372,9 @@ void main() {
     await tester.tap(find.text('Back to list'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1000));
-    expect(find.text('Move to waiting'), findsOneWidget);
     expect(find.text('Ankle stretch done'), findsNothing);
-
-    await tester.pump(const Duration(milliseconds: 4000));
     expect(model.justCompletedId, isNull);
-    expect(find.text('Move to waiting'), findsNothing);
-    final waiting = tester.getTopLeft(find.text('Waiting')).dy;
-    final toe = tester.getTopLeft(find.text('Toe flex')).dy;
-    final ankle = tester.getTopLeft(find.text('Ankle stretch')).dy;
-    expect(toe, greaterThan(waiting));
-    expect(ankle, greaterThan(toe));
+    expect(find.text('Ankle stretch'), findsWidgets);
   });
 
   testWidgets('a circuit names each set and walks one side first', (
@@ -638,14 +636,14 @@ void main() {
         now: () => clock,
         size: const Size(390, 1400),
       );
-      await tester.tap(find.text('Exercises'));
-      await tester.pump();
       await tester.tap(find.byKey(const Key('make-routine')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byKey(const Key('add-routine-slot')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ankle stretch'));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('add-picked')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('add-routine-rest')));
       await tester.pumpAndSettle();
@@ -817,8 +815,6 @@ void main() {
   });
 
   Future<void> openPicker(WidgetTester tester) async {
-    await tester.tap(find.text('Exercises'));
-    await tester.pump();
     await tester.tap(find.byKey(const Key('make-routine')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -871,7 +867,7 @@ void main() {
     final before = tester.getSize(find.byType(BodyFigure));
     await tester.tap(find.bySemanticsLabel('Feet').first);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('body-fold-done')));
+    await tester.tap(find.byKey(const Key('body-fold-apply')));
     await tester.pumpAndSettle();
     expect(find.byType(BodyFigure), findsNothing);
     expect(find.byKey(const Key('area-chip-feet')), findsOneWidget);
@@ -894,7 +890,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.bySemanticsLabel('Upper back'));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('body-fold-done')));
+    await tester.tap(find.byKey(const Key('body-fold-apply')));
     await tester.pumpAndSettle();
     expect(find.text('No movements match.'), findsOneWidget);
     expect(find.byType(BodyFigure), findsNothing);
@@ -925,8 +921,25 @@ void main() {
   testWidgets('a passed row is grey, and order keys can combine', (
     tester,
   ) async {
-    await start(tester);
-    await openPicker(tester);
+    await start(tester, size: const Size(390, 2400));
+    await tester.tap(find.text('Exercises'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Arch roll'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pass'));
+    await tester.pump();
+    expect(
+      find.text('Passed. It is grey and off your starred list.'),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pump();
+    ScaffoldMessenger.of(
+      tester.element(
+        find.text('Passed. It is grey and off your starred list.'),
+      ),
+    ).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
 
     ListTile tile(String name) =>
         tester.widget<ListTile>(find.widgetWithText(ListTile, name));
@@ -935,24 +948,12 @@ void main() {
       starred: false,
       passed: true,
     );
-    await tester.tap(
-      find.descendant(
-        of: find.widgetWithText(ListTile, 'Arch roll'),
-        matching: find.byTooltip('Pass'),
-      ),
+    await tester.scrollUntilVisible(
+      find.text('Arch roll'),
+      300,
+      scrollable: find.byType(Scrollable).last,
     );
-    await tester.pump();
     expect(tile('Arch roll').tileColor, skipped);
-    expect(
-      find.text('Passed. It is grey and off your starred list.'),
-      findsOneWidget,
-    );
-    ScaffoldMessenger.of(
-      tester.element(
-        find.text('Passed. It is grey and off your starred list.'),
-      ),
-    ).hideCurrentSnackBar();
-    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('exercise-filter')));
     await tester.pumpAndSettle();
@@ -987,12 +988,37 @@ void main() {
     );
   });
 
+  testWidgets('checked exercises on the Exercises tab start a routine', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 2400));
+    await tester.tap(find.text('Exercises'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('make-routine-from-selection')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('pick-arch-roll')));
+    await tester.pump();
+    expect(
+      find.byKey(const Key('make-routine-from-selection')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('pick-toe-flex')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('make-routine-from-selection')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('routine-name')), findsOneWidget);
+    expect(model.routines, hasLength(1));
+    expect(
+      [for (final slot in model.routines.single.slots) slot.movementId],
+      ['arch-roll', 'toe-flex'],
+    );
+  });
+
   testWidgets(
     'a routine keeps an exercise and a rest, and quick edit deletes',
     (tester) async {
       final model = await start(tester);
-      await tester.tap(find.text('Exercises'));
-      await tester.pump();
       await tester.tap(find.byKey(const Key('make-routine')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -1002,6 +1028,8 @@ void main() {
       await tester.tap(find.byKey(const Key('add-routine-slot')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Toe flex'));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('add-picked')));
       await tester.pumpAndSettle();
       expect(model.routines.single.slots.single.movementId, 'toe-flex');
 
@@ -1031,14 +1059,14 @@ void main() {
 
   testWidgets('a routine plays one set at the saved length', (tester) async {
     final model = await start(tester, size: const Size(390, 1400));
-    await tester.tap(find.text('Exercises'));
-    await tester.pump();
     await tester.tap(find.byKey(const Key('make-routine')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('add-routine-slot')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
     expect(find.text('30 s'), findsOneWidget);
     expect(model.routines.single.slots.single.count, isNull);
@@ -1081,8 +1109,6 @@ void main() {
     tester,
   ) async {
     final model = await start(tester);
-    await tester.tap(find.text('Exercises'));
-    await tester.pump();
     await tester.tap(find.byKey(const Key('make-routine')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -1095,14 +1121,17 @@ void main() {
     await tester.tap(find.byKey(const Key('slot-duration-add')));
     await tester.pump();
     expect(model.routines.single.slots.single.restSeconds, 45);
-    await tester.tap(find.byKey(const Key('slot-copy')));
+    expect(find.byKey(const Key('slot-copy')), findsNothing);
+    await tester.tap(find.byKey(const Key('slot-delete')));
     await tester.pumpAndSettle();
-    expect(model.routines.single.slots, hasLength(2));
-    expect(model.routines.single.slots.every((slot) => slot.isRest), isTrue);
+    expect(find.text('Delete this rest?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('delete-confirm')));
+    await tester.pumpAndSettle();
+    expect(model.routines.single.slots, isEmpty);
 
     await tester.tap(find.byKey(const Key('selection-undo')));
     await tester.pumpAndSettle();
-    expect(model.routines.single.slots, hasLength(1));
+    expect(model.routines.single.slots.single.restSeconds, 45);
     await tester.tap(find.byKey(const Key('selection-undo')));
     await tester.pumpAndSettle();
     expect(model.routines.single.slots.single.restSeconds, 30);
@@ -1110,8 +1139,6 @@ void main() {
 
   testWidgets('home opens a routine with play and a set count', (tester) async {
     final model = await start(tester);
-    await tester.tap(find.text('Exercises'));
-    await tester.pump();
     await tester.tap(find.byKey(const Key('make-routine')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -1145,10 +1172,23 @@ void main() {
     await tester.tap(find.byKey(const Key('routine-sets-remove')));
     await tester.pump();
     expect(model.routines.single.sets, 1);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('routine-cooldown'))).data,
+      'every day',
+    );
+    await tester.tap(find.byKey(const Key('routine-cooldown-add')));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('routine-cooldown'))).data,
+      'every 2 days',
+    );
+    expect(model.routines.single.cooldownDays, 2);
 
     await tester.tap(find.byKey(const Key('add-routine-slot')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
     final play = tester.getSize(find.byKey(const Key('routine-play')));
     final list = tester.getSize(find.byKey(const Key('routine-edit-list')));
@@ -1157,20 +1197,22 @@ void main() {
 
   testWidgets('selected rows delete together and can move up', (tester) async {
     final model = await start(tester, size: const Size(390, 1400));
-    await tester.tap(find.text('Exercises'));
-    await tester.pump();
     await tester.tap(find.byKey(const Key('make-routine')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('add-routine-slot')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-routine-rest')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-routine-slot')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('slot-select-1')));
@@ -1290,15 +1332,15 @@ void main() {
 
 Future<StoreData> _snapshot(MemoryMendingStore store) => store.load();
 
-Future<void> openStarred(WidgetTester tester) async {
-  if (find.byKey(const Key('working-list')).evaluate().isNotEmpty) return;
-  await tester.tap(find.byKey(const Key('starred-exercises')));
+Future<void> openMovement(WidgetTester tester, String name) async {
+  await tester.tap(find.text('Exercises'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
-}
-
-Future<void> openMovement(WidgetTester tester, String name) async {
-  await openStarred(tester);
+  await tester.scrollUntilVisible(
+    find.text(name),
+    400,
+    scrollable: find.byType(Scrollable).last,
+  );
   await tester.tap(find.text(name));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));

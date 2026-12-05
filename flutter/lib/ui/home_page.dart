@@ -4,14 +4,13 @@ import 'package:flutter/material.dart';
 
 import '../state/mending_scope.dart';
 import 'app_menu.dart';
-import 'exercises_page.dart';
 import 'history_page.dart';
+import 'pick_exercise_page.dart';
 import 'review_page.dart';
 import 'routine_edit_page.dart';
 import 'routine_row.dart';
 import 'session_page.dart';
 import 'theme.dart';
-import 'working_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -99,9 +98,15 @@ class _HomePageState extends State<HomePage> {
         body: IndexedStack(
           index: index,
           children: [
-            _tab(0, const HomeList()),
-            _tab(1, const ExercisesPage()),
-            _tab(2, const HistoryPage()),
+            for (var tab = 0; tab < 3; tab++)
+              Offstage(
+                offstage: index != tab,
+                child: _tab(tab, switch (tab) {
+                  0 => const HomeList(),
+                  1 => const PickExercisePage(picking: false),
+                  _ => const HistoryPage(),
+                }),
+              ),
           ],
         ),
         bottomNavigationBar: _hideBar[index]
@@ -209,53 +214,138 @@ class HomeList extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     final ink = context.mending.ink;
-    return ListView(
-      key: const Key('home-list'),
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          key: const Key('starred-exercises'),
-          leading: Icon(Icons.star_rounded, color: context.mending.blue),
-          title: Text(
-            'Starred single exercises',
-            style: TextStyle(color: ink, fontWeight: FontWeight.w700),
-          ),
-          trailing: Icon(
-            Icons.chevron_right,
-            color: ink.withValues(alpha: 0.45),
-          ),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                settings: const RouteSettings(name: starredRouteName),
-                builder: (_) => const StarredPage(),
+        Expanded(
+          child: ListView(
+            key: const Key('home-list'),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            children: [
+              Text(
+                'Routines',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            );
-          },
-        ),
-        const Divider(),
-        if (model.routines.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-            child: Text(
-              'No routines yet.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: ink.withValues(alpha: 0.7), fontSize: 16),
-            ),
-          )
-        else
-          for (final routine in model.routines)
-            RoutineRow(
-              routine: routine,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => RoutineEditPage(routineId: routine.id),
+              if (model.routines.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+                  child: Text(
+                    'No routines yet.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: ink.withValues(alpha: 0.7),
+                      fontSize: 16,
+                    ),
                   ),
-                );
-              },
-            ),
+                )
+              else
+                for (final routine in model.routines) ...[
+                  const SizedBox(height: 10),
+                  _HomeOutline(
+                    child: RoutineRow(
+                      routine: routine,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                RoutineEditPage(routineId: routine.id),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(8, 4, 16, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _MakeRoutineButton(),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _MakeRoutineButton extends StatelessWidget {
+  const _MakeRoutineButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
+      child: InkWell(
+        key: const Key('make-routine'),
+        onTap: () async {
+          final model = MendingScope.of(context);
+          final routine = await model.createRoutine();
+          if (!context.mounted) return;
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => RoutineEditPage(routineId: routine.id),
+            ),
+          );
+        },
+        customBorder: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.mending.blue,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.add,
+                    color: context.mending.isDark ? mendingInk : Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Make new routine',
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeOutline extends StatelessWidget {
+  const _HomeOutline({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: context.mending.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: context.mending.ink.withValues(alpha: 0.35)),
+      ),
+      child: child,
     );
   }
 }

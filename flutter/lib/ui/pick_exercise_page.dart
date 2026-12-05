@@ -9,11 +9,17 @@ import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'area_movements.dart';
 import 'body_fold_page.dart';
+import 'routine_edit_page.dart';
 import 'theme.dart';
 
-/// Chooses a catalog exercise for a routine. The row that is tapped is returned.
+/// Every catalog exercise, with search and filters. The Add exercise page and
+/// the Exercises tab use the same rows. Add returns the checked ids. The
+/// Exercises tab opens an exercise on tap, and offers a new routine once any
+/// are checked.
 class PickExercisePage extends StatefulWidget {
-  const PickExercisePage({super.key});
+  const PickExercisePage({super.key, this.picking = true});
+
+  final bool picking;
 
   @override
   State<PickExercisePage> createState() => _PickExercisePageState();
@@ -23,6 +29,7 @@ class _PickExercisePageState extends State<PickExercisePage> {
   final _query = TextEditingController();
   final _areas = <BodyArea>{};
   final _order = <ExerciseOrder>[];
+  final _picked = <String>[];
 
   @override
   void initState() {
@@ -83,7 +90,7 @@ class _PickExercisePageState extends State<PickExercisePage> {
                 child: ListView(
                   key: const Key('exercise-filter-list'),
                   children: [
-                    const _FilterLabel('Body'),
+                    const _FilterLabel('Filters:'),
                     ListTile(
                       key: const Key('body-fold'),
                       leading: const Icon(Icons.accessibility_new_outlined),
@@ -130,103 +137,194 @@ class _PickExercisePageState extends State<PickExercisePage> {
     final model = MendingScope.of(context);
     final movements = _visible(model);
     final ink = context.mending.ink;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Add exercise')),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 12, 8),
-            child: Row(
-              children: [
-                IconButton(
-                  key: const Key('exercise-filter'),
-                  tooltip: 'Filter',
-                  onPressed: _openFilter,
-                  icon: const Icon(Icons.filter_list_rounded),
-                ),
-                Expanded(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: context.mending.paper,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: ink.withValues(alpha: 0.35)),
-                    ),
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Icon(Icons.search, size: 20, color: ink),
-                        ),
-                        Expanded(
-                          child: TextField(
-                            key: const Key('movement-search'),
-                            controller: _query,
-                            textInputAction: TextInputAction.search,
-                            style: TextStyle(color: ink, fontSize: 16),
-                            decoration: const InputDecoration(
-                              isCollapsed: true,
-                              border: InputBorder.none,
-                              hintText: 'Search',
-                              isDense: true,
-                              contentPadding: EdgeInsets.symmetric(
-                                vertical: 10,
-                              ),
-                            ),
+    final picking = widget.picking;
+    final browser = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 12, 8),
+          child: Row(
+            children: [
+              IconButton(
+                key: const Key('exercise-filter'),
+                tooltip: 'Filter',
+                onPressed: _openFilter,
+                icon: const Icon(Icons.filter_list_rounded),
+              ),
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.mending.paper,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: ink.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Icon(Icons.search, size: 20, color: ink),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('movement-search'),
+                          controller: _query,
+                          textInputAction: TextInputAction.search,
+                          style: TextStyle(color: ink, fontSize: 16),
+                          decoration: const InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            hintText: 'Search',
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(vertical: 10),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+        if (_areas.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final area in BodyArea.values)
+                  if (_areas.contains(area))
+                    InputChip(
+                      key: Key('area-chip-${area.name}'),
+                      label: Text(area.label),
+                      onDeleted: () => setState(() => _areas.remove(area)),
+                    ),
               ],
             ),
           ),
-          if (_areas.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final area in BodyArea.values)
-                    if (_areas.contains(area))
-                      InputChip(
-                        key: Key('area-chip-${area.name}'),
-                        label: Text(area.label),
-                        onDeleted: () => setState(() => _areas.remove(area)),
-                      ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: movements.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    child: Text(
-                      'No movements match.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: ink, fontSize: 16),
-                    ),
-                  )
-                : ListView.separated(
-                    key: const Key('exercise-list'),
-                    padding: const EdgeInsets.only(bottom: 16),
-                    itemCount: movements.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final movement = movements[index];
-                      return MovementTile(
-                        movement: movement,
-                        active: true,
-                        showActions: true,
-                        onTap: () => Navigator.of(context).pop(movement.id),
-                      );
-                    },
+        Expanded(
+          child: movements.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  child: Text(
+                    'No movements match.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: ink, fontSize: 16),
                   ),
+                )
+              : ListView.separated(
+                  key: const Key('exercise-list'),
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                  itemCount: movements.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final movement = movements[index];
+                    return _ExerciseCard(
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            key: Key('pick-${movement.id}'),
+                            value: _picked.contains(movement.id),
+                            onChanged: (_) => _togglePicked(movement.id),
+                          ),
+                          Expanded(
+                            child: MovementTile(
+                              movement: movement,
+                              active: true,
+                              showActions: true,
+                              showPass: false,
+                              onChecked: picking
+                                  ? () => _togglePicked(movement.id)
+                                  : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+        if (_picked.isNotEmpty)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: picking
+                  ? FilledButton(
+                      key: const Key('add-picked'),
+                      onPressed: () =>
+                          Navigator.of(context).pop(List<String>.of(_picked)),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        textStyle: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text('Add'),
+                    )
+                  : FilledButton(
+                      key: const Key('make-routine-from-selection'),
+                      onPressed: _makeRoutine,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        textStyle: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text('Make new routine'),
+                    ),
+            ),
           ),
-        ],
+      ],
+    );
+    if (!picking) return browser;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Add exercise')),
+      body: browser,
+    );
+  }
+
+  void _togglePicked(String id) {
+    setState(() {
+      if (!_picked.remove(id)) _picked.add(id);
+    });
+  }
+
+  Future<void> _makeRoutine() async {
+    final model = MendingScope.of(context);
+    final ids = List<String>.of(_picked);
+    final routine = await model.createRoutine();
+    for (final id in ids) {
+      await model.addExerciseSlot(routine.id, id);
+    }
+    if (!mounted) return;
+    setState(() => _picked.clear());
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoutineEditPage(routineId: routine.id),
       ),
+    );
+  }
+}
+
+class _ExerciseCard extends StatelessWidget {
+  const _ExerciseCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: context.mending.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: context.mending.ink.withValues(alpha: 0.35)),
+      ),
+      child: child,
     );
   }
 }

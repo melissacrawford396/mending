@@ -18,6 +18,7 @@ import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/add_exercise_page.dart';
 import 'package:mending/ui/movement_visual_view.dart';
 import 'package:mending/ui/share_export.dart';
+import 'package:mending/ui/working_page.dart';
 
 import 'test_catalog.dart';
 
@@ -275,9 +276,7 @@ void main() {
     await model.load();
     await tester.pumpWidget(MendingApp(model: model));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('starred-exercises')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await openStarred(tester);
     expect(
       find.text('Nothing starred yet. Star a movement to keep it here.'),
       findsOneWidget,
@@ -287,9 +286,7 @@ void main() {
 
   testWidgets('the working list can add an exercise', (tester) async {
     final model = await start(tester);
-    await tester.tap(find.byKey(const Key('starred-exercises')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await openStarred(tester);
     await tester.scrollUntilVisible(
       find.byKey(const Key('add-exercise')),
       300,
@@ -341,9 +338,7 @@ void main() {
     });
 
     final model = await start(tester);
-    await tester.tap(find.byKey(const Key('starred-exercises')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await openStarred(tester);
     await tester.scrollUntilVisible(
       find.byKey(const Key('add-exercise')),
       300,
@@ -419,9 +414,7 @@ void main() {
     final model = await start(tester);
     await model.addExercise(_hinge());
     await tester.pump();
-    await tester.tap(find.byKey(const Key('starred-exercises')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await openStarred(tester);
     await tester.tap(find.text('Hip hinge'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-exercise')));
@@ -450,10 +443,20 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('starred-exercises')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await openStarred(tester);
     expect(find.text('Hip hinge'), findsOneWidget);
     expect(model.findExercise('hip-hinge')!.starred, isTrue);
   });
+}
+
+Future<void> openStarred(WidgetTester tester) async {
+  final context = tester.element(find.byKey(const Key('home-list')));
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: starredRouteName),
+      builder: (_) => const StarredPage(),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
 }

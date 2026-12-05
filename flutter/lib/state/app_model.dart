@@ -470,6 +470,21 @@ class AppModel extends ChangeNotifier {
     );
   }
 
+  Future<void> setRoutineCooldown(
+    String id, {
+    required int days,
+    required int perDay,
+  }) async {
+    final safePerDay = perDay.clamp(1, 3);
+    await _changeRoutine(
+      id,
+      (routine) => routine.copyWith(
+        cooldownPerDay: safePerDay,
+        cooldownDays: safePerDay > 1 ? 1 : days.clamp(1, 7),
+      ),
+    );
+  }
+
   Future<void> addExerciseSlot(String id, String movementId) async {
     await _changeRoutine(id, (routine) {
       return routine.copyWith(
