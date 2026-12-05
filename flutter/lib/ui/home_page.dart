@@ -23,6 +23,7 @@ class _HomePageState extends State<HomePage> {
   var index = 0;
   var askedReview = false;
   final _navKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
+  final _exerciseRewind = ValueNotifier<int>(0);
   final _hideBar = [false, false, false];
   final _depth = [0, 0, 0];
   late final List<_TabObserver> _observers = [
@@ -48,6 +49,12 @@ class _HomePageState extends State<HomePage> {
         MaterialPageRoute<void>(builder: (_) => ReviewPage(pending: pending)),
       );
     });
+  }
+
+  @override
+  void dispose() {
+    _exerciseRewind.dispose();
+    super.dispose();
   }
 
   @override
@@ -103,7 +110,10 @@ class _HomePageState extends State<HomePage> {
                 offstage: index != tab,
                 child: _tab(tab, switch (tab) {
                   0 => const HomeList(),
-                  1 => const PickExercisePage(picking: false),
+                  1 => PickExercisePage(
+                    picking: false,
+                    rewind: _exerciseRewind,
+                  ),
                   _ => const HistoryPage(),
                 }),
               ),
@@ -114,6 +124,12 @@ class _HomePageState extends State<HomePage> {
             : NavigationBar(
                 selectedIndex: index,
                 onDestinationSelected: (value) {
+                  if (index == 1 && value != 1) {
+                    _navKeys[1].currentState?.popUntil(
+                      (route) => route.isFirst,
+                    );
+                    _exerciseRewind.value++;
+                  }
                   setState(() => index = value);
                   if (value == 2) {
                     unawaited(MendingScope.of(context).purgeDeleted());

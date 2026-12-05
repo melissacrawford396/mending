@@ -17,9 +17,12 @@ import 'theme.dart';
 /// Exercises tab opens an exercise on tap, and offers a new routine once any
 /// are checked.
 class PickExercisePage extends StatefulWidget {
-  const PickExercisePage({super.key, this.picking = true});
+  const PickExercisePage({super.key, this.picking = true, this.rewind});
 
   final bool picking;
+
+  /// The Exercises tab fires this when you leave, so the list starts over.
+  final Listenable? rewind;
 
   @override
   State<PickExercisePage> createState() => _PickExercisePageState();
@@ -27,6 +30,7 @@ class PickExercisePage extends StatefulWidget {
 
 class _PickExercisePageState extends State<PickExercisePage> {
   final _query = TextEditingController();
+  final _scroll = ScrollController();
   final _areas = <BodyArea>{};
   final _order = <ExerciseOrder>[];
   final _picked = <String>[];
@@ -34,13 +38,38 @@ class _PickExercisePageState extends State<PickExercisePage> {
   @override
   void initState() {
     super.initState();
-    _query.addListener(() => setState(() {}));
+    _query.addListener(_onQuery);
+    widget.rewind?.addListener(_onRewind);
+  }
+
+  @override
+  void didUpdateWidget(PickExercisePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rewind == widget.rewind) return;
+    oldWidget.rewind?.removeListener(_onRewind);
+    widget.rewind?.addListener(_onRewind);
   }
 
   @override
   void dispose() {
+    widget.rewind?.removeListener(_onRewind);
+    _query.removeListener(_onQuery);
     _query.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  void _onQuery() => setState(() {});
+
+  void _onRewind() {
+    _query.clear();
+    _areas.clear();
+    _order.clear();
+    _picked.clear();
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    });
   }
 
   List<MovementType> _visible(AppModel model) {
@@ -215,6 +244,7 @@ class _PickExercisePageState extends State<PickExercisePage> {
                 )
               : ListView.separated(
                   key: const Key('exercise-list'),
+                  controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
                   itemCount: movements.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),

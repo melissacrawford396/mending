@@ -1015,6 +1015,55 @@ void main() {
     );
   });
 
+  testWidgets('leaving Exercises comes back to the top of the list', (
+    tester,
+  ) async {
+    double listOffset() {
+      return tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const Key('exercise-list')),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position
+          .pixels;
+    }
+
+    await start(tester, size: const Size(390, 480));
+    await openMovement(tester, 'Arch roll');
+    expect(find.byType(MovementVisualView), findsOneWidget);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exercises'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MovementVisualView), findsNothing);
+    expect(find.byKey(const Key('movement-search')), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const Key('exercise-list')),
+      const Offset(0, -500),
+    );
+    await tester.pumpAndSettle();
+    expect(listOffset(), greaterThan(0));
+    await tester.enterText(find.byKey(const Key('movement-search')), 'toe');
+    await tester.pump();
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exercises'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('movement-search')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    expect(listOffset(), 0);
+  });
+
   testWidgets(
     'a routine keeps an exercise and a rest, and quick edit deletes',
     (tester) async {
