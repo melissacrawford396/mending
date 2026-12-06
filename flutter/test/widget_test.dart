@@ -1495,6 +1495,7 @@ void main() {
     expect(find.text('Right side'), findsNothing);
     expect(find.text('Hold 45 s'), findsOneWidget);
     expect(find.text('Rest'), findsNothing);
+    _expectSideCorner(tester, 'Left side');
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
@@ -1502,7 +1503,25 @@ void main() {
     expect(find.text('Left side'), findsNothing);
     expect(find.text('Rest'), findsNothing);
     expect(find.text('Hold 45 s'), findsOneWidget);
+    _expectSideCorner(tester, 'Right side');
   });
+}
+
+/// The side label sits on the matching bottom corner of the picture.
+void _expectSideCorner(WidgetTester tester, String label) {
+  final picture = tester.getRect(find.byType(MovementVisualView));
+  final side = tester.getRect(find.text(label));
+  final name = tester.getRect(find.text('Step up'));
+  expect(side.top, greaterThan(name.bottom));
+  expect(side.top, greaterThan(picture.top));
+  expect(side.bottom, lessThan(picture.bottom));
+  if (label.startsWith('Left')) {
+    expect(side.left, closeTo(picture.left + 12, 1));
+    expect(side.center.dx, lessThan(picture.center.dx));
+  } else {
+    expect(side.right, closeTo(picture.right - 12, 1));
+    expect(side.center.dx, greaterThan(picture.center.dx));
+  }
 }
 
 Future<StoreData> _snapshot(MemoryMendingStore store) => store.load();

@@ -574,7 +574,6 @@ class _SessionPageState extends State<SessionPage>
     final movement = current.movement!;
     final set = current.setNumber;
     final step = movement.stepForSet(set);
-    final side = current.side ?? movement.sideForSet(set);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -604,17 +603,6 @@ class _SessionPageState extends State<SessionPage>
                 const SizedBox(height: 4),
                 Text(
                   'Set $set of ${current.setCount}',
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-              if (side != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  side,
                   style: TextStyle(
                     color: context.mending.ink,
                     fontSize: 18,
@@ -683,7 +671,10 @@ class _SessionPageState extends State<SessionPage>
       children: [
         _setHeading(step),
         const SizedBox(height: 12),
-        MovementVisualView(visual: model.catalog.visualFor(movement.id)),
+        MovementVisualView(
+          visual: model.catalog.visualFor(movement.id),
+          side: step.side ?? movement.sideForSet(step.setNumber),
+        ),
         const SizedBox(height: 16),
         Text(
           _clock(_elapsedOf(step).inSeconds),
