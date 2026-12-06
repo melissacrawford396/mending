@@ -18,7 +18,6 @@ import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/add_exercise_page.dart';
 import 'package:mending/ui/movement_visual_view.dart';
 import 'package:mending/ui/share_export.dart';
-import 'package:mending/ui/working_page.dart';
 
 import 'test_catalog.dart';
 
@@ -276,27 +275,14 @@ void main() {
     await model.load();
     await tester.pumpWidget(MendingApp(model: model));
     await tester.pump();
-    await openStarred(tester);
-    expect(
-      find.text('Nothing starred yet. Star a movement to keep it here.'),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('add-exercise')), findsOneWidget);
+    await openExercises(tester);
+    expect(find.byKey(const Key('add-custom-exercise')), findsOneWidget);
+    expect(find.text('Add Exercise'), findsOneWidget);
   });
 
-  testWidgets('the working list can add an exercise', (tester) async {
+  testWidgets('the Exercises tab can add an exercise', (tester) async {
     final model = await start(tester);
-    await openStarred(tester);
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('add-exercise')),
-      300,
-      scrollable: find.descendant(
-        of: find.byKey(const Key('working-list')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(find.byKey(const Key('add-exercise')));
-    await tester.pumpAndSettle();
+    await openAddExercise(tester);
 
     await tester.tap(find.byKey(const Key('save-exercise')));
     await tester.pump();
@@ -321,6 +307,14 @@ void main() {
     expect(added.area, BodyArea.feet);
     expect(added.description, 'Hinge at the hips.');
     expect(model.findExercise('hip-hinge')!.starred, isTrue);
+    await tester.scrollUntilVisible(
+      find.text('Hip hinge'),
+      400,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('exercise-list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text('Hip hinge'), findsOneWidget);
   });
 
@@ -338,18 +332,7 @@ void main() {
     });
 
     final model = await start(tester);
-    await openStarred(tester);
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('add-exercise')),
-      300,
-      scrollable: find.descendant(
-        of: find.byKey(const Key('working-list')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(find.byKey(const Key('add-exercise')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await openAddExercise(tester);
     await tester.enterText(
       find.byKey(const Key('add-exercise-name')),
       'Hip hinge',
@@ -366,6 +349,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('save-exercise')), findsNothing);
 
+    await tester.scrollUntilVisible(
+      find.text('Hip hinge'),
+      400,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('exercise-list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.text('Hip hinge'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -414,7 +405,15 @@ void main() {
     final model = await start(tester);
     await model.addExercise(_hinge());
     await tester.pump();
-    await openStarred(tester);
+    await openExercises(tester);
+    await tester.scrollUntilVisible(
+      find.text('Hip hinge'),
+      400,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('exercise-list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tester.tap(find.text('Hip hinge'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-exercise')));
@@ -426,8 +425,6 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Hip hinge'), findsNothing);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
@@ -443,20 +440,28 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await openStarred(tester);
+    await tester.scrollUntilVisible(
+      find.text('Hip hinge'),
+      400,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('exercise-list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text('Hip hinge'), findsOneWidget);
     expect(model.findExercise('hip-hinge')!.starred, isTrue);
   });
 }
 
-Future<void> openStarred(WidgetTester tester) async {
-  final context = tester.element(find.byKey(const Key('home-list')));
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      settings: const RouteSettings(name: starredRouteName),
-      builder: (_) => const StarredPage(),
-    ),
-  );
+Future<void> openExercises(WidgetTester tester) async {
+  await tester.tap(find.text('Exercises'));
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> openAddExercise(WidgetTester tester) async {
+  await openExercises(tester);
+  await tester.tap(find.byKey(const Key('add-custom-exercise')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }

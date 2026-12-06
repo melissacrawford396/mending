@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../domain/effective.dart';
+import '../domain/readiness.dart';
+import '../domain/routine.dart';
 import '../state/mending_scope.dart';
 import 'app_menu.dart';
 import 'history_page.dart';
@@ -223,13 +226,133 @@ class _TabObserver extends NavigatorObserver {
   }
 }
 
-class HomeList extends StatelessWidget {
+class HomeList extends StatefulWidget {
   const HomeList({super.key});
+
+  @override
+  State<HomeList> createState() => _HomeListState();
+}
+
+enum _Arrival { grey, notice, leaving, arriving }
+
+class _HomeListState extends State<HomeList> {
+  String? _arrivingId;
+  var _notice = false;
+  var _moved = false;
+  final _arrivalTimers = <Timer>[];
+  final _arrivingKey = GlobalKey();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final model = MendingScope.of(context);
+    final id = model.justCompletedId;
+    if (id == null || id == _arrivingId || model.findRoutine(id) == null) {
+      return;
+    }
+    _startArrival(id);
+  }
+
+  void _startArrival(String id) {
+    for (final timer in _arrivalTimers) {
+      timer.cancel();
+    }
+    _arrivalTimers
+      ..clear()
+      ..add(
+        Timer(const Duration(milliseconds: 800), () {
+          if (!mounted) return;
+          setState(() => _notice = true);
+        }),
+      )
+      ..add(
+        Timer(const Duration(milliseconds: 2800), () {
+          if (!mounted) return;
+          setState(() => _moved = true);
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _revealArriving(const Duration(milliseconds: 1100)),
+          );
+        }),
+      )
+      ..add(
+        Timer(const Duration(milliseconds: 4200), () {
+          if (!mounted) return;
+          setState(() => _arrivingId = null);
+          MendingScope.of(context).clearJustCompleted();
+        }),
+      );
+    _arrivingId = id;
+    _notice = false;
+    _moved = false;
+  }
+
+  void _revealArriving(Duration duration) {
+    final target = _arrivingKey.currentContext;
+    if (!mounted || target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _arrivalTimers) {
+      timer.cancel();
+    }
+    super.dispose();
+  }
+
+  void _open(Routine routine) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoutineEditPage(routineId: routine.id),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     final ink = context.mending.ink;
+    final ready = <_RoutineSpot>[];
+    final waiting = <_RoutineSpot>[];
+    for (final routine in model.routines) {
+      final status = exerciseStatus(
+        now: model.now(),
+        completedTimes: routine.playedAt,
+        cooldown: Cooldown(
+          days: routine.cooldownPerDay > 1 ? 1 : routine.cooldownDays,
+          perDay: routine.cooldownPerDay,
+        ),
+      );
+      final spot = _RoutineSpot(routine: routine, status: status);
+      if (status.ready) {
+        ready.add(spot);
+      } else {
+        waiting.add(spot);
+      }
+    }
+    waiting.sort((a, b) {
+      final left = a.routine.playedAt.last;
+      final right = b.routine.playedAt.last;
+      return left.compareTo(right);
+    });
+    final arrivingIndex = waiting.indexWhere(
+      (spot) => spot.routine.id == _arrivingId,
+    );
+    if (arrivingIndex >= 0) {
+      final spot = waiting[arrivingIndex];
+      if (_moved) {
+        ready.add(spot.withArrival(_Arrival.leaving));
+        waiting[arrivingIndex] = spot.withArrival(_Arrival.arriving);
+      } else {
+        waiting.removeAt(arrivingIndex);
+        ready.add(spot.withArrival(_notice ? _Arrival.notice : _Arrival.grey));
+      }
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -257,24 +380,26 @@ class HomeList extends StatelessWidget {
                       fontSize: 16,
                     ),
                   ),
-                )
-              else
-                for (final routine in model.routines) ...[
-                  const SizedBox(height: 10),
-                  _HomeOutline(
-                    child: RoutineRow(
-                      routine: routine,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                RoutineEditPage(routineId: routine.id),
-                          ),
-                        );
-                      },
-                    ),
+                ),
+              if (ready.isNotEmpty) ...[
+                const _SectionTitle('Ready'),
+                for (final spot in ready)
+                  _AnimatedRoutine(
+                    spot: spot,
+                    onTap: () => _open(spot.routine),
                   ),
-                ],
+              ],
+              if (waiting.isNotEmpty) ...[
+                const _SectionTitle('Waiting'),
+                for (final spot in waiting)
+                  _AnimatedRoutine(
+                    key: spot.arrival == _Arrival.arriving
+                        ? _arrivingKey
+                        : null,
+                    spot: spot,
+                    onTap: () => _open(spot.routine),
+                  ),
+              ],
             ],
           ),
         ),
@@ -286,6 +411,175 @@ class HomeList extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RoutineSpot {
+  const _RoutineSpot({
+    required this.routine,
+    required this.status,
+    this.arrival,
+  });
+
+  final Routine routine;
+  final ExerciseStatus status;
+  final _Arrival? arrival;
+
+  _RoutineSpot withArrival(_Arrival arrival) {
+    return _RoutineSpot(routine: routine, status: status, arrival: arrival);
+  }
+}
+
+class _AnimatedRoutine extends StatelessWidget {
+  const _AnimatedRoutine({super.key, required this.spot, required this.onTap});
+
+  final _RoutineSpot spot;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = spot.routine.id;
+    final row = _RoutineCard(spot: spot, onTap: onTap);
+    switch (spot.arrival) {
+      case null:
+        return row;
+      case _Arrival.grey:
+      case _Arrival.notice:
+        return _FadedHold(
+          key: ValueKey(id),
+          message: spot.arrival == _Arrival.notice,
+          child: _RoutineCard(spot: spot, onTap: onTap, done: true),
+        );
+      case _Arrival.leaving:
+        return TweenAnimationBuilder<double>(
+          key: ValueKey('leaving-$id'),
+          tween: Tween(begin: 1, end: 0),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeInCubic,
+          builder: (context, t, child) => ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: t,
+              child: Opacity(opacity: t, child: child),
+            ),
+          ),
+          child: _RoutineCard(
+            spot: spot,
+            onTap: onTap,
+            highlight: 1,
+            done: true,
+          ),
+        );
+      case _Arrival.arriving:
+        return TweenAnimationBuilder<double>(
+          key: ValueKey('arriving-$id'),
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 1200),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, _) => ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: t,
+              child: Opacity(
+                opacity: t,
+                child: _RoutineCard(spot: spot, onTap: onTap, highlight: 1 - t),
+              ),
+            ),
+          ),
+        );
+    }
+  }
+}
+
+class _RoutineCard extends StatelessWidget {
+  const _RoutineCard({
+    required this.spot,
+    required this.onTap,
+    this.highlight = 0,
+    this.done = false,
+  });
+
+  final _RoutineSpot spot;
+  final VoidCallback onTap;
+  final double highlight;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final wash = Color.lerp(
+      context.mending.surface,
+      context.mending.blue.withValues(alpha: 0.28),
+      highlight.clamp(0.0, 1.0),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _HomeOutline(
+        color: wash,
+        child: RoutineRow(routine: spot.routine, onTap: done ? () {} : onTap),
+      ),
+    );
+  }
+}
+
+class _FadedHold extends StatelessWidget {
+  const _FadedHold({super.key, required this.message, required this.child});
+
+  final bool message;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(
+          opacity: 0.45,
+          child: ColorFiltered(
+            colorFilter: const ColorFilter.mode(Colors.grey, BlendMode.color),
+            child: child,
+          ),
+        ),
+        if (message)
+          Material(
+            elevation: 8,
+            color: context.mending.surface,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Text(
+                'Move to waiting',
+                style: TextStyle(
+                  color: context.mending.ink,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: context.mending.ink,
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
+        ),
+      ),
     );
   }
 }
@@ -348,14 +642,15 @@ class _MakeRoutineButton extends StatelessWidget {
 }
 
 class _HomeOutline extends StatelessWidget {
-  const _HomeOutline({required this.child});
+  const _HomeOutline({required this.child, this.color});
 
   final Widget child;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: context.mending.surface,
+      color: color ?? context.mending.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),

@@ -48,7 +48,6 @@ void main() {
     await tester.tap(find.text('Exercises'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    final list = find.byType(Scrollable).last;
     for (final name in const [
       'Arch roll',
       'Toe flex',
@@ -56,7 +55,7 @@ void main() {
       'Large arm circles',
       'Ankle stretch',
     ]) {
-      await tester.scrollUntilVisible(find.text(name), 400, scrollable: list);
+      await revealExercise(tester, name);
       expect(find.text(name), findsOneWidget);
     }
     expect(find.textContaining('Ready'), findsWidgets);
@@ -250,7 +249,7 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(scrollable));
     // The first move has to clear the touch slop or the list never takes the drag.
     await gesture.moveBy(const Offset(0, -20));
-    await gesture.moveBy(const Offset(0, -1980));
+    await gesture.moveBy(Offset(0, -(position.maxScrollExtent + 400)));
     final limit =
         position.viewportDimension *
         LimitedBouncingScrollPhysics.overscrollFraction;
@@ -1155,6 +1154,56 @@ void main() {
     expect(find.text('Hold 35 s'), findsOneWidget);
   });
 
+  testWidgets('a finished routine moves from Ready to Waiting', (tester) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+
+    final name = model.routines.single.name;
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('$name done'), findsOneWidget);
+
+    await tester.tap(find.text('Back to list'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('home-list')),
+        matching: find.text('Ready'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Waiting'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('home-list')),
+        matching: find.text(name),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('Move to waiting'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 2000));
+    expect(find.text('Waiting'), findsOneWidget);
+    expect(find.text('Move to waiting'), findsNothing);
+    expect(model.routines.single.playedAt, isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 1500));
+  });
+
   testWidgets('a rest duration changes in the row menu and undo puts it back', (
     tester,
   ) async {
@@ -1402,12 +1451,24 @@ Future<void> openMovement(WidgetTester tester, String name) async {
   await tester.tap(find.text('Exercises'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
-  await tester.scrollUntilVisible(
-    find.text(name),
-    400,
-    scrollable: find.byType(Scrollable).last,
-  );
+  await revealExercise(tester, name);
   await tester.tap(find.text(name));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// Steps the exercises list. A drag flings past a row that sits just off screen.
+Future<void> revealExercise(WidgetTester tester, String name) async {
+  final list = find.descendant(
+    of: find.byKey(const Key('exercise-list')),
+    matching: find.byType(Scrollable),
+  );
+  final target = find.text(name);
+  final position = tester.state<ScrollableState>(list).position;
+  for (var i = 0; i < 80 && target.evaluate().isEmpty; i++) {
+    if (position.pixels >= position.maxScrollExtent) break;
+    position.jumpTo((position.pixels + 160).clamp(0, position.maxScrollExtent));
+    await tester.pump();
+  }
+  await tester.ensureVisible(target);
 }

@@ -433,12 +433,14 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     if (!mounted) return;
     setState(() => _playing = false);
     if (result == null) return;
+    await MendingScope.of(context).recordRoutinePlay(routine.id);
+    if (!mounted) return;
     await Navigator.of(context).push(
       celebrationRoute(
         movementId: result.movementId,
         movementName: routine.name,
         setReps: result.setReps,
-        returnHome: false,
+        arrivalId: routine.id,
       ),
     );
   }

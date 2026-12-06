@@ -7,6 +7,7 @@ import '../domain/my_exercise.dart';
 import '../domain/readiness.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
+import 'add_exercise_page.dart';
 import 'area_movements.dart';
 import 'body_fold_page.dart';
 import 'routine_edit_page.dart';
@@ -275,6 +276,14 @@ class _PickExercisePageState extends State<PickExercisePage> {
                   },
                 ),
         ),
+        if (!picking)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(8, 4, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _AddCustomExerciseButton(),
+            ),
+          ),
         if (_picked.isNotEmpty)
           SafeArea(
             top: false,
@@ -335,6 +344,58 @@ class _PickExercisePageState extends State<PickExercisePage> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RoutineEditPage(routineId: routine.id),
+      ),
+    );
+  }
+}
+
+class _AddCustomExerciseButton extends StatelessWidget {
+  const _AddCustomExerciseButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
+      child: InkWell(
+        key: const Key('add-custom-exercise'),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AddExercisePage()),
+          );
+        },
+        customBorder: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.mending.blue,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.add,
+                    color: context.mending.isDark ? mendingInk : Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Add Exercise',
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

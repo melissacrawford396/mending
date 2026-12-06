@@ -94,6 +94,7 @@ class Routine {
     this.cooldownDays = 1,
     this.cooldownPerDay = 1,
     this.slots = const [],
+    this.playedAt = const [],
   });
 
   final String id;
@@ -107,12 +108,16 @@ class Routine {
   final int cooldownPerDay;
   final List<RoutineSlot> slots;
 
+  /// Each time this routine was saved as finished, oldest first.
+  final List<DateTime> playedAt;
+
   Routine copyWith({
     String? name,
     int? sets,
     int? cooldownDays,
     int? cooldownPerDay,
     List<RoutineSlot>? slots,
+    List<DateTime>? playedAt,
   }) {
     return Routine(
       id: id,
@@ -121,6 +126,7 @@ class Routine {
       cooldownDays: cooldownDays ?? this.cooldownDays,
       cooldownPerDay: cooldownPerDay ?? this.cooldownPerDay,
       slots: slots ?? this.slots,
+      playedAt: playedAt ?? this.playedAt,
     );
   }
 
@@ -130,6 +136,7 @@ class Routine {
     'sets': sets,
     'cooldownDays': cooldownDays,
     'cooldownPerDay': cooldownPerDay,
+    'playedAt': [for (final time in playedAt) time.toUtc().toIso8601String()],
     'slots': [for (final slot in slots) slot.toJson()],
   };
 
@@ -146,6 +153,15 @@ class Routine {
     final sets = json['sets'] as int? ?? 1;
     final perDay = json['cooldownPerDay'] as int? ?? 1;
     final days = json['cooldownDays'] as int? ?? 1;
+    final playedAt = <DateTime>[];
+    for (final item in json['playedAt'] as List? ?? const []) {
+      if (item is! String) continue;
+      try {
+        playedAt.add(DateTime.parse(item));
+      } on Object {
+        continue;
+      }
+    }
     return Routine(
       id: json['id'] as String,
       name: json['name'] as String? ?? 'Routine',
@@ -153,6 +169,7 @@ class Routine {
       cooldownPerDay: perDay < 1 ? 1 : perDay,
       cooldownDays: days < 1 ? 1 : days,
       slots: slots,
+      playedAt: playedAt,
     );
   }
 }

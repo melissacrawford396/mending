@@ -520,6 +520,12 @@ class AppModel extends ChangeNotifier {
     await _changeRoutine(id, (routine) => routine.copyWith(name: trimmed));
   }
 
+  Future<void> recordRoutinePlay(String id) async {
+    await _changeRoutine(id, (routine) {
+      return routine.copyWith(playedAt: [...routine.playedAt, now()]);
+    });
+  }
+
   Future<void> setRoutineSets(String id, int sets) async {
     await _changeRoutine(
       id,
