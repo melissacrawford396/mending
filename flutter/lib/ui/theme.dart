@@ -123,22 +123,29 @@ ThemeData mendingTheme(MendingColors colors) {
   );
 }
 
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// Calendar day only, such as `Nov 24`.
+String monthDay(DateTime time) {
+  final local = time.toLocal();
+  return '${_months[local.month - 1]} ${local.day}';
+}
+
 String shortDate(DateTime time, {bool use24Hour = true}) {
   final local = time.toLocal();
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
   final minute = local.minute.toString().padLeft(2, '0');
   final String clock;
   if (use24Hour) {
@@ -148,5 +155,5 @@ String shortDate(DateTime time, {bool use24Hour = true}) {
     final suffix = local.hour < 12 ? 'AM' : 'PM';
     clock = '$hour:$minute $suffix';
   }
-  return '${months[local.month - 1]} ${local.day} · $clock';
+  return '${_months[local.month - 1]} ${local.day} · $clock';
 }

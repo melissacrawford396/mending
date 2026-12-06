@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../data/custom_catalog.dart';
 import '../data/exercise_timer.dart';
 import '../data/store.dart';
+import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
 import '../domain/exercise_bundle.dart';
@@ -284,6 +285,7 @@ class AppModel extends ChangeNotifier {
       completions: completions,
       reviews: reviews,
       skippedSessionKey: skippedReviewSession,
+      areaOf: (id) => catalog.find(id)?.area ?? BodyArea.other,
     );
   }
 

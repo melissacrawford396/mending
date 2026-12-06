@@ -9,6 +9,7 @@ import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/area_movements.dart';
+import 'package:mending/ui/body_area_icon.dart';
 import 'package:mending/ui/buzz.dart';
 import 'package:mending/ui/body_figure.dart';
 import 'package:mending/ui/movement_visual_view.dart';
@@ -1358,12 +1359,25 @@ void main() {
             sets: 1,
             reps: 10,
           ),
+          Completion(
+            user: currentUser,
+            movementId: 'arch-roll',
+            completedAt: DateTime(2026, 11, 24, 9, 30),
+            sets: 1,
+            reps: 10,
+          ),
         ],
         reviews: const [],
         skippedReviewSession: null,
       ),
       now: () => DateTime(2026, 11, 25, 8),
     );
+    expect(find.text('Feet'), findsOneWidget);
+    expect(find.text('Nov 24'), findsOneWidget);
+    expect(find.text('Toe flex'), findsNothing);
+    expect(find.text('Arch roll'), findsNothing);
+    expect(find.byType(BodyAreaIcon), findsOneWidget);
+
     await tester.tap(find.text('Fine'));
     await tester.pump();
     await tester.tap(find.text('Save'));
@@ -1371,11 +1385,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     final review = model.reviews.single;
-    expect(review.movementId, 'toe-flex');
+    expect(review.movementId, 'arch-roll');
     expect(review.area, BodyArea.feet);
     expect(review.sensation, Sensation.fine);
-    expect(review.exercisedAt.isAtSameMomentAs(completedAt), isTrue);
-    expect(model.completions, hasLength(1));
+    expect(
+      review.exercisedAt.isAtSameMomentAs(DateTime(2026, 11, 24, 9, 30)),
+      isTrue,
+    );
+    expect(model.completions, hasLength(2));
   });
 }
 

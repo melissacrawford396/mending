@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/data/catalog.dart';
 import 'package:mending/data/store.dart';
+import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/review_prompt.dart';
+import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/history_page.dart';
@@ -215,10 +218,7 @@ void main() {
     );
     await openHistory(tester);
     final day = find.byKey(const ValueKey('history-day-2026-11-25'));
-    final marks = find.descendant(
-      of: day,
-      matching: find.byType(HistoryMark),
-    );
+    final marks = find.descendant(of: day, matching: find.byType(HistoryMark));
     expect(marks, findsNWidgets(12));
     var bounds = tester.getRect(marks.at(0));
     for (var index = 1; index < 12; index++) {
@@ -228,5 +228,39 @@ void main() {
     expect(cell.bottom - bounds.bottom, lessThan(6));
     expect(bounds.left - cell.left, lessThan(6));
     expect(cell.right - bounds.right, lessThan(6));
+  });
+
+  testWidgets('track saves a feeling for a body part not exercised', (
+    tester,
+  ) async {
+    final model = await start(
+      tester,
+      logged([session('toe-flex', DateTime(2026, 11, 25, 8))]),
+    );
+    await openHistory(tester);
+    await tester.tap(find.byKey(const ValueKey('history-day-2026-11-25')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byKey(const Key('history-select-all')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-track')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Nov 25'), findsWidgets);
+
+    await tester.tap(find.text('Neck'));
+    await tester.pump();
+    await tester.tap(find.text('Sore'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('track-save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final review = model.reviews.single;
+    expect(review.area, BodyArea.neck);
+    expect(review.sensation, Sensation.sore);
+    expect(review.movementId, isEmpty);
+    expect(sessionKeyFor(review.exercisedAt), '2026-11-25');
+    expect(model.completions, hasLength(1));
   });
 }

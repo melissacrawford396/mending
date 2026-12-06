@@ -18,6 +18,13 @@ void main() {
     );
   }
 
+  BodyArea areaOf(String id) {
+    return switch (id) {
+      'ankle-stretch' => BodyArea.ankles,
+      _ => BodyArea.feet,
+    };
+  }
+
   PendingReview? ask(
     List<Completion> completions, {
     List<ReviewRow>? reviews,
@@ -29,6 +36,7 @@ void main() {
       completions: completions,
       reviews: reviews ?? const [],
       skippedSessionKey: skipped,
+      areaOf: areaOf,
     );
   }
 
@@ -67,6 +75,27 @@ void main() {
         ),
       ],
     );
-    expect(pending!.items.single.movementId, 'arch-roll');
+    expect(pending, isNull);
+    final stillOpen = ask(
+      [toe, arch, row('ankle-stretch', DateTime(2026, 11, 24, 10))],
+      reviews: [
+        ReviewRow(
+          user: currentUser,
+          movementId: '',
+          area: BodyArea.feet,
+          reviewedAt: now,
+          exercisedAt: trackedMoment(DateTime(2026, 11, 24)),
+          sensation: Sensation.fine,
+        ),
+      ],
+    );
+    expect(stillOpen!.items.single.movementId, 'ankle-stretch');
+  });
+
+  test('older sensation names still load', () {
+    expect(Sensation.parse('muscleSoreness'), Sensation.sore);
+    expect(Sensation.parse('stingingPain'), Sensation.sharp);
+    expect(Sensation.parse('hurt'), Sensation.hurt);
+    expect(Sensation.parse('fine'), Sensation.fine);
   });
 }
