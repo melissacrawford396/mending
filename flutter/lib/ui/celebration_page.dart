@@ -6,7 +6,6 @@ import '../domain/completion.dart';
 import '../domain/effective.dart';
 import '../state/mending_scope.dart';
 import 'theme.dart';
-import 'working_page.dart';
 
 /// A short "you did it" after a session. It returns after five seconds,
 /// or sooner from Back to list.
@@ -17,7 +16,7 @@ class CelebrationPage extends StatefulWidget {
     required this.movementName,
     required this.setReps,
     this.summary,
-    this.returnHome = true,
+    this.arrivalId,
   });
 
   final String movementId;
@@ -27,10 +26,9 @@ class CelebrationPage extends StatefulWidget {
   /// Replaces the sets-and-reps line when the session was a routine.
   final String? summary;
 
-  /// Pops back to the starred list, or Home when that list is not open, and
-  /// plays the arrival there. A routine celebration also closes the editor,
-  /// so it lands on the screen that opened the routine.
-  final bool returnHome;
+  /// When set, returning plays the ready-to-waiting arrival for this id.
+  /// A routine passes its own id so Home can move that row.
+  final String? arrivalId;
 
   @override
   State<CelebrationPage> createState() => _CelebrationPageState();
@@ -67,23 +65,11 @@ class _CelebrationPageState extends State<CelebrationPage>
     if (_left || !mounted) return;
     _left = true;
     _return.stop();
-    if (!widget.returnHome) {
-      final navigator = Navigator.of(context);
-      navigator.pop();
-      if (navigator.canPop()) navigator.pop();
-      return;
+    final arrival = widget.arrivalId;
+    if (arrival != null) {
+      MendingScope.of(context).showArrival(arrival);
     }
-    final model = MendingScope.of(context);
-    final navigator = Navigator.of(context);
-    Route<dynamic>? landed;
-    navigator.popUntil((route) {
-      final stay = route.isFirst || route.settings.name == starredRouteName;
-      if (stay) landed = route;
-      return stay;
-    });
-    if (landed?.settings.name == starredRouteName) {
-      model.showArrival(widget.movementId);
-    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
@@ -233,13 +219,13 @@ class _BurstPainter extends CustomPainter {
   bool shouldRepaint(_BurstPainter old) => old.t != t || old.blue != blue;
 }
 
-/// Fade into the celebration. Back to list returns to the starred list.
+/// Fade into the celebration. Back to list returns to the tab that opened it.
 Route<void> celebrationRoute({
   required String movementId,
   required String movementName,
   required List<int> setReps,
   String? summary,
-  bool returnHome = true,
+  String? arrivalId,
 }) {
   return PageRouteBuilder<void>(
     pageBuilder: (_, _, _) => CelebrationPage(
@@ -247,7 +233,7 @@ Route<void> celebrationRoute({
       movementName: movementName,
       setReps: setReps,
       summary: summary,
-      returnHome: returnHome,
+      arrivalId: arrivalId,
     ),
     transitionsBuilder: (_, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),

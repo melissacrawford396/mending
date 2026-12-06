@@ -10,6 +10,7 @@ import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'history_editor.dart';
 import 'theme.dart';
+import 'track_feelings_page.dart';
 
 const _titleHeight = 36.0;
 const _weekdayHeight = 22.0;
@@ -389,24 +390,38 @@ class _HistoryDayPageState extends State<HistoryDayPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(
-              key: const Key('history-select-all'),
-              onPressed: rows.isEmpty
-                  ? null
-                  : () => setState(() {
-                      if (allSelected) {
-                        _selected.clear();
-                      } else {
-                        _selected
-                          ..clear()
-                          ..addAll(rows.map((row) => row.id));
-                      }
-                    }),
-              style: _outline(ink),
-              child: Text(allSelected ? 'Clear' : 'Select all'),
-            ),
+          Row(
+            children: [
+              OutlinedButton(
+                key: const Key('history-select-all'),
+                onPressed: rows.isEmpty
+                    ? null
+                    : () => setState(() {
+                        if (allSelected) {
+                          _selected.clear();
+                        } else {
+                          _selected
+                            ..clear()
+                            ..addAll(rows.map((row) => row.id));
+                        }
+                      }),
+                style: _outline(ink),
+                child: Text(allSelected ? 'Clear' : 'Select all'),
+              ),
+              const Spacer(),
+              OutlinedButton(
+                key: const Key('history-track'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TrackFeelingsPage(day: widget.day),
+                    ),
+                  );
+                },
+                style: _outline(ink),
+                child: const Text('Track'),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           if (rows.isEmpty)

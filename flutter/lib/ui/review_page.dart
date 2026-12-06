@@ -7,6 +7,7 @@ import '../domain/review_row.dart';
 import '../domain/sensation.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
+import 'how_it_feels.dart';
 import 'theme.dart';
 
 class ReviewPage extends StatefulWidget {
@@ -18,21 +19,50 @@ class ReviewPage extends StatefulWidget {
   State<ReviewPage> createState() => _ReviewPageState();
 }
 
-class _Answer {
-  _Answer(this.area);
+class _Part {
+  const _Part({
+    required this.area,
+    required this.when,
+    required this.movementId,
+  });
 
-  BodyArea area;
+  final BodyArea area;
+  final DateTime when;
+  final String movementId;
+}
+
+class _Answer {
+  _Answer(this.part);
+
+  final _Part part;
   Sensation? sensation;
 }
 
 class _ReviewPageState extends State<ReviewPage> {
-  late final Map<String, _Answer> answers = {
-    for (final item in widget.pending.items)
-      item.movementId: _Answer(
-        MendingScope.of(context).catalog.find(item.movementId)?.area ??
-            BodyArea.other,
-      ),
-  };
+  late final Map<BodyArea, _Answer> answers = _byPart();
+
+  Map<BodyArea, _Answer> _byPart() {
+    final model = MendingScope.of(context);
+    final byArea = <BodyArea, _Part>{};
+    for (final item in widget.pending.items) {
+      final area = model.catalog.find(item.movementId)?.area ?? BodyArea.other;
+      final existing = byArea[area];
+      if (existing == null || item.completedAt.isAfter(existing.when)) {
+        byArea[area] = _Part(
+          area: area,
+          when: item.completedAt,
+          movementId: item.movementId,
+        );
+      }
+    }
+    return {for (final part in byArea.values) part.area: _Answer(part)};
+  }
+
+  List<_Answer> get _parts {
+    final parts = answers.values.toList();
+    parts.sort((a, b) => a.part.area.index.compareTo(b.part.area.index));
+    return parts;
+  }
 
   bool get canSave => answers.values.any((answer) => answer.sensation != null);
 
@@ -48,23 +78,21 @@ class _ReviewPageState extends State<ReviewPage> {
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             child: Text(
               'Did a body part hurt, or feel off? You can skip this. Skipping saves nothing.',
-              style: TextStyle(color: context.mending.ink, height: 1.35),
+              style: TextStyle(
+                color: context.mending.ink,
+                height: 1.35,
+                fontSize: 18,
+              ),
             ),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: [
-                for (final item in widget.pending.items)
+                for (final answer in _parts)
                   _ReviewCard(
-                    name:
-                        model.catalog.find(item.movementId)?.name ??
-                        item.movementId,
-                    when: shortDate(
-                      item.completedAt,
-                      use24Hour: model.use24Hour,
-                    ),
-                    answer: answers[item.movementId]!,
+                    answer: answer,
+                    when: monthDay(answer.part.when),
                     onChanged: () => setState(() {}),
                   ),
               ],
@@ -102,17 +130,16 @@ class _ReviewPageState extends State<ReviewPage> {
   Future<void> _save(AppModel model) async {
     final reviewedAt = model.now();
     final rows = <ReviewRow>[];
-    for (final item in widget.pending.items) {
-      final answer = answers[item.movementId]!;
+    for (final answer in _parts) {
       final sensation = answer.sensation;
       if (sensation == null) continue;
       rows.add(
         ReviewRow(
           user: currentUser,
-          movementId: item.movementId,
-          area: answer.area,
+          movementId: answer.part.movementId,
+          area: answer.part.area,
           reviewedAt: reviewedAt,
-          exercisedAt: item.completedAt,
+          exercisedAt: answer.part.when,
           sensation: sensation,
         ),
       );
@@ -125,15 +152,13 @@ class _ReviewPageState extends State<ReviewPage> {
 
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({
-    required this.name,
-    required this.when,
     required this.answer,
+    required this.when,
     required this.onChanged,
   });
 
-  final String name;
-  final String when;
   final _Answer answer;
+  final String when;
   final VoidCallback onChanged;
 
   @override
@@ -151,63 +176,16 @@ class _ReviewCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              name,
-              style: TextStyle(
-                color: context.mending.ink,
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              when,
-              style: TextStyle(
-                color: context.mending.ink.withValues(alpha: 0.7),
-              ),
+            BodyPartHeading(
+              area: answer.part.area,
+              when: when,
+              trailing: howItFeelsLabel(context),
             ),
             const SizedBox(height: 12),
-            Text(
-              'How it feels',
-              style: TextStyle(
-                color: context.mending.ink,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final sensation in Sensation.values)
-                  ChoiceChip(
-                    label: Text(sensation.label),
-                    selected: answer.sensation == sensation,
-                    onSelected: (selected) {
-                      answer.sensation = selected ? sensation : null;
-                      onChanged();
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Body part',
-              style: TextStyle(
-                color: context.mending.ink,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            DropdownButton<BodyArea>(
-              value: answer.area,
-              isExpanded: true,
-              items: [
-                for (final area in BodyArea.values)
-                  DropdownMenuItem(value: area, child: Text(area.label)),
-              ],
-              onChanged: (area) {
-                if (area == null) return;
-                answer.area = area;
+            HowItFeels(
+              value: answer.sensation,
+              onChanged: (sensation) {
+                answer.sensation = sensation;
                 onChanged();
               },
             ),

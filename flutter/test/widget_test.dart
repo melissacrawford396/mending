@@ -5,10 +5,12 @@ import 'package:mending/data/store.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/routine.dart';
 import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/area_movements.dart';
+import 'package:mending/ui/body_area_icon.dart';
 import 'package:mending/ui/buzz.dart';
 import 'package:mending/ui/body_figure.dart';
 import 'package:mending/ui/movement_visual_view.dart';
@@ -47,7 +49,6 @@ void main() {
     await tester.tap(find.text('Exercises'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    final list = find.byType(Scrollable).last;
     for (final name in const [
       'Arch roll',
       'Toe flex',
@@ -55,7 +56,7 @@ void main() {
       'Large arm circles',
       'Ankle stretch',
     ]) {
-      await tester.scrollUntilVisible(find.text(name), 400, scrollable: list);
+      await revealExercise(tester, name);
       expect(find.text(name), findsOneWidget);
     }
     expect(find.textContaining('Ready'), findsWidgets);
@@ -249,7 +250,7 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(scrollable));
     // The first move has to clear the touch slop or the list never takes the drag.
     await gesture.moveBy(const Offset(0, -20));
-    await gesture.moveBy(const Offset(0, -1980));
+    await gesture.moveBy(Offset(0, -(position.maxScrollExtent + 400)));
     final limit =
         position.viewportDimension *
         LimitedBouncingScrollPhysics.overscrollFraction;
@@ -1154,6 +1155,56 @@ void main() {
     expect(find.text('Hold 35 s'), findsOneWidget);
   });
 
+  testWidgets('a finished routine moves from Ready to Waiting', (tester) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+
+    final name = model.routines.single.name;
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('$name done'), findsOneWidget);
+
+    await tester.tap(find.text('Back to list'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('home-list')),
+        matching: find.text('Ready'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Waiting'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('home-list')),
+        matching: find.text(name),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('Move to waiting'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 2000));
+    expect(find.text('Waiting'), findsOneWidget);
+    expect(find.text('Move to waiting'), findsNothing);
+    expect(model.routines.single.playedAt, isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 1500));
+  });
+
   testWidgets('a rest duration changes in the row menu and undo puts it back', (
     tester,
   ) async {
@@ -1358,12 +1409,28 @@ void main() {
             sets: 1,
             reps: 10,
           ),
+          Completion(
+            user: currentUser,
+            movementId: 'arch-roll',
+            completedAt: DateTime(2026, 11, 24, 9, 30),
+            sets: 1,
+            reps: 10,
+          ),
         ],
         reviews: const [],
         skippedReviewSession: null,
       ),
       now: () => DateTime(2026, 11, 25, 8),
     );
+    expect(find.text('Feet'), findsOneWidget);
+    expect(find.text('Nov 24'), findsOneWidget);
+    expect(find.text('throbbing'), findsNothing);
+    expect(find.text('Hurt'), findsNothing);
+    _expectFeelingLines(tester);
+    expect(find.text('Toe flex'), findsNothing);
+    expect(find.text('Arch roll'), findsNothing);
+    expect(find.byType(BodyAreaIcon), findsOneWidget);
+
     await tester.tap(find.text('Fine'));
     await tester.pump();
     await tester.tap(find.text('Save'));
@@ -1371,26 +1438,121 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     final review = model.reviews.single;
-    expect(review.movementId, 'toe-flex');
+    expect(review.movementId, 'arch-roll');
     expect(review.area, BodyArea.feet);
     expect(review.sensation, Sensation.fine);
-    expect(review.exercisedAt.isAtSameMomentAs(completedAt), isTrue);
-    expect(model.completions, hasLength(1));
+    expect(
+      review.exercisedAt.isAtSameMomentAs(DateTime(2026, 11, 24, 9, 30)),
+      isTrue,
+    );
+    expect(model.completions, hasLength(2));
+  });
+
+  testWidgets('a sided routine slot plays both pages or one side', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-rest')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('movement-search')), 'Step up');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('pick-step-up')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+
+    expect(model.routines.single.slots.last.side, SlotSide.both);
+    expect(find.text('Both'), findsOneWidget);
+    expect(find.text('45 s'), findsOneWidget);
+
+    await tester.tap(find.text('Step up'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('slot-side-both')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('slot-side-left')));
+    await tester.pump();
+    expect(model.routines.single.slots.last.side, SlotSide.left);
+    await tester.tap(find.byKey(const Key('slot-side-both')));
+    await tester.pump();
+    expect(model.routines.single.slots.last.side, SlotSide.both);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.text('Both'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Next: Step up, left side'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    expect(find.text('Left side'), findsOneWidget);
+    expect(find.text('Right side'), findsNothing);
+    expect(find.text('Hold 45 s'), findsOneWidget);
+    expect(find.text('Rest'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    expect(find.text('Right side'), findsOneWidget);
+    expect(find.text('Left side'), findsNothing);
+    expect(find.text('Rest'), findsNothing);
+    expect(find.text('Hold 45 s'), findsOneWidget);
   });
 }
 
 Future<StoreData> _snapshot(MemoryMendingStore store) => store.load();
 
+/// Fine, Sore, and Tight share one line. Hurt kinds are red. Fine is not.
+void _expectFeelingLines(WidgetTester tester) {
+  final fine = tester.getTopLeft(find.text('Fine')).dy;
+  expect(tester.getTopLeft(find.text('Sore')).dy, fine);
+  expect(tester.getTopLeft(find.text('Tight')).dy, fine);
+
+  final part = tester.getRect(find.text('Feet'));
+  final label = tester.getRect(find.text('How it feels'));
+  expect(label.left, greaterThan(part.right));
+
+  ChoiceChip chip(String name) {
+    return tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, name));
+  }
+
+  expect(chip('Fine').color, isNull);
+  expect(chip('Sore').color, isNull);
+  final red = chip('sharp').color!.resolve(const {})!;
+  expect(red.r, greaterThan(red.g));
+  expect(
+    tester.widget<Text>(find.textContaining('Did a body part')).style?.fontSize,
+    18,
+  );
+}
+
 Future<void> openMovement(WidgetTester tester, String name) async {
   await tester.tap(find.text('Exercises'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
-  await tester.scrollUntilVisible(
-    find.text(name),
-    400,
-    scrollable: find.byType(Scrollable).last,
-  );
+  await revealExercise(tester, name);
   await tester.tap(find.text(name));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// Steps the exercises list. A drag flings past a row that sits just off screen.
+Future<void> revealExercise(WidgetTester tester, String name) async {
+  final list = find.descendant(
+    of: find.byKey(const Key('exercise-list')),
+    matching: find.byType(Scrollable),
+  );
+  final target = find.text(name);
+  final position = tester.state<ScrollableState>(list).position;
+  for (var i = 0; i < 80 && target.evaluate().isEmpty; i++) {
+    if (position.pixels >= position.maxScrollExtent) break;
+    position.jumpTo((position.pixels + 160).clamp(0, position.maxScrollExtent));
+    await tester.pump();
+  }
+  await tester.ensureVisible(target);
 }

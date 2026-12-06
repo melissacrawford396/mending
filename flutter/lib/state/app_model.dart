@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../data/custom_catalog.dart';
 import '../data/exercise_timer.dart';
 import '../data/store.dart';
+import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
 import '../domain/exercise_bundle.dart';
@@ -284,6 +285,7 @@ class AppModel extends ChangeNotifier {
       completions: completions,
       reviews: reviews,
       skippedSessionKey: skippedReviewSession,
+      areaOf: (id) => catalog.find(id)?.area ?? BodyArea.other,
     );
   }
 
@@ -516,6 +518,12 @@ class AppModel extends ChangeNotifier {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
     await _changeRoutine(id, (routine) => routine.copyWith(name: trimmed));
+  }
+
+  Future<void> recordRoutinePlay(String id) async {
+    await _changeRoutine(id, (routine) {
+      return routine.copyWith(playedAt: [...routine.playedAt, now()]);
+    });
   }
 
   Future<void> setRoutineSets(String id, int sets) async {

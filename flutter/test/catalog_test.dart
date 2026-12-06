@@ -91,6 +91,19 @@ void main() {
     }
   });
 
+  test('step up is a sided knee hold every other day', () {
+    final step = testCatalog.byId('step-up');
+    expect(step.name, 'Step up');
+    expect(step.area, BodyArea.knees);
+    expect(step.sided, isTrue);
+    expect(step.bothSides, isFalse);
+    expect(step.defaultSets, 3);
+    expect(step.defaultReps, 45);
+    expect(step.defaultCooldown, 2);
+    expect(step.timed, isTrue);
+    expect(testCatalog.byId('hip-circuit').sided, isFalse);
+  });
+
   test('the hip circuit walks each move on the left, then the right', () {
     final hip = testCatalog.byId('hip-circuit');
     expect(hip.bothSides, isTrue);
@@ -143,6 +156,7 @@ void main() {
     expect(movement.description, isEmpty);
     expect(movement.steps, isEmpty);
     expect(movement.bothSides, isFalse);
+    expect(movement.sided, isFalse);
     expect(movement.stepForSet(1), isNull);
     expect(catalog.visualFor('neck-roll').representation, isNull);
   });

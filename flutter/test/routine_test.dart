@@ -6,6 +6,7 @@ import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/exercise_order.dart';
 import 'package:mending/domain/movement_type.dart';
 import 'package:mending/domain/routine.dart';
+import 'package:mending/ui/session_page.dart';
 
 void main() {
   MovementType movement(String id, String name, BodyArea area) {
@@ -59,6 +60,76 @@ void main() {
     expect(saved.slots.first.count, 20);
     expect(saved.slots.first.isRest, isFalse);
     expect(again.slots.last.isRest, isTrue);
+    expect(again.slots.first.side, isNull);
+    expect(again.slots.first.toJson().containsKey('side'), isFalse);
+  });
+
+  test('a sided slot keeps its side and plays one page or two', () {
+    final stepUp = MovementType(
+      id: 'step-up',
+      name: 'Step up',
+      area: BodyArea.knees,
+      defaultSets: 3,
+      defaultReps: 45,
+      defaultCooldown: 2,
+      defaultRestSeconds: 30,
+      timed: true,
+      sided: true,
+      description: 'Step up',
+    );
+    final saved = RoutineSlot.fromJson(
+      const RoutineSlot.exercise(
+        id: 'a',
+        movementId: 'step-up',
+        side: SlotSide.left,
+      ).toJson(),
+    );
+    expect(saved.side, SlotSide.left);
+    expect(saved.toJson()['side'], 'left');
+
+    final toe = movement('toe-flex', 'Toe flex', BodyArea.feet);
+    MovementType? find(String id) => switch (id) {
+      'step-up' => stepUp,
+      'toe-flex' => toe,
+      _ => null,
+    };
+    final steps = routinePlaySteps(
+      slots: const [
+        RoutineSlot.exercise(
+          id: 'a',
+          movementId: 'step-up',
+          side: SlotSide.both,
+        ),
+        RoutineSlot.rest(id: 'b', seconds: 30),
+        RoutineSlot.exercise(
+          id: 'c',
+          movementId: 'step-up',
+          side: SlotSide.right,
+        ),
+        RoutineSlot.exercise(id: 'd', movementId: 'toe-flex'),
+      ],
+      rounds: 1,
+      movementFor: find,
+      exerciseFor: (_) => null,
+    );
+    expect(steps.map((step) => step.isRest), [
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(steps.map((step) => step.side), [
+      'Left side',
+      'Right side',
+      null,
+      'Right side',
+      null,
+    ]);
+    expect(steps[0].reps, 45);
+    expect(steps[1].reps, 45);
+    expect(steps[2].restSeconds, 30);
+    expect(steps[0].setCount, 1);
   });
 
   test('generated names skip ones already used', () {
