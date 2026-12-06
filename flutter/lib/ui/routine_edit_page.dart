@@ -90,7 +90,8 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       if (a[i].id != b[i].id ||
           a[i].movementId != b[i].movementId ||
           a[i].count != b[i].count ||
-          a[i].seconds != b[i].seconds) {
+          a[i].seconds != b[i].seconds ||
+          a[i].side != b[i].side) {
         return false;
       }
     }
@@ -156,12 +157,19 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       MaterialPageRoute<List<String>>(builder: (_) => const PickExercisePage()),
     );
     if (!mounted || movementIds == null || movementIds.isEmpty) return;
-    final routine = MendingScope.of(context).findRoutine(widget.routineId);
+    final model = MendingScope.of(context);
+    final routine = model.findRoutine(widget.routineId);
     if (routine == null) return;
     await _commit([
       ...routine.slots,
       for (final movementId in movementIds)
-        RoutineSlot.exercise(id: newRoutineSlotId(), movementId: movementId),
+        RoutineSlot.exercise(
+          id: newRoutineSlotId(),
+          movementId: movementId,
+          side: model.catalog.find(movementId)?.sided == true
+              ? SlotSide.both
+              : null,
+        ),
     ]);
   }
 
@@ -182,6 +190,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       id: newRoutineSlotId(),
       movementId: slot.movementId!,
       count: slot.count,
+      side: slot.side,
     );
   }
 
@@ -250,15 +259,39 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     ]);
   }
 
+  Future<void> _setSide(String slotId, SlotSide side) async {
+    final routine = MendingScope.of(context).findRoutine(widget.routineId);
+    if (routine == null) return;
+    await _commit([
+      for (final item in routine.slots)
+        if (item.id != slotId) item else item.copyWith(side: side),
+    ]);
+  }
+
   Future<void> _openRow(BuildContext rowContext, String slotId) async {
     final box = rowContext.findRenderObject() as RenderBox?;
     final overlay = Navigator.of(context).overlay?.context.findRenderObject();
     if (box == null || overlay is! RenderBox || !box.hasSize) return;
+    final model = MendingScope.of(context);
+    final routine = model.findRoutine(widget.routineId);
+    RoutineSlot? slot;
+    if (routine != null) {
+      for (final item in routine.slots) {
+        if (item.id == slotId) slot = item;
+      }
+    }
+    final movement = slot?.movementId == null
+        ? null
+        : model.catalog.find(slot!.movementId!);
+    final menuHeight = movement?.sided == true ? 196.0 : 132.0;
     final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final left = origin.dx.clamp(8.0, overlay.size.width - 220);
+    final left = origin.dx.clamp(8.0, overlay.size.width - 280);
     var top = origin.dy + box.size.height;
-    if (top + 132 > overlay.size.height) {
-      top = (origin.dy - 132).clamp(8.0, overlay.size.height - 132);
+    if (top + menuHeight > overlay.size.height) {
+      top = (origin.dy - menuHeight).clamp(
+        8.0,
+        overlay.size.height - menuHeight,
+      );
     }
     await showGeneralDialog<void>(
       context: context,
@@ -283,6 +316,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                   slotId: slotId,
                   boundsFor: _bounds,
                   onStep: (direction) => _step(slotId, direction),
+                  onSide: (side) => unawaited(_setSide(slotId, side)),
                   onDelete: () {
                     Navigator.of(dialogContext).pop();
                     unawaited(_deleteSlot(slotId));
@@ -384,40 +418,12 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     final model = MendingScope.of(context);
     setState(() => _playing = true);
     final slots = List<RoutineSlot>.of(routine.slots);
-    final steps = <SessionPlanStep>[];
-    for (var round = 0; round < routine.sets; round++) {
-      for (final slot in slots) {
-        if (slot.isRest) {
-          steps.add(
-            SessionPlanStep.rest(
-              slot.restSeconds,
-              round: round,
-              roundCount: routine.sets,
-            ),
-          );
-          continue;
-        }
-        final movement = model.catalog.find(slot.movementId!);
-        if (movement == null) continue;
-        final exercise = model.findExercise(movement.id);
-        final timed = effectiveTimed(movement, exercise);
-        final raw = slot.count ?? effectiveReps(movement, exercise);
-        final reps = timed
-            ? raw.clamp(minHoldSeconds, maxHoldSeconds)
-            : raw.clamp(1, maxReps);
-        steps.add(
-          SessionPlanStep.exercise(
-            movement: movement,
-            reps: reps,
-            timed: timed,
-            setNumber: 1,
-            setCount: 1,
-            round: round,
-            roundCount: routine.sets,
-          ),
-        );
-      }
-    }
+    final steps = routinePlaySteps(
+      slots: slots,
+      rounds: routine.sets,
+      movementFor: model.catalog.find,
+      exerciseFor: (movement) => model.findExercise(movement.id),
+    );
     if (!mounted) return;
     if (steps.isEmpty) {
       setState(() => _playing = false);
@@ -878,6 +884,17 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                         ),
                       ),
                       const SizedBox(width: 8),
+                      if (slot.side != null) ...[
+                        Text(
+                          slot.side!.label,
+                          style: TextStyle(
+                            color: ink,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                       Text(
                         length,
                         style: TextStyle(
@@ -960,6 +977,7 @@ class _RowMenu extends StatelessWidget {
     required this.slotId,
     required this.boundsFor,
     required this.onStep,
+    required this.onSide,
     required this.onDelete,
   });
 
@@ -967,6 +985,7 @@ class _RowMenu extends StatelessWidget {
   final String slotId;
   final _SlotBounds? Function(RoutineSlot slot) boundsFor;
   final ValueChanged<int> onStep;
+  final ValueChanged<SlotSide> onSide;
   final VoidCallback onDelete;
 
   @override
@@ -980,6 +999,9 @@ class _RowMenu extends StatelessWidget {
       }
     }
     final bounds = slot == null ? null : boundsFor(slot);
+    final movement = slot?.movementId == null
+        ? null
+        : model.catalog.find(slot!.movementId!);
     final ink = context.mending.ink;
     return Material(
       color: context.mending.surface,
@@ -989,6 +1011,7 @@ class _RowMenu extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -1030,6 +1053,36 @@ class _RowMenu extends StatelessWidget {
                 ),
               ],
             ),
+            if (movement?.sided == true && slot != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final choice in SlotSide.values) ...[
+                    if (choice != SlotSide.both) const SizedBox(width: 8),
+                    OutlinedButton(
+                      key: Key('slot-side-${choice.name}'),
+                      onPressed: () => onSide(choice),
+                      style: _outlineStyle(ink).copyWith(
+                        visualDensity: VisualDensity.compact,
+                        padding: const WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        side: WidgetStatePropertyAll(
+                          BorderSide(
+                            color: slot.side == choice
+                                ? context.mending.blue
+                                : ink.withValues(alpha: 0.45),
+                            width: slot.side == choice ? 2 : 1,
+                          ),
+                        ),
+                      ),
+                      child: Text(choice.label),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ],
         ),
       ),

@@ -21,17 +21,40 @@ String newRoutineSlotId() {
   return 'slot-${DateTime.now().microsecondsSinceEpoch}-$_nextRoutine';
 }
 
+/// Which side a sided exercise uses in one routine slot.
+enum SlotSide {
+  both,
+  left,
+  right;
+
+  String get label => switch (this) {
+    SlotSide.both => 'Both',
+    SlotSide.left => 'Left',
+    SlotSide.right => 'Right',
+  };
+
+  static SlotSide? parse(Object? value) {
+    if (value is! String) return null;
+    for (final side in values) {
+      if (side.name == value) return side;
+    }
+    return null;
+  }
+}
+
 /// One step in a routine. An exercise names a movement. A rest only has a time.
 class RoutineSlot {
   const RoutineSlot.exercise({
     required this.id,
     required this.movementId,
     this.count,
+    this.side,
   }) : seconds = null;
 
   const RoutineSlot.rest({required this.id, this.seconds = defaultRestSeconds})
     : movementId = null,
-      count = null;
+      count = null,
+      side = null;
 
   final String id;
   final String? movementId;
@@ -40,6 +63,9 @@ class RoutineSlot {
   final int? count;
   final int? seconds;
 
+  /// Both sides, or one side, for a sided movement. Empty for the rest.
+  final SlotSide? side;
+
   bool get isRest => movementId == null;
 
   int get restSeconds {
@@ -47,7 +73,7 @@ class RoutineSlot {
     return value < minRestSeconds ? minRestSeconds : value;
   }
 
-  RoutineSlot copyWith({int? count, int? seconds}) {
+  RoutineSlot copyWith({int? count, int? seconds, SlotSide? side}) {
     if (isRest) {
       return RoutineSlot.rest(id: id, seconds: seconds ?? restSeconds);
     }
@@ -55,6 +81,7 @@ class RoutineSlot {
       id: id,
       movementId: movementId!,
       count: count ?? this.count,
+      side: side ?? this.side,
     );
   }
 
@@ -62,6 +89,7 @@ class RoutineSlot {
     'id': id,
     if (movementId != null) 'movementId': movementId,
     if (!isRest && count != null) 'count': count,
+    if (!isRest && side != null) 'side': side!.name,
     if (isRest) 'seconds': restSeconds,
   };
 
@@ -74,6 +102,7 @@ class RoutineSlot {
         id: id,
         movementId: movementId,
         count: count != null && count > 0 ? count : null,
+        side: SlotSide.parse(json['side']),
       );
     }
     final seconds = json['seconds'] as int? ?? defaultRestSeconds;

@@ -32,6 +32,7 @@ class MovementType {
     required this.description,
     this.steps = const [],
     this.bothSides = false,
+    this.sided = false,
   });
 
   factory MovementType.fromJson(Map<String, dynamic> json) {
@@ -52,6 +53,7 @@ class MovementType {
           MovementStep.fromJson(row as Map<String, dynamic>),
       ],
       bothSides: json['bothSides'] as bool? ?? false,
+      sided: json['sided'] as bool? ?? false,
     );
   }
 
@@ -81,6 +83,9 @@ class MovementType {
   /// Walk [steps] on the left, then the same list on the right.
   final bool bothSides;
 
+  /// A routine slot can run both sides, or the left or the right alone.
+  final bool sided;
+
   /// Sets in one full walk. 0 when this movement has no steps.
   int get walkSets => steps.isEmpty ? 0 : steps.length * (bothSides ? 2 : 1);
 
@@ -97,8 +102,8 @@ class MovementType {
     return set <= steps.length ? 'Left side' : 'Right side';
   }
 
-  /// Catalog shape. Empty steps, a false [timed], and a false [bothSides]
-  /// are left out, matching the bundled file.
+  /// Catalog shape. Empty steps, a false [timed], a false [bothSides], and a
+  /// false [sided] are left out, matching the bundled file.
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
@@ -111,6 +116,7 @@ class MovementType {
     if (timed) 'timed': true,
     'description': description,
     if (bothSides) 'bothSides': true,
+    if (sided) 'sided': true,
     if (steps.isNotEmpty) 'steps': [for (final step in steps) step.toJson()],
   };
 }

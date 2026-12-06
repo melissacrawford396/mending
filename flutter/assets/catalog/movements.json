@@ -187,6 +187,19 @@
           "cue": "Hover the knee about an inch off the floor, then kick the leg back until it is nearly straight. Bring it back."
         }
       ]
+    },
+    {
+      "id": "step-up",
+      "name": "Step up",
+      "area": "knees",
+      "defaultSets": 3,
+      "defaultReps": 45,
+      "defaultCooldown": 2,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "timed": true,
+      "sided": true,
+      "description": "Step on a step or small block with the working foot. The other foot stays to the side. Slowly shift your full weight into the working foot while you step up. Then slowly, with control, lower your weight onto the other foot again. Each set is a hold, counted in seconds. Then switch feet."
     }
   ]
 }

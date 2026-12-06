@@ -5,6 +5,7 @@ import 'package:mending/data/store.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/routine.dart';
 import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
@@ -1442,6 +1443,62 @@ void main() {
       isTrue,
     );
     expect(model.completions, hasLength(2));
+  });
+
+  testWidgets('a sided routine slot plays both pages or one side', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-rest')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('movement-search')), 'Step up');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('pick-step-up')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+
+    expect(model.routines.single.slots.last.side, SlotSide.both);
+    expect(find.text('Both'), findsOneWidget);
+    expect(find.text('45 s'), findsOneWidget);
+
+    await tester.tap(find.text('Step up'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('slot-side-both')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('slot-side-left')));
+    await tester.pump();
+    expect(model.routines.single.slots.last.side, SlotSide.left);
+    await tester.tap(find.byKey(const Key('slot-side-both')));
+    await tester.pump();
+    expect(model.routines.single.slots.last.side, SlotSide.both);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.text('Both'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Next: Step up, left side'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    expect(find.text('Left side'), findsOneWidget);
+    expect(find.text('Right side'), findsNothing);
+    expect(find.text('Hold 45 s'), findsOneWidget);
+    expect(find.text('Rest'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    expect(find.text('Right side'), findsOneWidget);
+    expect(find.text('Left side'), findsNothing);
+    expect(find.text('Rest'), findsNothing);
+    expect(find.text('Hold 45 s'), findsOneWidget);
   });
 }
 

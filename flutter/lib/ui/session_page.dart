@@ -8,6 +8,8 @@ import '../domain/effective.dart';
 import '../domain/exercise_timer.dart';
 import '../domain/hold_look.dart';
 import '../domain/movement_type.dart';
+import '../domain/my_exercise.dart';
+import '../domain/routine.dart';
 import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
 import 'buzz.dart';
@@ -43,6 +45,7 @@ class SessionPlanStep {
     required this.setCount,
     this.round = 0,
     this.roundCount = 1,
+    this.side,
   }) : restSeconds = 0;
 
   const SessionPlanStep.rest(
@@ -53,7 +56,8 @@ class SessionPlanStep {
        reps = 0,
        timed = false,
        setNumber = 1,
-       setCount = 1;
+       setCount = 1,
+       side = null;
 
   final MovementType? movement;
   final int reps;
@@ -65,6 +69,9 @@ class SessionPlanStep {
   /// Which time through a routine this step belongs to, starting at 0.
   final int round;
   final int roundCount;
+
+  /// "Left side" or "Right side" when this page is one side of a slot.
+  final String? side;
 
   bool get isRest => movement == null;
 }
@@ -92,6 +99,65 @@ List<SessionPlanStep> exerciseSteps({
         setCount: sets,
       ),
     );
+  }
+  return steps;
+}
+
+/// Page labels for one slot. A null entry is a page with no side.
+List<String?> slotPages(MovementType movement, SlotSide? side) {
+  if (!movement.sided) return const [null];
+  return switch (side ?? SlotSide.both) {
+    SlotSide.both => const ['Left side', 'Right side'],
+    SlotSide.left => const ['Left side'],
+    SlotSide.right => const ['Right side'],
+  };
+}
+
+/// Walks a routine. A sided slot on both is a left page, then a right page,
+/// with no rest between them. Each page uses that slot's count.
+List<SessionPlanStep> routinePlaySteps({
+  required List<RoutineSlot> slots,
+  required int rounds,
+  required MovementType? Function(String id) movementFor,
+  required MyExercise? Function(MovementType movement) exerciseFor,
+}) {
+  final steps = <SessionPlanStep>[];
+  final count = rounds < 1 ? 1 : rounds;
+  for (var round = 0; round < count; round++) {
+    for (final slot in slots) {
+      if (slot.isRest) {
+        steps.add(
+          SessionPlanStep.rest(
+            slot.restSeconds,
+            round: round,
+            roundCount: count,
+          ),
+        );
+        continue;
+      }
+      final movement = movementFor(slot.movementId!);
+      if (movement == null) continue;
+      final exercise = exerciseFor(movement);
+      final timed = effectiveTimed(movement, exercise);
+      final raw = slot.count ?? effectiveReps(movement, exercise);
+      final reps = timed
+          ? raw.clamp(minHoldSeconds, maxHoldSeconds)
+          : raw.clamp(1, maxReps);
+      for (final side in slotPages(movement, slot.side)) {
+        steps.add(
+          SessionPlanStep.exercise(
+            movement: movement,
+            reps: reps,
+            timed: timed,
+            setNumber: 1,
+            setCount: 1,
+            round: round,
+            roundCount: count,
+            side: side,
+          ),
+        );
+      }
+    }
   }
   return steps;
 }
@@ -140,7 +206,8 @@ class _LiveStep {
       setNumber = plan.setNumber,
       setCount = plan.setCount,
       round = plan.round,
-      roundCount = plan.roundCount;
+      roundCount = plan.roundCount,
+      side = plan.side;
 
   final MovementType? movement;
   int reps;
@@ -151,6 +218,7 @@ class _LiveStep {
   final int setCount;
   final int round;
   final int roundCount;
+  final String? side;
   Duration elapsed = Duration.zero;
   DateTime? runningSince;
   var buzzed = false;
@@ -221,14 +289,20 @@ class _SessionPageState extends State<SessionPage>
 
   DateTime _now() => MendingScope.of(context).now();
 
+  String _workName(_LiveStep step) {
+    final side = step.side;
+    if (side == null) return step.movement!.name;
+    return '${step.movement!.name}, ${side.toLowerCase()}';
+  }
+
   String _timerName(_LiveStep step) {
-    if (!step.isRest) return step.movement!.name;
+    if (!step.isRest) return _workName(step);
     for (var i = _index - 1; i >= 0; i--) {
       final earlier = _steps[i];
-      if (!earlier.isRest) return earlier.movement!.name;
+      if (!earlier.isRest) return _workName(earlier);
     }
     for (final other in _steps) {
-      if (!other.isRest) return other.movement!.name;
+      if (!other.isRest) return _workName(other);
     }
     return 'Rest';
   }
@@ -500,7 +574,7 @@ class _SessionPageState extends State<SessionPage>
     final movement = current.movement!;
     final set = current.setNumber;
     final step = movement.stepForSet(set);
-    final side = movement.sideForSet(set);
+    final side = current.side ?? movement.sideForSet(set);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -590,6 +664,9 @@ class _SessionPageState extends State<SessionPage>
     if (_index + 1 >= _steps.length) return '';
     final next = _steps[_index + 1];
     if (next.isRest) return 'Next: rest';
+    if (next.side != null) {
+      return 'Next: ${next.movement!.name}, ${next.side!.toLowerCase()}';
+    }
     final move = next.movement!.stepForSet(next.setNumber);
     if (move == null) return 'Next: set ${next.setNumber} of ${next.setCount}';
     final side = next.movement!.sideForSet(next.setNumber);
