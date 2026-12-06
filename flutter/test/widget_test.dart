@@ -1424,6 +1424,9 @@ void main() {
     );
     expect(find.text('Feet'), findsOneWidget);
     expect(find.text('Nov 24'), findsOneWidget);
+    expect(find.text('throbbing'), findsNothing);
+    expect(find.text('Hurt'), findsNothing);
+    _expectFeelingLines(tester);
     expect(find.text('Toe flex'), findsNothing);
     expect(find.text('Arch roll'), findsNothing);
     expect(find.byType(BodyAreaIcon), findsOneWidget);
@@ -1503,6 +1506,30 @@ void main() {
 }
 
 Future<StoreData> _snapshot(MemoryMendingStore store) => store.load();
+
+/// Fine, Sore, and Tight share one line. Hurt kinds are red. Fine is not.
+void _expectFeelingLines(WidgetTester tester) {
+  final fine = tester.getTopLeft(find.text('Fine')).dy;
+  expect(tester.getTopLeft(find.text('Sore')).dy, fine);
+  expect(tester.getTopLeft(find.text('Tight')).dy, fine);
+
+  final part = tester.getRect(find.text('Feet'));
+  final label = tester.getRect(find.text('How it feels'));
+  expect(label.left, greaterThan(part.right));
+
+  ChoiceChip chip(String name) {
+    return tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, name));
+  }
+
+  expect(chip('Fine').color, isNull);
+  expect(chip('Sore').color, isNull);
+  final red = chip('sharp').color!.resolve(const {})!;
+  expect(red.r, greaterThan(red.g));
+  expect(
+    tester.widget<Text>(find.textContaining('Did a body part')).style?.fontSize,
+    18,
+  );
+}
 
 Future<void> openMovement(WidgetTester tester, String name) async {
   await tester.tap(find.text('Exercises'));

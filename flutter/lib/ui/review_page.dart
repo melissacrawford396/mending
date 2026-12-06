@@ -78,7 +78,11 @@ class _ReviewPageState extends State<ReviewPage> {
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             child: Text(
               'Did a body part hurt, or feel off? You can skip this. Skipping saves nothing.',
-              style: TextStyle(color: context.mending.ink, height: 1.35),
+              style: TextStyle(
+                color: context.mending.ink,
+                height: 1.35,
+                fontSize: 18,
+              ),
             ),
           ),
           Expanded(
@@ -172,7 +176,11 @@ class _ReviewCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BodyPartHeading(area: answer.part.area, when: when),
+            BodyPartHeading(
+              area: answer.part.area,
+              when: when,
+              trailing: howItFeelsLabel(context),
+            ),
             const SizedBox(height: 12),
             HowItFeels(
               value: answer.sensation,

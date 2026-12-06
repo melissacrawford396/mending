@@ -143,7 +143,10 @@ class _PartTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  BodyPartHeading(area: area),
+                  BodyPartHeading(
+                    area: area,
+                    trailing: open ? howItFeelsLabel(context) : null,
+                  ),
                   if (!open && sensation != null) ...[
                     const SizedBox(height: 8),
                     Text(

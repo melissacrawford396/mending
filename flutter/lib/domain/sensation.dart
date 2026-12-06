@@ -4,10 +4,10 @@ enum Sensation {
   tight,
   tingling,
   dull,
-  throbbing,
   sharp,
 
-  /// Older saves used this when hurt had no kind. It is not a choice now.
+  /// Older saves used these. They are not choices now.
+  throbbing,
   hurt;
 
   String get label => switch (this) {
@@ -24,7 +24,6 @@ enum Sensation {
   static const hurtKinds = [
     Sensation.tingling,
     Sensation.dull,
-    Sensation.throbbing,
     Sensation.sharp,
   ];
 

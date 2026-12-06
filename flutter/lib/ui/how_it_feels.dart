@@ -7,10 +7,16 @@ import 'theme.dart';
 
 /// Circle with the body-part drawing, the part name, and an optional date.
 class BodyPartHeading extends StatelessWidget {
-  const BodyPartHeading({super.key, required this.area, this.when});
+  const BodyPartHeading({
+    super.key,
+    required this.area,
+    this.when,
+    this.trailing,
+  });
 
   final BodyArea area;
   final String? when;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -51,12 +57,13 @@ class BodyPartHeading extends StatelessWidget {
             ],
           ),
         ),
+        if (trailing != null) ...[const SizedBox(width: 12), trailing!],
       ],
     );
   }
 }
 
-/// Fine, then Sore and Tight, then the kinds of hurt.
+/// Fine, Sore, and Tight on one line, then the hurt kinds.
 class HowItFeels extends StatelessWidget {
   const HowItFeels({super.key, required this.value, required this.onChanged});
 
@@ -65,26 +72,17 @@ class HowItFeels extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.mending.ink;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'How it feels',
-          style: TextStyle(color: ink, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        _chip(Sensation.fine),
-        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: const [Sensation.sore, Sensation.tight].map(_chip).toList(),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Hurt',
-          style: TextStyle(color: ink, fontWeight: FontWeight.w700),
+          children: const [
+            Sensation.fine,
+            Sensation.sore,
+            Sensation.tight,
+          ].map(_chip).toList(),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -97,10 +95,33 @@ class HowItFeels extends StatelessWidget {
   }
 
   Widget _chip(Sensation sensation) {
+    final tint = switch (sensation) {
+      Sensation.tingling ||
+      Sensation.dull ||
+      Sensation.sharp => const Color(0xFFF28B82),
+      _ => null,
+    };
     return ChoiceChip(
       label: Text(sensation.label),
       selected: value == sensation,
       onSelected: (selected) => onChanged(selected ? sensation : null),
+      color: tint == null
+          ? null
+          : WidgetStateProperty.resolveWith((states) {
+              final chosen = states.contains(WidgetState.selected);
+              return tint.withValues(alpha: chosen ? 0.42 : 0.28);
+            }),
     );
   }
+}
+
+Text howItFeelsLabel(BuildContext context) {
+  return Text(
+    'How it feels',
+    style: TextStyle(
+      color: context.mending.ink,
+      fontWeight: FontWeight.w700,
+      fontSize: 16,
+    ),
+  );
 }
