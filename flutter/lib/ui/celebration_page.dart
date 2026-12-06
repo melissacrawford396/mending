@@ -28,7 +28,8 @@ class CelebrationPage extends StatefulWidget {
   final String? summary;
 
   /// Pops back to the starred list, or Home when that list is not open, and
-  /// plays the arrival there. A routine celebration only closes itself.
+  /// plays the arrival there. A routine celebration also closes the editor,
+  /// so it lands on the screen that opened the routine.
   final bool returnHome;
 
   @override
@@ -67,14 +68,22 @@ class _CelebrationPageState extends State<CelebrationPage>
     _left = true;
     _return.stop();
     if (!widget.returnHome) {
-      Navigator.of(context).pop();
+      final navigator = Navigator.of(context);
+      navigator.pop();
+      if (navigator.canPop()) navigator.pop();
       return;
     }
     final model = MendingScope.of(context);
-    Navigator.of(context).popUntil((route) {
-      return route.isFirst || route.settings.name == starredRouteName;
+    final navigator = Navigator.of(context);
+    Route<dynamic>? landed;
+    navigator.popUntil((route) {
+      final stay = route.isFirst || route.settings.name == starredRouteName;
+      if (stay) landed = route;
+      return stay;
     });
-    model.showArrival(widget.movementId);
+    if (landed?.settings.name == starredRouteName) {
+      model.showArrival(widget.movementId);
+    }
   }
 
   @override

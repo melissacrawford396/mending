@@ -219,6 +219,7 @@ class MovementPage extends StatelessWidget {
             key: const Key('start-exercise'),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
+                settings: const RouteSettings(name: sessionRouteName),
                 builder: (_) => SessionPage(
                   movement: movement,
                   sets: sets,

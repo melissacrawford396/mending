@@ -356,6 +356,61 @@ class AppModel extends ChangeNotifier {
     );
   }
 
+  /// Replaces this person's sessions on [dayKey] with [next]. Removed sessions
+  /// go to Trash. Sessions that come back are taken out of Trash.
+  Future<void> setDayCompletions(String dayKey, List<Completion> next) async {
+    bool onDay(Completion row) {
+      return row.user == currentUser &&
+          prompt.sessionKeyFor(row.completedAt) == dayKey;
+    }
+
+    final previous = [
+      for (final row in completions)
+        if (onDay(row)) row,
+    ];
+    final previousById = {for (final row in previous) row.id: row};
+    final nextIds = {for (final row in next) row.id};
+    final removed = [
+      for (final row in previous)
+        if (!nextIds.contains(row.id)) row,
+    ];
+    await _writeLog(
+      completions: [
+        for (final row in completions)
+          if (!onDay(row)) row,
+        ...next,
+      ],
+      deleted: [
+        for (final item in deleted)
+          if (!nextIds.contains(item.completion.id)) item,
+        for (final row in removed)
+          DeletedCompletion(completion: row, deletedAt: now()),
+      ],
+      reviews: [
+        for (final review in reviews)
+          _reviewAfterMove(review, previousById, next),
+      ],
+    );
+  }
+
+  ReviewRow _reviewAfterMove(
+    ReviewRow review,
+    Map<String, Completion> previousById,
+    List<Completion> next,
+  ) {
+    for (final row in next) {
+      final prior = previousById[row.id];
+      if (prior == null) continue;
+      if (review.user == prior.user &&
+          review.movementId == prior.movementId &&
+          review.exercisedAt.isAtSameMomentAs(prior.completedAt) &&
+          !row.completedAt.isAtSameMomentAs(prior.completedAt)) {
+        return review.copyWith(exercisedAt: row.completedAt);
+      }
+    }
+    return review;
+  }
+
   Future<void> deleteCompletion(String id) async {
     Completion? target;
     for (final row in completions) {
@@ -467,6 +522,21 @@ class AppModel extends ChangeNotifier {
     await _changeRoutine(
       id,
       (routine) => routine.copyWith(sets: sets < 1 ? 1 : sets),
+    );
+  }
+
+  Future<void> setRoutineCooldown(
+    String id, {
+    required int days,
+    required int perDay,
+  }) async {
+    final safePerDay = perDay.clamp(1, 3);
+    await _changeRoutine(
+      id,
+      (routine) => routine.copyWith(
+        cooldownPerDay: safePerDay,
+        cooldownDays: safePerDay > 1 ? 1 : days.clamp(1, 7),
+      ),
     );
   }
 

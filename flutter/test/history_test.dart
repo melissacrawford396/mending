@@ -67,6 +67,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('history-day-2026-11-25')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('history-day-zoom')), findsOneWidget);
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Save'), findsOneWidget);
     expect(find.text('Sets'), findsOneWidget);
     expect(find.text('Hold'), findsOneWidget);
@@ -93,6 +97,9 @@ void main() {
     expect(model.completions, isEmpty);
     expect(model.deleted, hasLength(1));
     expect(find.byType(HistoryMark), findsNothing);
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
@@ -114,7 +121,7 @@ void main() {
   });
 
   testWidgets('several circles on a day open that day', (tester) async {
-    await start(
+    final model = await start(
       tester,
       logged([
         session('toe-flex', DateTime(2026, 11, 25, 8)),
@@ -136,18 +143,38 @@ void main() {
     expect(find.text('October 2026'), findsOneWidget);
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -1600));
     await tester.pump();
+    expect(find.text('Month'), findsOneWidget);
     await tester.tap(find.byKey(const Key('history-mode')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('history-choice-toe-flex')));
+    expect(find.text('Week'), findsOneWidget);
+    expect(find.text('Last 3 days'), findsOneWidget);
+    expect(find.text('Day'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-view-week')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(HistoryMark), findsOneWidget);
+    expect(find.byType(HistoryMark), findsNWidgets(2));
 
     await tester.tap(find.byKey(const Key('history-mode')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('history-choice-all')));
+    await tester.tap(find.byKey(const Key('history-view-day')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(HistoryMark), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('history-mode')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('history-view-last3')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(HistoryMark), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('history-mode')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('history-view-month')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -159,5 +186,47 @@ void main() {
     expect(find.text('08:00'), findsOneWidget);
     expect(find.text('09:00'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
+    expect(find.byType(Checkbox), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('history-select-all')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('selection-delete')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Delete the selected exercises?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-delete-confirm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(model.completions, isEmpty);
+
+    await tester.tap(find.byKey(const Key('selection-undo')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(model.completions, hasLength(2));
+  });
+
+  testWidgets('many marks fill the day box', (tester) async {
+    await start(
+      tester,
+      logged([
+        for (var minute = 0; minute < 12; minute++)
+          session('toe-flex', DateTime(2026, 11, 25, 8, minute)),
+      ]),
+    );
+    await openHistory(tester);
+    final day = find.byKey(const ValueKey('history-day-2026-11-25'));
+    final marks = find.descendant(
+      of: day,
+      matching: find.byType(HistoryMark),
+    );
+    expect(marks, findsNWidgets(12));
+    var bounds = tester.getRect(marks.at(0));
+    for (var index = 1; index < 12; index++) {
+      bounds = bounds.expandToInclude(tester.getRect(marks.at(index)));
+    }
+    final cell = tester.getRect(day);
+    expect(cell.bottom - bounds.bottom, lessThan(6));
+    expect(bounds.left - cell.left, lessThan(6));
+    expect(cell.right - bounds.right, lessThan(6));
   });
 }

@@ -9,10 +9,14 @@ import '../domain/exercise_timer.dart';
 import '../domain/hold_look.dart';
 import '../domain/movement_type.dart';
 import '../state/mending_scope.dart';
+import 'body_area_icon.dart';
 import 'buzz.dart';
 import 'celebration_page.dart';
 import 'movement_visual_view.dart';
 import 'theme.dart';
+
+/// Route name for a guided exercise. The tab bar hides while this is on top.
+const sessionRouteName = 'session';
 
 /// A finished exercise inside a routine. The page pops this instead of a
 /// celebration. Cancelling pops nothing.
@@ -28,54 +32,148 @@ class SessionStepResult {
   final List<int> setReps;
 }
 
-/// Walks through the sets. Each set records its own rep count. Rest waits
-/// until you continue. Leaving can save the sets already done, or log nothing.
-class SessionPage extends StatefulWidget {
-  const SessionPage({
-    super.key,
+/// One exercise or rest in a run. [reps] is the count to log. A rest has no
+/// movement.
+class SessionPlanStep {
+  const SessionPlanStep.exercise({
     required this.movement,
-    required this.sets,
     required this.reps,
-    required this.restSeconds,
     required this.timed,
-    this.routineStep = false,
-  });
+    required this.setNumber,
+    required this.setCount,
+    this.round = 0,
+    this.roundCount = 1,
+  }) : restSeconds = 0;
 
-  final MovementType movement;
-  final int sets;
+  const SessionPlanStep.rest(
+    this.restSeconds, {
+    this.round = 0,
+    this.roundCount = 1,
+  }) : movement = null,
+       reps = 0,
+       timed = false,
+       setNumber = 1,
+       setCount = 1;
+
+  final MovementType? movement;
   final int reps;
-  final int restSeconds;
-
-  /// A hold in seconds. False counts reps, and the screen stays plain.
   final bool timed;
+  final int restSeconds;
+  final int setNumber;
+  final int setCount;
 
-  /// Pops a [SessionStepResult] instead of opening a celebration. A null pop
-  /// means the routine should stop.
-  final bool routineStep;
+  /// Which time through a routine this step belongs to, starting at 0.
+  final int round;
+  final int roundCount;
+
+  bool get isRest => movement == null;
+}
+
+/// Sets of one exercise, with a rest between them when [restSeconds] is above
+/// 0.
+List<SessionPlanStep> exerciseSteps({
+  required MovementType movement,
+  required int sets,
+  required int reps,
+  required int restSeconds,
+  required bool timed,
+}) {
+  final steps = <SessionPlanStep>[];
+  for (var set = 1; set <= sets; set++) {
+    if (set > 1 && restSeconds > 0) {
+      steps.add(SessionPlanStep.rest(restSeconds));
+    }
+    steps.add(
+      SessionPlanStep.exercise(
+        movement: movement,
+        reps: reps,
+        timed: timed,
+        setNumber: set,
+        setCount: sets,
+      ),
+    );
+  }
+  return steps;
+}
+
+/// Walks exercise and rest steps. Previous and Next keep each step's clock.
+/// Leaving can save the steps already reached, or log nothing.
+class SessionPage extends StatefulWidget {
+  SessionPage({
+    super.key,
+    required MovementType movement,
+    required int sets,
+    required int reps,
+    required int restSeconds,
+    required bool timed,
+  }) : routineRun = false,
+       routineName = '',
+       steps = exerciseSteps(
+         movement: movement,
+         sets: sets,
+         reps: reps,
+         restSeconds: restSeconds,
+         timed: timed,
+       );
+
+  const SessionPage.routine({
+    super.key,
+    required this.steps,
+    required this.routineName,
+  }) : routineRun = true;
+
+  final bool routineRun;
+  final String routineName;
+  final List<SessionPlanStep> steps;
 
   @override
   State<SessionPage> createState() => _SessionPageState();
 }
 
+class _LiveStep {
+  _LiveStep.fromPlan(SessionPlanStep plan)
+    : movement = plan.movement,
+      reps = plan.reps,
+      target = plan.reps,
+      timed = plan.timed,
+      restSeconds = plan.restSeconds,
+      setNumber = plan.setNumber,
+      setCount = plan.setCount,
+      round = plan.round,
+      roundCount = plan.roundCount;
+
+  final MovementType? movement;
+  int reps;
+  final int target;
+  final bool timed;
+  int restSeconds;
+  final int setNumber;
+  final int setCount;
+  final int round;
+  final int roundCount;
+  Duration elapsed = Duration.zero;
+  DateTime? runningSince;
+  var buzzed = false;
+
+  bool get isRest => movement == null;
+}
+
 class _SessionPageState extends State<SessionPage>
     with SingleTickerProviderStateMixin {
-  var _set = 1;
-  late int _reps;
-  DateTime? _setStartedAt;
-  final _doneReps = <int>[];
-  DateTime? _restStartedAt;
-  DateTime? _restEndsAt;
-  var _restBudgetSeconds = 0;
+  late final List<_LiveStep> _steps = [
+    for (final step in widget.steps) _LiveStep.fromPlan(step),
+  ];
+  var _index = 0;
   Ticker? _ticker;
   var _finishing = false;
-  var _buzzed = false;
 
-  bool get _resting => _restEndsAt != null;
+  _LiveStep get _step => _steps[_index];
+
+  bool get _resting => _step.isRest;
 
   @override
   void initState() {
     super.initState();
-    _reps = widget.reps;
     _ticker = createTicker((_) {
       if (!mounted) return;
       _watchHold();
@@ -83,7 +181,7 @@ class _SessionPageState extends State<SessionPage>
     })..start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _setStartedAt ??= _now();
+      _resume(_index);
       _pushTimer();
     });
   }
@@ -96,17 +194,21 @@ class _SessionPageState extends State<SessionPage>
   }
 
   void _pushTimer() {
-    if (!mounted) return;
+    if (!mounted || _steps.isEmpty) return;
     final model = MendingScope.of(context);
+    final step = _step;
+    final startedAt = _now().subtract(_elapsedOf(step));
     final request = phoneTimer(
       enabled: model.exerciseTimer,
-      name: widget.movement.name,
-      resting: _resting,
-      timed: widget.timed,
-      seconds: _reps,
-      setStartedAt: _setStartedAt,
-      restStartedAt: _restStartedAt,
-      restEndsAt: _restEndsAt,
+      name: _timerName(step),
+      resting: step.isRest,
+      timed: step.timed,
+      seconds: step.isRest ? step.restSeconds : step.reps,
+      setStartedAt: step.isRest ? null : startedAt,
+      restStartedAt: step.isRest ? startedAt : null,
+      restEndsAt: step.isRest
+          ? startedAt.add(Duration(seconds: step.restSeconds))
+          : null,
       lockScreen: model.timerLockScreen,
       statusBar: model.timerStatusBar,
     );
@@ -119,149 +221,151 @@ class _SessionPageState extends State<SessionPage>
 
   DateTime _now() => MendingScope.of(context).now();
 
-  Future<void> _done() async {
-    if (_finishing) return;
-    if (_reps <= 0) {
-      await _finish(List.of(_doneReps));
-      return;
+  String _timerName(_LiveStep step) {
+    if (!step.isRest) return step.movement!.name;
+    for (var i = _index - 1; i >= 0; i--) {
+      final earlier = _steps[i];
+      if (!earlier.isRest) return earlier.movement!.name;
     }
-    final recorded = [..._doneReps, _reps];
-    if (_set < widget.sets) {
-      setState(() => _doneReps.add(_reps));
-      if (widget.restSeconds == 0) {
-        final now = _now();
-        setState(() {
-          _set++;
-          _reps = widget.reps;
-          _setStartedAt = now;
-        });
-        _pushTimer();
-        return;
-      }
-      _startRest();
-      return;
+    for (final other in _steps) {
+      if (!other.isRest) return other.movement!.name;
     }
-    await _finish(recorded);
+    return 'Rest';
   }
 
-  void _startRest() {
-    final now = _now();
+  void _pause(int index) {
+    final step = _steps[index];
+    final since = step.runningSince;
+    if (since == null) return;
+    final delta = _now().difference(since);
+    if (!delta.isNegative) step.elapsed += delta;
+    step.runningSince = null;
+  }
+
+  void _resume(int index) {
+    _steps[index].runningSince ??= _now();
+  }
+
+  Duration _elapsedOf(_LiveStep step) {
+    final since = step.runningSince;
+    if (since == null) return step.elapsed;
+    final extra = _now().difference(since);
+    if (extra.isNegative) return step.elapsed;
+    return step.elapsed + extra;
+  }
+
+  /// Exercise steps from the start through [through], skipping a count of 0.
+  List<_LiveStep> _logged({required int through}) {
+    final last = through.clamp(0, _steps.length - 1);
+    return [
+      for (var i = 0; i <= last; i++)
+        if (!_steps[i].isRest && _steps[i].reps > 0) _steps[i],
+    ];
+  }
+
+  Future<void> _onNext() async {
+    if (_finishing || _steps.isEmpty) return;
+    _pause(_index);
+    final step = _step;
+    final last = _index >= _steps.length - 1;
+    if (last || (!step.isRest && step.reps <= 0)) {
+      await _finish(_logged(through: _index));
+      return;
+    }
     setState(() {
-      _restStartedAt = now;
-      _restBudgetSeconds = widget.restSeconds;
-      _restEndsAt = now.add(Duration(seconds: widget.restSeconds));
+      _index++;
+      _resume(_index);
     });
-    if (_ticker?.isActive != true) _ticker?.start();
+    _pushTimer();
+  }
+
+  void _onPrevious() {
+    if (_finishing || _index == 0) return;
+    _pause(_index);
+    setState(() {
+      _index--;
+      _resume(_index);
+    });
     _pushTimer();
   }
 
   void _addRest() {
-    setState(() {
-      _restEndsAt = _restEndsAt?.add(const Duration(seconds: 30));
-      _restBudgetSeconds += 30;
-    });
+    setState(() => _step.restSeconds += 30);
     _pushTimer();
   }
 
-  void _nextSet() {
-    final now = _now();
-    setState(() {
-      _restStartedAt = null;
-      _restEndsAt = null;
-      _setStartedAt = now;
-      _set++;
-      _reps = widget.reps;
-    });
-    _pushTimer();
-  }
+  int get _countStep => _step.timed ? holdStepSeconds : 1;
 
-  int get _countStep => widget.timed ? holdStepSeconds : 1;
-
-  int get _countMax => widget.timed ? maxHoldSeconds : maxReps;
+  int get _countMax => _step.timed ? maxHoldSeconds : maxReps;
 
   /// The prescribed hold has elapsed, so this round can move on.
   bool get _holdFinished {
-    if (!widget.timed || widget.reps <= 0) return false;
-    return _setElapsed() >= Duration(seconds: widget.reps);
+    final step = _step;
+    if (step.isRest || !step.timed || step.target <= 0) return false;
+    return _elapsedOf(step) >= Duration(seconds: step.target);
   }
 
   /// Buzz once when a hold finishes, if vibration is on.
   void _watchHold() {
-    final finished = !_resting && _holdFinished;
-    if (!finished) {
-      _buzzed = false;
-      return;
-    }
-    if (_buzzed) return;
-    _buzzed = true;
+    final step = _step;
+    if (step.isRest || !step.timed || step.target <= 0) return;
+    final finished = _elapsedOf(step) >= Duration(seconds: step.target);
+    if (!finished || step.buzzed) return;
+    step.buzzed = true;
     if (!MendingScope.of(context).vibrate) return;
     buzzPhone();
   }
 
-  Duration _setElapsed() {
-    _setStartedAt ??= _now();
-    final elapsed = _now().difference(_setStartedAt!);
-    return elapsed.isNegative ? Duration.zero : elapsed;
-  }
-
-  Duration _remaining() {
-    final end = _restEndsAt;
-    if (end == null) return Duration.zero;
-    final remaining = end.difference(_now());
-    return remaining.isNegative ? Duration.zero : remaining;
-  }
-
-  Duration _elapsed() {
-    final start = _restStartedAt;
-    if (start == null) return Duration.zero;
-    final elapsed = _now().difference(start);
-    return elapsed.isNegative ? Duration.zero : elapsed;
-  }
-
-  /// Sets to keep if the session ends now. The set on screen counts when its
-  /// stepper is above 0. A set already sent to rest is already recorded.
-  List<int> _setsToSave() {
-    if (_resting || _reps <= 0) return List.of(_doneReps);
-    return [..._doneReps, _reps];
-  }
-
-  Future<void> _finish(List<int> setReps) async {
+  Future<void> _finish(List<_LiveStep> logged) async {
     if (_finishing) return;
     _finishing = true;
     _ticker?.stop();
-    if (setReps.isEmpty) {
+    if (logged.isEmpty) {
       if (mounted) Navigator.of(context).pop();
       return;
     }
     final model = MendingScope.of(context);
-    await model.complete(
-      movementId: widget.movement.id,
-      sets: setReps.length,
-      reps: setReps.first,
-      setReps: setReps,
-    );
+    if (widget.routineRun) {
+      for (final step in logged) {
+        await model.complete(
+          movementId: step.movement!.id,
+          sets: 1,
+          reps: step.reps,
+          setReps: [step.reps],
+        );
+      }
+    } else {
+      final reps = [for (final step in logged) step.reps];
+      await model.complete(
+        movementId: logged.first.movement!.id,
+        sets: reps.length,
+        reps: reps.first,
+        setReps: reps,
+      );
+    }
     if (!mounted) return;
-    if (widget.routineStep) {
+    final last = logged.last;
+    if (widget.routineRun) {
       Navigator.of(context).pop(
         SessionStepResult(
-          movementId: widget.movement.id,
-          movementName: widget.movement.name,
-          setReps: setReps,
+          movementId: last.movement!.id,
+          movementName: last.movement!.name,
+          setReps: [last.reps],
         ),
       );
       return;
     }
     await Navigator.of(context).pushReplacement(
       celebrationRoute(
-        movementId: widget.movement.id,
-        movementName: widget.movement.name,
-        setReps: setReps,
+        movementId: last.movement!.id,
+        movementName: last.movement!.name,
+        setReps: [for (final step in logged) step.reps],
       ),
     );
   }
 
   Future<void> _confirmLeave() async {
-    final saving = _setsToSave();
+    final saving = _logged(through: _index);
     final choice = await showDialog<_Leave>(
       context: context,
       builder: (context) => _EndExerciseDialog(canSave: saving.isNotEmpty),
@@ -285,7 +389,7 @@ class _SessionPageState extends State<SessionPage>
     return Color.lerp(
       look.background,
       look.backgroundFlash,
-      holdWave(_setElapsed(), _hold.backgroundPerSecond),
+      holdWave(_elapsedOf(_step), _hold.backgroundPerSecond),
     );
   }
 
@@ -295,7 +399,7 @@ class _SessionPageState extends State<SessionPage>
     return Color.lerp(
       look.button,
       look.buttonFlash,
-      holdWave(_setElapsed(), _hold.buttonPerSecond),
+      holdWave(_elapsedOf(_step), _hold.buttonPerSecond),
     );
   }
 
@@ -305,55 +409,79 @@ class _SessionPageState extends State<SessionPage>
     return Color.lerp(
       look.text,
       look.textFlash,
-      holdWave(_setElapsed(), _hold.buttonPerSecond),
+      holdWave(_elapsedOf(_step), _hold.buttonPerSecond),
     );
   }
 
+  String get _title => widget.routineRun ? widget.routineName : '';
+
   @override
   Widget build(BuildContext context) {
-    final resting = _resting;
-    final restDone = resting && _remaining() == Duration.zero;
-    final holdFinished = resting ? false : _holdFinished;
+    final holdFinished = _holdFinished;
     final wash = _wash(context, holdFinished);
+    final next = FilledButton(
+      key: const Key('session-next'),
+      onPressed: _onNext,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 56),
+        backgroundColor: _doneColor(context, holdFinished),
+        foregroundColor: _doneForeground(holdFinished),
+        textStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+      ).copyWith(enableFeedback: false),
+      child: const Text('Next'),
+    );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmLeave();
+        if (didPop) return;
+        _confirmLeave();
       },
       child: Stack(
         children: [
           Scaffold(
             backgroundColor: wash,
-            appBar: AppBar(
-              backgroundColor: wash,
-              title: Text(widget.movement.name),
-            ),
-            body: resting ? _restView() : _setView(context),
+            appBar: AppBar(backgroundColor: wash, title: Text(_title)),
+            body: _resting ? _restView() : _setView(context),
             bottomNavigationBar: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                child: resting
-                    ? OutlinedButton(
-                        onPressed: _nextSet,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final scrolls =
+                      widget.routineRun &&
+                      _roundMarksOverflow(constraints.maxWidth - 40);
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (widget.routineRun) ...[
+                          _setDots(),
+                          const SizedBox(height: 8),
+                          _roundMarks(),
+                          SizedBox(height: scrolls ? 24 : 12),
+                        ],
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _index == 0
+                                  ? const SizedBox.shrink()
+                                  : OutlinedButton(
+                                      key: const Key('session-previous'),
+                                      onPressed: _onPrevious,
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size.fromHeight(56),
+                                      ).copyWith(enableFeedback: false),
+                                      child: const Text('Previous'),
+                                    ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(child: next),
+                          ],
                         ),
-                        child: Text(restDone ? 'Next set' : 'Skip rest'),
-                      )
-                    : FilledButton(
-                        key: const Key('set-done'),
-                        onPressed: _done,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(56),
-                          backgroundColor: _doneColor(context, holdFinished),
-                          foregroundColor: _doneForeground(holdFinished),
-                          textStyle: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        child: const Text('Done'),
-                      ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -366,10 +494,13 @@ class _SessionPageState extends State<SessionPage>
     );
   }
 
-  /// Step name when this set is a circuit move. Otherwise "Set 1 of 2".
-  Widget _setHeading(int set) {
-    final step = widget.movement.stepForSet(set);
-    final side = widget.movement.sideForSet(set);
+  /// The exercise name, with a circuit step under it. "Set n of m" stays when
+  /// this exercise has more than one set and no step name.
+  Widget _setHeading(_LiveStep current) {
+    final movement = current.movement!;
+    final set = current.setNumber;
+    final step = movement.stepForSet(set);
+    final side = movement.sideForSet(set);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -378,13 +509,34 @@ class _SessionPageState extends State<SessionPage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                step?.name ?? 'Set $set of ${widget.sets}',
+                movement.name,
                 style: TextStyle(
                   color: context.mending.ink,
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              if (step != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  step.name,
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ] else if (current.setCount > 1) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Set $set of ${current.setCount}',
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
               if (side != null) ...[
                 const SizedBox(height: 4),
                 Text(
@@ -415,25 +567,49 @@ class _SessionPageState extends State<SessionPage>
     );
   }
 
-  String _nextSetLabel(int set) {
-    final step = widget.movement.stepForSet(set);
-    if (step == null) return 'Next: set $set of ${widget.sets}';
-    final side = widget.movement.sideForSet(set);
-    if (side == null) return 'Next: ${step.name}';
-    return 'Next: ${step.name}, ${side.toLowerCase()}';
+  Widget _restHeading() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(
+            'Rest',
+            style: TextStyle(
+              color: context.mending.ink,
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const _VibrateButton(),
+      ],
+    );
+  }
+
+  String _nextLabel() {
+    if (_index + 1 >= _steps.length) return '';
+    final next = _steps[_index + 1];
+    if (next.isRest) return 'Next: rest';
+    final move = next.movement!.stepForSet(next.setNumber);
+    if (move == null) return 'Next: set ${next.setNumber} of ${next.setCount}';
+    final side = next.movement!.sideForSet(next.setNumber);
+    if (side == null) return 'Next: ${move.name}';
+    return 'Next: ${move.name}, ${side.toLowerCase()}';
   }
 
   Widget _setView(BuildContext context) {
     final model = MendingScope.of(context);
+    final step = _step;
+    final movement = step.movement!;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       children: [
-        _setHeading(_set),
+        _setHeading(step),
         const SizedBox(height: 12),
-        MovementVisualView(visual: model.catalog.visualFor(widget.movement.id)),
+        MovementVisualView(visual: model.catalog.visualFor(movement.id)),
         const SizedBox(height: 16),
         Text(
-          _clock(_setElapsed().inSeconds),
+          _clock(_elapsedOf(step).inSeconds),
           key: const Key('set-elapsed'),
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -445,9 +621,9 @@ class _SessionPageState extends State<SessionPage>
         ),
         const SizedBox(height: 8),
         Text(
-          widget.timed
-              ? 'Hold ${restLabel(widget.reps)}'
-              : (widget.reps == 1 ? 'Do 1 rep' : 'Do ${widget.reps} reps'),
+          step.timed
+              ? 'Hold ${restLabel(step.target)}'
+              : (step.target == 1 ? 'Do 1 rep' : 'Do ${step.target} reps'),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: context.mending.ink,
@@ -461,10 +637,13 @@ class _SessionPageState extends State<SessionPage>
           children: [
             IconButton(
               key: const Key('session-reps-remove'),
-              onPressed: _reps > 0
+              onPressed: step.reps > 0
                   ? () {
                       setState(
-                        () => _reps = (_reps - _countStep).clamp(0, _countMax),
+                        () => step.reps = (step.reps - _countStep).clamp(
+                          0,
+                          _countMax,
+                        ),
                       );
                       _pushTimer();
                     }
@@ -472,7 +651,7 @@ class _SessionPageState extends State<SessionPage>
               icon: const Icon(Icons.remove),
             ),
             Text(
-              widget.timed ? restLabel(_reps) : '$_reps',
+              step.timed ? restLabel(step.reps) : '${step.reps}',
               style: TextStyle(
                 color: context.mending.ink,
                 fontSize: 40,
@@ -482,10 +661,13 @@ class _SessionPageState extends State<SessionPage>
             ),
             IconButton(
               key: const Key('session-reps-add'),
-              onPressed: _reps < _countMax
+              onPressed: step.reps < _countMax
                   ? () {
                       setState(
-                        () => _reps = (_reps + _countStep).clamp(0, _countMax),
+                        () => step.reps = (step.reps + _countStep).clamp(
+                          0,
+                          _countMax,
+                        ),
                       );
                       _pushTimer();
                     }
@@ -499,62 +681,59 @@ class _SessionPageState extends State<SessionPage>
   }
 
   Widget _restView() {
-    final remaining = _remaining();
-    final seconds = (remaining.inMilliseconds / 1000).ceil();
-    final progress = _restBudgetSeconds == 0
+    final step = _step;
+    final elapsed = _elapsedOf(step);
+    final progress = step.restSeconds == 0
         ? 0.0
-        : remaining.inMilliseconds / (_restBudgetSeconds * 1000);
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Rest',
-            style: TextStyle(
-              color: context.mending.ink,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 24),
-          SizedBox.square(
-            dimension: 200,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CircularProgressIndicator(
-                  value: progress.clamp(0.0, 1.0),
-                  strokeWidth: 10,
-                  color: context.mending.blue,
-                  backgroundColor: context.mending.blue.withValues(alpha: 0.15),
-                ),
-                Center(
-                  child: Text(
-                    _clock(seconds),
-                    style: TextStyle(
-                      color: context.mending.ink,
-                      fontSize: 52,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: [FontFeature.tabularFigures()],
+        : elapsed.inMilliseconds / (step.restSeconds * 1000);
+    final coming = _nextLabel();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      children: [
+        _restHeading(),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final span = constraints.maxWidth;
+            final diameter = span < 600
+                ? span * 0.55
+                : (span * 0.28).clamp(180.0, 260.0);
+            return Center(
+              child: SizedBox(
+                width: diameter,
+                height: diameter,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CircularProgressIndicator(
+                      value: progress.clamp(0.0, 1.0),
+                      strokeWidth: 10,
+                      color: context.mending.blue,
+                      backgroundColor: context.mending.blue.withValues(
+                        alpha: 0.15,
+                      ),
                     ),
-                  ),
+                    Center(
+                      child: Text(
+                        _clock(elapsed.inSeconds),
+                        key: const Key('rest-elapsed'),
+                        style: TextStyle(
+                          color: context.mending.ink,
+                          fontSize: 52,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            _clock(_elapsed().inSeconds),
-            key: const Key('rest-elapsed'),
-            style: TextStyle(
-              color: context.mending.ink.withValues(alpha: 0.4),
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 48),
+        Center(
+          child: FilledButton(
             key: const Key('add-rest'),
             onPressed: _addRest,
             style: FilledButton.styleFrom(
@@ -565,12 +744,159 @@ class _SessionPageState extends State<SessionPage>
             ),
             child: const Text('Add 30s'),
           ),
+        ),
+        if (coming.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(
-            _nextSetLabel(_set + 1),
+            coming,
+            textAlign: TextAlign.center,
             style: TextStyle(color: context.mending.ink, fontSize: 18),
           ),
         ],
+      ],
+    );
+  }
+
+  List<int> _indexesInRound(int round) {
+    final indexes = <int>[];
+    for (var i = 0; i < _steps.length; i++) {
+      if (_steps[i].round == round) indexes.add(i);
+    }
+    return indexes;
+  }
+
+  /// The set you are on, and every set before it, is a solid circle.
+  double _roundFill(int round) => round <= _step.round ? 1 : 0;
+
+  Widget _setDots() {
+    final ink = context.mending.ink;
+    final count = _step.roundCount;
+    return Row(
+      children: [
+        Text(
+          'Sets',
+          style: TextStyle(
+            color: ink,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var round = 0; round < count; round++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: _SetCircle(fill: _roundFill(round)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  bool _roundMarksOverflow(double maxWidth) {
+    final indexes = _indexesInRound(_step.round);
+    if (indexes.length < 2) return false;
+    const mark = 32.0;
+    const gap = 6.0;
+    final width = indexes.length * mark + (indexes.length - 1) * gap;
+    return width > maxWidth;
+  }
+
+  Widget _roundMarks() {
+    final indexes = _indexesInRound(_step.round);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var n = 0; n < indexes.length; n++) ...[
+            if (n > 0) const SizedBox(width: 6),
+            _StepMark(
+              step: _steps[indexes[n]],
+              place: indexes[n] < _index
+                  ? _Mark.done
+                  : indexes[n] == _index
+                  ? _Mark.current
+                  : _Mark.ahead,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+enum _Mark { done, current, ahead }
+
+class _StepMark extends StatelessWidget {
+  const _StepMark({required this.step, required this.place});
+
+  final _LiveStep step;
+  final _Mark place;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    if (step.isRest) {
+      final color = switch (place) {
+        _Mark.done => ink,
+        _Mark.current => context.mending.blue,
+        _Mark.ahead => const Color(0xFFB0B6C2),
+      };
+      return SizedBox(
+        width: 32,
+        height: 32,
+        child: Center(child: Container(width: 2, height: 20, color: color)),
+      );
+    }
+    final icon = BodyAreaIcon(area: step.movement!.area, size: 22);
+    final picture = switch (place) {
+      _Mark.done => ColorFiltered(
+        colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn),
+        child: icon,
+      ),
+      _Mark.ahead => ColorFiltered(
+        colorFilter: const ColorFilter.mode(Color(0xFFB0B6C2), BlendMode.srcIn),
+        child: icon,
+      ),
+      _Mark.current => icon,
+    };
+    return Container(
+      width: 32,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: place == _Mark.current
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: context.mending.blue, width: 2),
+            )
+          : null,
+      child: picture,
+    );
+  }
+}
+
+class _SetCircle extends StatelessWidget {
+  const _SetCircle({required this.fill});
+
+  final double fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final filled = fill >= 1;
+    return Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: filled ? context.mending.blue : null,
+        border: Border.all(color: context.mending.ink, width: 1.5),
       ),
     );
   }

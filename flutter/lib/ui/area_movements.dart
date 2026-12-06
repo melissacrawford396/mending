@@ -635,6 +635,8 @@ class MovementTile extends StatelessWidget {
     required this.active,
     this.onTap,
     this.showActions,
+    this.showPass = true,
+    this.onChecked,
   });
 
   final MovementType movement;
@@ -646,6 +648,12 @@ class MovementTile extends StatelessWidget {
   /// Star and pass stay tappable. Defaults to on when [onTap] is unset, so a
   /// preview that only substitutes the tap does not change the marks.
   final bool? showActions;
+
+  /// The exercises list hides the pass mark. Other lists keep it.
+  final bool showPass;
+
+  /// When set, the row toggles a checkbox instead of opening the movement.
+  final VoidCallback? onChecked;
 
   @override
   Widget build(BuildContext context) {
@@ -698,17 +706,18 @@ class MovementTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          buttons
-              ? IconButton(
-                  tooltip: passed ? 'Clear pass' : 'Pass',
-                  onPressed: () {
-                    final next = !passed;
-                    model.setPassed(movement, next);
-                    showPassNote(context, next);
-                  },
-                  icon: passIcon,
-                )
-              : Padding(padding: const EdgeInsets.all(8), child: passIcon),
+          if (showPass)
+            buttons
+                ? IconButton(
+                    tooltip: passed ? 'Clear pass' : 'Pass',
+                    onPressed: () {
+                      final next = !passed;
+                      model.setPassed(movement, next);
+                      showPassNote(context, next);
+                    },
+                    icon: passIcon,
+                  )
+                : Padding(padding: const EdgeInsets.all(8), child: passIcon),
           buttons
               ? IconButton(
                   tooltip: starred ? 'Unstar' : 'Star',
@@ -723,6 +732,7 @@ class MovementTile extends StatelessWidget {
         ],
       ),
       onTap:
+          onChecked ??
           onTap ??
           (active
               ? () => Navigator.of(context).push(
