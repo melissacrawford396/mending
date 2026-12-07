@@ -27,9 +27,12 @@ LocalStillBuilder buildLocalStill = defaultLocalStill;
 /// cropped later frame, so it is only the stand-in when the clip cannot load.
 /// With no clip, the placeholder stays.
 class MovementVisualView extends StatefulWidget {
-  const MovementVisualView({super.key, required this.visual});
+  const MovementVisualView({super.key, required this.visual, this.side});
 
   final MovementVisual visual;
+
+  /// "Left side" or "Right side", drawn on that corner of the picture.
+  final String? side;
 
   @override
   State<MovementVisualView> createState() => _MovementVisualViewState();
@@ -127,7 +130,9 @@ class _MovementVisualViewState extends State<MovementVisualView> {
             ),
             child: Column(
               children: [
-                Expanded(child: picture),
+                Expanded(
+                  child: _Picture(picture: picture, side: widget.side),
+                ),
                 _Controls(
                   controller: playable ? controller : null,
                   onToggle: _toggle,
@@ -138,6 +143,41 @@ class _MovementVisualViewState extends State<MovementVisualView> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Picture extends StatelessWidget {
+  const _Picture({required this.picture, required this.side});
+
+  final Widget picture;
+  final String? side;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = side;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        picture,
+        if (label != null)
+          Align(
+            alignment: label.startsWith('Right')
+                ? Alignment.bottomRight
+                : Alignment.bottomLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: context.mending.ink,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

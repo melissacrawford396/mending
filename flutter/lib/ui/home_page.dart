@@ -127,10 +127,12 @@ class _HomePageState extends State<HomePage> {
             : NavigationBar(
                 selectedIndex: index,
                 onDestinationSelected: (value) {
-                  if (index == 1 && value != 1) {
-                    _navKeys[1].currentState?.popUntil(
-                      (route) => route.isFirst,
-                    );
+                  final exercisesDeep =
+                      _navKeys[1].currentState?.canPop() ?? false;
+                  for (final key in _navKeys) {
+                    key.currentState?.popUntil((route) => route.isFirst);
+                  }
+                  if ((index == 1 && value != 1) || exercisesDeep) {
                     _exerciseRewind.value++;
                   }
                   setState(() => index = value);
