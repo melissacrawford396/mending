@@ -520,6 +520,31 @@ class AppModel extends ChangeNotifier {
     await _changeRoutine(id, (routine) => routine.copyWith(name: trimmed));
   }
 
+  Future<void> deleteRoutine(String id) async {
+    await _saveRoutines([
+      for (final routine in routines)
+        if (routine.id != id) routine,
+    ]);
+  }
+
+  /// A new routine with the same steps and a numbered name. It has not been played.
+  Future<Routine?> copyRoutine(String id) async {
+    final current = findRoutine(id);
+    if (current == null) return null;
+    final copy = Routine(
+      id: newRoutineId(),
+      name: copiedRoutineName(current.name, [
+        for (final routine in routines) routine.name,
+      ]),
+      sets: current.sets,
+      cooldownDays: current.cooldownDays,
+      cooldownPerDay: current.cooldownPerDay,
+      slots: [for (final slot in current.slots) copiedSlot(slot)],
+    );
+    await _saveRoutines([...routines, copy]);
+    return copy;
+  }
+
   Future<void> recordRoutinePlay(String id) async {
     await _changeRoutine(id, (routine) {
       return routine.copyWith(playedAt: [...routine.playedAt, now()]);

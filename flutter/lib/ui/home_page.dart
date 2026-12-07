@@ -400,6 +400,7 @@ class _HomeListState extends State<HomeList> {
                         : null,
                     spot: spot,
                     onTap: () => _open(spot.routine),
+                    checked: true,
                   ),
               ],
             ],
@@ -434,15 +435,21 @@ class _RoutineSpot {
 }
 
 class _AnimatedRoutine extends StatelessWidget {
-  const _AnimatedRoutine({super.key, required this.spot, required this.onTap});
+  const _AnimatedRoutine({
+    super.key,
+    required this.spot,
+    required this.onTap,
+    this.checked = false,
+  });
 
   final _RoutineSpot spot;
   final VoidCallback onTap;
+  final bool checked;
 
   @override
   Widget build(BuildContext context) {
     final id = spot.routine.id;
-    final row = _RoutineCard(spot: spot, onTap: onTap);
+    final row = _RoutineCard(spot: spot, onTap: onTap, checked: checked);
     switch (spot.arrival) {
       case null:
         return row;
@@ -451,7 +458,12 @@ class _AnimatedRoutine extends StatelessWidget {
         return _FadedHold(
           key: ValueKey(id),
           message: spot.arrival == _Arrival.notice,
-          child: _RoutineCard(spot: spot, onTap: onTap, done: true),
+          child: _RoutineCard(
+            spot: spot,
+            onTap: onTap,
+            done: true,
+            checked: checked,
+          ),
         );
       case _Arrival.leaving:
         return TweenAnimationBuilder<double>(
@@ -471,6 +483,7 @@ class _AnimatedRoutine extends StatelessWidget {
             onTap: onTap,
             highlight: 1,
             done: true,
+            checked: checked,
           ),
         );
       case _Arrival.arriving:
@@ -485,7 +498,12 @@ class _AnimatedRoutine extends StatelessWidget {
               heightFactor: t,
               child: Opacity(
                 opacity: t,
-                child: _RoutineCard(spot: spot, onTap: onTap, highlight: 1 - t),
+                child: _RoutineCard(
+                  spot: spot,
+                  onTap: onTap,
+                  highlight: 1 - t,
+                  checked: checked,
+                ),
               ),
             ),
           ),
@@ -500,12 +518,14 @@ class _RoutineCard extends StatelessWidget {
     required this.onTap,
     this.highlight = 0,
     this.done = false,
+    this.checked = false,
   });
 
   final _RoutineSpot spot;
   final VoidCallback onTap;
   final double highlight;
   final bool done;
+  final bool checked;
 
   @override
   Widget build(BuildContext context) {
@@ -518,7 +538,11 @@ class _RoutineCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: _HomeOutline(
         color: wash,
-        child: RoutineRow(routine: spot.routine, onTap: done ? () {} : onTap),
+        child: RoutineRow(
+          routine: spot.routine,
+          onTap: done ? () {} : onTap,
+          checked: checked,
+        ),
       ),
     );
   }

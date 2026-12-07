@@ -130,6 +130,48 @@ Future<void> applyExerciseTimerSurfaces({
   }
 }
 
+/// Asks the phone to chime and vibrate at [endsAt], even if Mending is away.
+///
+/// Returns false when the phone will not deliver it, so the app can buzz
+/// again when it comes back.
+Future<bool> Function({
+  required DateTime endsAt,
+  required String name,
+  required bool vibrate,
+})
+scheduleHoldAlert = _scheduleHoldAlert;
+
+Future<void> Function() cancelHoldAlert = _cancelHoldAlert;
+
+Future<bool> _scheduleHoldAlert({
+  required DateTime endsAt,
+  required String name,
+  required bool vibrate,
+}) async {
+  try {
+    return await _channel.invokeMethod<bool>('scheduleHoldAlert', {
+          'endsAt': endsAt.millisecondsSinceEpoch,
+          'name': name,
+          'vibrate': vibrate,
+        }) ??
+        false;
+  } on MissingPluginException {
+    return false;
+  } on PlatformException {
+    return false;
+  }
+}
+
+Future<void> _cancelHoldAlert() async {
+  try {
+    await _channel.invokeMethod<void>('cancelHoldAlert');
+  } on MissingPluginException {
+    return;
+  } on PlatformException {
+    return;
+  }
+}
+
 Future<void> openExerciseTimerSettings() async {
   if (!Platform.isAndroid) return;
   try {

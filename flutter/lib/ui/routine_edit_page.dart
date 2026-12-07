@@ -10,6 +10,7 @@ import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
 import 'celebration_page.dart';
 import 'movement_page.dart';
+import 'note.dart';
 import 'pick_exercise_page.dart';
 import 'session_page.dart';
 import 'slot_length_page.dart';
@@ -83,6 +84,22 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   Future<void> _rename() async {
     if (!mounted) return;
     await MendingScope.of(context).renameRoutine(widget.routineId, _name.text);
+  }
+
+  Future<void> _deleteRoutine() async {
+    if (!await _askDelete(message: 'Delete this routine?')) return;
+    if (!mounted) return;
+    await MendingScope.of(context).deleteRoutine(widget.routineId);
+    if (!mounted) return;
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _copyRoutine() async {
+    await _rename();
+    if (!mounted) return;
+    final copy = await MendingScope.of(context).copyRoutine(widget.routineId);
+    if (!mounted || copy == null) return;
+    showNote(context, 'Copied as ${copy.name}');
   }
 
   List<String> _movingIds(List<RoutineSlot> slots, String id) {
@@ -480,8 +497,11 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     final result = await Navigator.of(context).push<SessionStepResult>(
       MaterialPageRoute<SessionStepResult>(
         settings: const RouteSettings(name: sessionRouteName),
-        builder: (_) =>
-            SessionPage.routine(steps: steps, routineName: routine.name),
+        builder: (_) => SessionPage.routine(
+          steps: steps,
+          routineName: routine.name,
+          routineId: routine.id,
+        ),
       ),
     );
     if (!mounted) return;
@@ -606,6 +626,33 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
             ),
             onSubmitted: (_) => _rename(),
           ),
+          actions: [
+            PopupMenuButton<String>(
+              key: const Key('routine-menu'),
+              tooltip: 'More',
+              icon: const Icon(Icons.more_vert),
+              style: IconButton.styleFrom(
+                side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                shape: const CircleBorder(),
+              ),
+              onSelected: (value) {
+                if (value == 'delete') unawaited(_deleteRoutine());
+                if (value == 'copy') unawaited(_copyRoutine());
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  key: Key('routine-delete'),
+                  value: 'delete',
+                  child: Text('Delete routine'),
+                ),
+                PopupMenuItem(
+                  key: Key('routine-copy'),
+                  value: 'copy',
+                  child: Text('Copy routine'),
+                ),
+              ],
+            ),
+          ],
         ),
         bottomNavigationBar: Opacity(
           opacity: _picking ? 0.4 : 1,

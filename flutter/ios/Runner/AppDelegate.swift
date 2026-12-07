@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -27,7 +28,39 @@ import UIKit
         ])
         return
       }
+      if call.method == "scheduleHoldAlert" {
+        scheduleHoldAlert(call: call, result: result)
+        return
+      }
+      if call.method == "cancelHoldAlert" {
+        UNUserNotificationCenter.current()
+          .removePendingNotificationRequests(withIdentifiers: ["hold-done"])
+        result(nil)
+        return
+      }
       result(false)
+    }
+  }
+}
+
+private func scheduleHoldAlert(call: FlutterMethodCall, result: @escaping FlutterResult) {
+  let args = call.arguments as? [String: Any]
+  let endsAt = (args?["endsAt"] as? NSNumber)?.doubleValue ?? 0
+  let name = args?["name"] as? String ?? "Exercise"
+  let seconds = max(endsAt / 1000.0 - Date().timeIntervalSince1970, 1)
+  UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+    if !granted {
+      DispatchQueue.main.async { result(false) }
+      return
+    }
+    let content = UNMutableNotificationContent()
+    content.title = name
+    content.body = "Done"
+    content.sound = .default
+    let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+    let request = UNNotificationRequest(identifier: "hold-done", content: content, trigger: trigger)
+    UNUserNotificationCenter.current().add(request) { _ in
+      DispatchQueue.main.async { result(true) }
     }
   }
 }
