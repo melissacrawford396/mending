@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../domain/data_export.dart';
 import '../state/mending_scope.dart';
+import 'alert_mark.dart';
+import 'alert_sound_page.dart';
 import 'animation_page.dart';
 import 'login_page.dart';
 import 'notifications_page.dart';
@@ -124,16 +126,15 @@ class _AppMenuState extends State<_AppMenu> {
                   value: model.darkMode,
                   onChanged: model.setDarkMode,
                 ),
-                SwitchListTile(
+                ListTile(
                   key: const Key('vibrate'),
-                  secondary: Icon(Icons.campaign_rounded, color: ink),
-                  title: Text('Vibrate', style: TextStyle(color: ink)),
+                  leading: AlertMark(mode: model.alert),
+                  title: Text('Hold alert', style: TextStyle(color: ink)),
                   subtitle: Text(
-                    'Buzz when a hold ends',
+                    model.alert.label,
                     style: TextStyle(color: ink.withValues(alpha: 0.72)),
                   ),
-                  value: model.vibrate,
-                  onChanged: model.setVibrate,
+                  onTap: model.cycleAlert,
                 ),
                 ListTile(
                   key: const Key('menu-notifications'),
@@ -145,6 +146,25 @@ class _AppMenuState extends State<_AppMenu> {
                     navigator.push(
                       MaterialPageRoute<void>(
                         builder: (_) => const NotificationsPage(),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  key: const Key('menu-alert-sound'),
+                  contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                  title: Text('Alert sound', style: TextStyle(color: ink)),
+                  subtitle: Text(
+                    model.alertSoundTitle,
+                    style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                  ),
+                  trailing: Icon(Icons.chevron_right, color: ink),
+                  onTap: () {
+                    final navigator = Navigator.of(context);
+                    widget.onClose();
+                    navigator.push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AlertSoundPage(),
                       ),
                     );
                   },

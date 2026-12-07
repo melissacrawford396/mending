@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../data/custom_catalog.dart';
 import '../data/exercise_timer.dart';
 import '../data/store.dart';
+import '../domain/alert_mode.dart';
 import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
@@ -44,7 +45,9 @@ class AppModel extends ChangeNotifier {
   String? skippedReviewSession;
   var use24Hour = true;
   var darkMode = false;
-  var vibrate = true;
+  var alert = AlertMode.vibrate;
+  var alertSound = '';
+  var alertSoundTitle = 'Default';
   var exerciseTimer = true;
   var timerLockScreen = true;
   var timerStatusBar = true;
@@ -76,7 +79,9 @@ class AppModel extends ChangeNotifier {
     skippedReviewSession = data.skippedReviewSession;
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
-    vibrate = data.vibrate;
+    alert = data.alert;
+    alertSound = data.alertSound;
+    alertSoundTitle = data.alertSoundTitle;
     exerciseTimer = data.exerciseTimer;
     timerLockScreen = data.timerLockScreen;
     timerStatusBar = data.timerStatusBar;
@@ -195,7 +200,12 @@ class AppModel extends ChangeNotifier {
 
   Future<void> setDarkMode(bool value) => _saveSettings(darkMode: value);
 
-  Future<void> setVibrate(bool value) => _saveSettings(vibrate: value);
+  Future<void> setAlert(AlertMode value) => _saveSettings(alert: value);
+
+  Future<void> cycleAlert() => setAlert(alert.next);
+
+  Future<void> setAlertSound({required String uri, required String title}) =>
+      _saveSettings(alertSound: uri, alertSoundTitle: title);
 
   Future<void> setExerciseTimer(bool value) async {
     if (!value) await stopExerciseTimer();
@@ -235,7 +245,9 @@ class AppModel extends ChangeNotifier {
   Future<void> _saveSettings({
     bool? use24Hour,
     bool? darkMode,
-    bool? vibrate,
+    AlertMode? alert,
+    String? alertSound,
+    String? alertSoundTitle,
     bool? exerciseTimer,
     bool? timerLockScreen,
     bool? timerStatusBar,
@@ -243,7 +255,9 @@ class AppModel extends ChangeNotifier {
   }) async {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
-    this.vibrate = vibrate ?? this.vibrate;
+    this.alert = alert ?? this.alert;
+    this.alertSound = alertSound ?? this.alertSound;
+    this.alertSoundTitle = alertSoundTitle ?? this.alertSoundTitle;
     this.exerciseTimer = exerciseTimer ?? this.exerciseTimer;
     this.timerLockScreen = timerLockScreen ?? this.timerLockScreen;
     this.timerStatusBar = timerStatusBar ?? this.timerStatusBar;
@@ -251,7 +265,9 @@ class AppModel extends ChangeNotifier {
     await store.saveSettings(
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
-      vibrate: this.vibrate,
+      alert: this.alert,
+      alertSound: this.alertSound,
+      alertSoundTitle: this.alertSoundTitle,
       exerciseTimer: this.exerciseTimer,
       timerLockScreen: this.timerLockScreen,
       timerStatusBar: this.timerStatusBar,

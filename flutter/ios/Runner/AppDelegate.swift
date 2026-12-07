@@ -1,3 +1,4 @@
+import AudioToolbox
 import Flutter
 import UIKit
 import UserNotifications
@@ -38,6 +39,19 @@ import UserNotifications
         result(nil)
         return
       }
+      if call.method == "listAlertSounds" {
+        result([["uri": "", "title": "Default"]])
+        return
+      }
+      if call.method == "playAlertSound" {
+        AudioServicesPlaySystemSound(1007)
+        result(nil)
+        return
+      }
+      if call.method == "stopAlertSound" {
+        result(nil)
+        return
+      }
       result(false)
     }
   }
@@ -48,6 +62,7 @@ private func scheduleHoldAlert(call: FlutterMethodCall, result: @escaping Flutte
   let endsAt = (args?["endsAt"] as? NSNumber)?.doubleValue ?? 0
   let name = args?["name"] as? String ?? "Exercise"
   let seconds = max(endsAt / 1000.0 - Date().timeIntervalSince1970, 1)
+  let sound = args?["sound"] as? Bool ?? false
   UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
     if !granted {
       DispatchQueue.main.async { result(false) }
@@ -56,7 +71,9 @@ private func scheduleHoldAlert(call: FlutterMethodCall, result: @escaping Flutte
     let content = UNMutableNotificationContent()
     content.title = name
     content.body = "Done"
-    content.sound = .default
+    if sound {
+      content.sound = .default
+    }
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
     let request = UNNotificationRequest(identifier: "hold-done", content: content, trigger: trigger)
     UNUserNotificationCenter.current().add(request) { _ in

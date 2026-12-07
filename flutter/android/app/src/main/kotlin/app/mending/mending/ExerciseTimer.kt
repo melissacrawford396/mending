@@ -12,6 +12,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.app.AlarmManager
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -37,6 +40,9 @@ private const val actionSurfaces = "surfaces"
 private const val holdAlertRequest = 7102
 private const val extraHoldName = "holdName"
 private const val extraHoldVibrate = "holdVibrate"
+private const val extraHoldSound = "holdSound"
+private const val extraHoldSoundUri = "holdSoundUri"
+private var alertPreview: Ringtone? = null
 
 /// Talks to Flutter. Phones that cannot post a notification report themselves
 /// as unavailable, and every call stays quiet instead of throwing.
@@ -101,6 +107,16 @@ object ExerciseTimerBridge {
                     cancelHoldAlert(host)
                     result.success(null)
                 }
+                "listAlertSounds" -> result.success(listAlertSounds(host))
+                "playAlertSound" -> {
+                    playAlertSound(host, call.argument<String>("uri"))
+                    result.success(null)
+                }
+                "stopAlertSound" -> {
+                    alertPreview?.stop()
+                    alertPreview = null
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         } catch (_: Exception) {
@@ -160,9 +176,13 @@ object ExerciseTimerBridge {
         val endsAt = call.argument<Number>("endsAt")?.toLong() ?: return
         val name = call.argument<String>("name") ?: "Exercise"
         val vibrate = call.argument<Boolean>("vibrate") ?: true
+        val sound = call.argument<Boolean>("sound") ?: false
+        val soundUri = call.argument<String>("soundUri") ?: ""
         val intent = Intent(context, HoldAlertReceiver::class.java).apply {
             putExtra(extraHoldName, name)
             putExtra(extraHoldVibrate, vibrate)
+            putExtra(extraHoldSound, sound)
+            putExtra(extraHoldSoundUri, soundUri)
         }
         val pending = holdAlertPending(context, intent)
         val alarm = context.getSystemService(AlarmManager::class.java)
@@ -197,6 +217,33 @@ object ExerciseTimerBridge {
             putExtra(extraStatusBar, call.argument<Boolean>(extraStatusBar) ?: true)
         }
     }
+}
+
+fun listAlertSounds(context: Context): List<Map<String, String>> {
+    val sounds = mutableListOf(mapOf("uri" to "", "title" to "Default"))
+    val manager = RingtoneManager(context)
+    manager.setType(RingtoneManager.TYPE_NOTIFICATION)
+    val cursor = manager.cursor
+    if (cursor.moveToFirst()) {
+        do {
+            val title = cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX) ?: continue
+            val uri = manager.getRingtoneUri(cursor.position)?.toString() ?: continue
+            sounds.add(mapOf("uri" to uri, "title" to title))
+        } while (cursor.moveToNext())
+    }
+    return sounds
+}
+
+fun playAlertSound(context: Context, uriString: String?) {
+    alertPreview?.stop()
+    val uri = if (uriString.isNullOrEmpty()) {
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    } else {
+        Uri.parse(uriString)
+    }
+    val tone = RingtoneManager.getRingtone(context, uri) ?: return
+    alertPreview = tone
+    tone.play()
 }
 
 fun notificationsAllowed(context: Context): Boolean {
