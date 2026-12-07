@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/data/catalog.dart';
 import 'package:mending/data/store.dart';
+import 'package:mending/domain/alert_mode.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/my_exercise.dart';
@@ -355,7 +356,7 @@ void main() {
     await tester.pump();
     expect(find.text('Rest'), findsOneWidget);
     expect(find.text('0:00'), findsOneWidget);
-    expect(find.text('Next: set 2 of 2'), findsOneWidget);
+    expect(find.text('Next: set 2 of 2'), findsNothing);
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
@@ -511,10 +512,16 @@ void main() {
       lessThan(tester.getTopLeft(find.byKey(const Key('session-vibrate'))).dx),
     );
     expect(find.byKey(const Key('vibrate-off')), findsNothing);
+    expect(model.alert, AlertMode.vibrate);
 
     await tester.tap(find.byKey(const Key('session-vibrate')));
     await tester.pump();
-    expect(model.vibrate, isFalse);
+    expect(model.alert, AlertMode.sound);
+    expect(find.byKey(const Key('vibrate-off')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('session-vibrate')));
+    await tester.pump();
+    expect(model.alert, AlertMode.off);
     expect(find.byKey(const Key('vibrate-off')), findsOneWidget);
 
     clock = clock.add(const Duration(seconds: 30));
@@ -523,64 +530,80 @@ void main() {
     expect(find.byKey(const Key('set-ready')), findsOneWidget);
   });
 
-  testWidgets('rest stays at zero, can grow by 30s, and leaving logs nothing', (
-    tester,
-  ) async {
-    var clock = DateTime(2026, 11, 25, 8);
-    final model = await start(
-      tester,
-      now: () => clock,
-      size: const Size(390, 1400),
-    );
-    await openMovement(tester, 'Ankle stretch');
-    await scrollTo(tester, find.text('Start exercise'));
-    await tester.tap(find.text('Start exercise'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+  testWidgets(
+    'rest stays at zero, can change by 10s, and leaving logs nothing',
+    (tester) async {
+      var clock = DateTime(2026, 11, 25, 8);
+      final model = await start(
+        tester,
+        now: () => clock,
+        size: const Size(390, 1400),
+      );
+      await openMovement(tester, 'Ankle stretch');
+      await scrollTo(tester, find.text('Start exercise'));
+      await tester.tap(find.text('Start exercise'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
-    await tester.tap(find.byKey(const Key('session-next')));
-    await tester.pump();
-    expect(find.text('Rest'), findsOneWidget);
-    expect(find.text('0:00'), findsOneWidget);
-    expect(find.byKey(const Key('session-previous')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(find.text('Rest'), findsOneWidget);
+      expect(find.text('0:00'), findsOneWidget);
+      expect(find.byKey(const Key('session-previous')), findsOneWidget);
 
-    clock = clock.add(const Duration(milliseconds: 500));
-    await tester.pump();
-    double ring() => tester
-        .widget<CircularProgressIndicator>(
-          find.byType(CircularProgressIndicator),
-        )
-        .value!;
-    expect(ring(), closeTo(0.5 / 30, 0.02));
+      clock = clock.add(const Duration(milliseconds: 500));
+      await tester.pump();
+      double ring() => tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .value!;
+      expect(ring(), closeTo(0.5 / 30, 0.02));
 
-    clock = clock.add(const Duration(seconds: 31));
-    await tester.pump();
-    expect(find.text('Set 2 of 2'), findsNothing);
-    expect(find.text('0:31'), findsOneWidget);
-    expect(ring(), closeTo(1, 0.01));
+      clock = clock.add(const Duration(seconds: 31));
+      await tester.pump();
+      expect(find.text('Set 2 of 2'), findsNothing);
+      expect(find.text('0:31'), findsOneWidget);
+      expect(ring(), closeTo(1, 0.01));
 
-    await tester.tap(find.byKey(const Key('add-rest')));
-    await tester.pump();
-    expect(find.text('0:31'), findsOneWidget);
-    expect(ring(), closeTo(31.5 / 60, 0.02));
+      expect(
+        tester.widget<Text>(find.byKey(const Key('rest-target'))).data,
+        '0:30',
+      );
+      await tester.tap(find.byKey(const Key('add-rest')));
+      await tester.pump();
+      expect(find.text('0:31'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('rest-target'))).data,
+        '0:40',
+      );
+      expect(ring(), closeTo(31.5 / 40, 0.02));
+      await tester.tap(find.byKey(const Key('remove-rest')));
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('rest-target'))).data,
+        '0:30',
+      );
+      expect(ring(), closeTo(1, 0.01));
 
-    await tester.tap(find.byKey(const Key('session-next')));
-    await tester.pump();
-    expect(find.text('Set 2 of 2'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(find.text('Set 2 of 2'), findsOneWidget);
 
-    await tester.pageBack();
-    await tester.pump();
-    expect(find.text('End exercise?'), findsOneWidget);
-    expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('Save and finish'), findsOneWidget);
-    expect(find.text('Discard'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('session-discard')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Set 2 of 2'), findsNothing);
-    expect(find.text('Start exercise'), findsOneWidget);
-    expect(model.completions, isEmpty);
-  });
+      await tester.pageBack();
+      await tester.pump();
+      expect(find.text('End exercise?'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Save and finish'), findsOneWidget);
+      expect(find.text('Discard'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('session-discard')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Set 2 of 2'), findsNothing);
+      expect(find.text('Start exercise'), findsOneWidget);
+      expect(model.completions, isEmpty);
+    },
+  );
 
   testWidgets('a step clock pauses and resumes from the stored time', (
     tester,
@@ -1493,7 +1516,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Rest'), findsOneWidget);
-    expect(find.text('Next: Step up, left side'), findsOneWidget);
+    expect(find.text('Next: Step up, left side'), findsNothing);
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();

@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -21,7 +23,14 @@ class HoldAlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val name = intent.getStringExtra("holdName") ?: "Exercise"
         if (intent.getBooleanExtra("holdVibrate", true)) vibrateDone(context)
-        if (notificationsAllowed(context)) postDone(context, name)
+        if (notificationsAllowed(context)) {
+            postDone(
+                context,
+                name,
+                intent.getBooleanExtra("holdSound", false),
+                intent.getStringExtra("holdSoundUri"),
+            )
+        }
     }
 }
 
@@ -41,19 +50,32 @@ private fun vibrateDone(context: Context) {
     }
 }
 
-private fun postDone(context: Context, name: String) {
+private fun postDone(context: Context, name: String, sound: Boolean, soundUri: String?) {
     val manager = context.getSystemService(NotificationManager::class.java)
+    val tone = alertUri(soundUri)
+    val channelId = if (!sound) {
+        "$doneChannel-quiet"
+    } else {
+        "$doneChannel-${tone.hashCode()}"
+    }
     if (Build.VERSION.SDK_INT >= 26) {
         val channel = NotificationChannel(
-            doneChannel,
+            channelId,
             "Exercise finished",
             NotificationManager.IMPORTANCE_HIGH,
         )
         channel.enableVibration(false)
-        channel.setSound(
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
-            Notification.AUDIO_ATTRIBUTES_DEFAULT,
-        )
+        if (sound) {
+            channel.setSound(
+                tone,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+        } else {
+            channel.setSound(null, null)
+        }
         manager.createNotificationChannel(channel)
     }
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
@@ -66,7 +88,7 @@ private fun postDone(context: Context, name: String) {
         )
     }
     val builder = if (Build.VERSION.SDK_INT >= 26) {
-        Notification.Builder(context, doneChannel)
+        Notification.Builder(context, channelId)
     } else {
         @Suppress("DEPRECATION")
         Notification.Builder(context)
@@ -78,9 +100,16 @@ private fun postDone(context: Context, name: String) {
         .setAutoCancel(true)
         .setCategory(Notification.CATEGORY_ALARM)
     if (pending != null) builder.setContentIntent(pending)
-    if (Build.VERSION.SDK_INT < 26) {
+    if (Build.VERSION.SDK_INT < 26 && sound) {
         @Suppress("DEPRECATION")
-        builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+        builder.setSound(tone)
     }
     manager.notify(doneNotification, builder.build())
+}
+
+private fun alertUri(soundUri: String?): Uri {
+    if (soundUri.isNullOrEmpty()) {
+        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    }
+    return Uri.parse(soundUri)
 }

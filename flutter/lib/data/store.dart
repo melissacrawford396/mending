@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../domain/alert_mode.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
 import '../domain/my_exercise.dart';
@@ -22,7 +23,9 @@ class StoreData {
     this.routines = const [],
     this.use24Hour = true,
     this.darkMode = false,
-    this.vibrate = true,
+    this.alert = AlertMode.vibrate,
+    this.alertSound = '',
+    this.alertSoundTitle = 'Default',
     this.exerciseTimer = true,
     this.timerLockScreen = true,
     this.timerStatusBar = true,
@@ -48,8 +51,13 @@ class StoreData {
   final bool use24Hour;
   final bool darkMode;
 
-  /// Buzz the phone when a hold timer finishes.
-  final bool vibrate;
+  /// Buzz, chime, or stay quiet when a hold finishes.
+  final AlertMode alert;
+
+  /// Notification sound already on the phone. Empty uses the default.
+  final String alertSound;
+
+  final String alertSoundTitle;
 
   /// Count outside the app while an exercise is running.
   final bool exerciseTimer;
@@ -74,7 +82,9 @@ class StoreData {
     Object? skippedReviewSession = _keep,
     bool? use24Hour,
     bool? darkMode,
-    bool? vibrate,
+    AlertMode? alert,
+    String? alertSound,
+    String? alertSoundTitle,
     bool? exerciseTimer,
     bool? timerLockScreen,
     bool? timerStatusBar,
@@ -93,7 +103,9 @@ class StoreData {
           : skippedReviewSession as String?,
       use24Hour: use24Hour ?? this.use24Hour,
       darkMode: darkMode ?? this.darkMode,
-      vibrate: vibrate ?? this.vibrate,
+      alert: alert ?? this.alert,
+      alertSound: alertSound ?? this.alertSound,
+      alertSoundTitle: alertSoundTitle ?? this.alertSoundTitle,
       exerciseTimer: exerciseTimer ?? this.exerciseTimer,
       timerLockScreen: timerLockScreen ?? this.timerLockScreen,
       timerStatusBar: timerStatusBar ?? this.timerStatusBar,
@@ -113,7 +125,10 @@ class StoreData {
     'skippedReviewSession': skippedReviewSession,
     'use24Hour': use24Hour,
     'darkMode': darkMode,
-    'vibrate': vibrate,
+    'vibrate': alert.buzzes,
+    'alert': alert.name,
+    'alertSound': alertSound,
+    'alertSoundTitle': alertSoundTitle,
     'exerciseTimer': exerciseTimer,
     'timerLockScreen': timerLockScreen,
     'timerStatusBar': timerStatusBar,
@@ -133,7 +148,12 @@ class StoreData {
       skippedReviewSession: json['skippedReviewSession'] as String?,
       use24Hour: json['use24Hour'] as bool? ?? true,
       darkMode: json['darkMode'] as bool? ?? false,
-      vibrate: json['vibrate'] as bool? ?? true,
+      alert: AlertMode.parse(
+        json['alert'] as String?,
+        vibrate: json['vibrate'] as bool? ?? true,
+      ),
+      alertSound: json['alertSound'] as String? ?? '',
+      alertSoundTitle: json['alertSoundTitle'] as String? ?? 'Default',
       exerciseTimer: json['exerciseTimer'] as bool? ?? true,
       timerLockScreen: json['timerLockScreen'] as bool? ?? true,
       timerStatusBar: json['timerStatusBar'] as bool? ?? true,
@@ -217,7 +237,9 @@ abstract class MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
-    required bool vibrate,
+    required AlertMode alert,
+    required String alertSound,
+    required String alertSoundTitle,
     required bool exerciseTimer,
     required bool timerLockScreen,
     required bool timerStatusBar,
@@ -289,7 +311,9 @@ class MemoryMendingStore implements MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
-    required bool vibrate,
+    required AlertMode alert,
+    required String alertSound,
+    required String alertSoundTitle,
     required bool exerciseTimer,
     required bool timerLockScreen,
     required bool timerStatusBar,
@@ -300,7 +324,9 @@ class MemoryMendingStore implements MendingStore {
     _cache = _cache.copyWith(
       use24Hour: use24Hour,
       darkMode: darkMode,
-      vibrate: vibrate,
+      alert: alert,
+      alertSound: alertSound,
+      alertSoundTitle: alertSoundTitle,
       exerciseTimer: exerciseTimer,
       timerLockScreen: timerLockScreen,
       timerStatusBar: timerStatusBar,
@@ -327,7 +353,9 @@ StoreData _copy(StoreData data) {
     skippedReviewSession: data.skippedReviewSession,
     use24Hour: data.use24Hour,
     darkMode: data.darkMode,
-    vibrate: data.vibrate,
+    alert: data.alert,
+    alertSound: data.alertSound,
+    alertSoundTitle: data.alertSoundTitle,
     exerciseTimer: data.exerciseTimer,
     timerLockScreen: data.timerLockScreen,
     timerStatusBar: data.timerStatusBar,
@@ -416,7 +444,9 @@ class PrefsMendingStore implements MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
-    required bool vibrate,
+    required AlertMode alert,
+    required String alertSound,
+    required String alertSoundTitle,
     required bool exerciseTimer,
     required bool timerLockScreen,
     required bool timerStatusBar,
@@ -427,7 +457,9 @@ class PrefsMendingStore implements MendingStore {
     _cache = _cache.copyWith(
       use24Hour: use24Hour,
       darkMode: darkMode,
-      vibrate: vibrate,
+      alert: alert,
+      alertSound: alertSound,
+      alertSoundTitle: alertSoundTitle,
       exerciseTimer: exerciseTimer,
       timerLockScreen: timerLockScreen,
       timerStatusBar: timerStatusBar,

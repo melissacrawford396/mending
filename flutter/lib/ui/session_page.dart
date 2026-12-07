@@ -11,6 +11,7 @@ import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
 import '../domain/routine.dart';
 import '../state/mending_scope.dart';
+import 'alert_mark.dart';
 import 'body_area_icon.dart';
 import 'buzz.dart';
 import 'celebration_page.dart';
@@ -417,8 +418,10 @@ class _SessionPageState extends State<SessionPage>
     _pushTimer();
   }
 
-  void _addRest() {
-    setState(() => _step.restSeconds += 30);
+  void _changeRest(int seconds) {
+    final next = (_step.restSeconds + seconds).clamp(0, 3600);
+    if (next == _step.restSeconds) return;
+    setState(() => _step.restSeconds = next);
     _syncTimer();
   }
 
@@ -536,16 +539,18 @@ class _SessionPageState extends State<SessionPage>
     if (!finished || step.buzzed) return;
     if (_lifecycle != AppLifecycleState.resumed) return;
     step.buzzed = true;
-    if (!MendingScope.of(context).vibrate) return;
+    final alert = MendingScope.of(context);
+    if (!alert.alert.buzzes) return;
     buzzPhone();
+    if (alert.alert.playsSound) unawaited(playAlertSound(alert.alertSound));
     unawaited(cancelHoldAlert());
   }
 
   Future<void> _armAlert() async {
     if (!mounted) return;
     final step = _step;
-    final vibrate = MendingScope.of(context).vibrate;
-    if (!vibrate ||
+    final model = MendingScope.of(context);
+    if (!model.alert.buzzes ||
         step.isRest ||
         !step.timed ||
         step.runningSince == null ||
@@ -562,6 +567,8 @@ class _SessionPageState extends State<SessionPage>
       endsAt: _now().add(left),
       name: _workName(step),
       vibrate: true,
+      sound: model.alert.playsSound,
+      soundUri: model.alertSound,
     );
     if (!mounted) return;
     _alertArmed = armed;
@@ -863,20 +870,6 @@ class _SessionPageState extends State<SessionPage>
     );
   }
 
-  String _nextLabel() {
-    if (_index + 1 >= _steps.length) return '';
-    final next = _steps[_index + 1];
-    if (next.isRest) return 'Next: rest';
-    if (next.side != null) {
-      return 'Next: ${next.movement!.name}, ${next.side!.toLowerCase()}';
-    }
-    final move = next.movement!.stepForSet(next.setNumber);
-    if (move == null) return 'Next: set ${next.setNumber} of ${next.setCount}';
-    final side = next.movement!.sideForSet(next.setNumber);
-    if (side == null) return 'Next: ${move.name}';
-    return 'Next: ${move.name}, ${side.toLowerCase()}';
-  }
-
   Widget _setView() {
     final step = _step;
     final movement = step.movement!;
@@ -1153,23 +1146,18 @@ class _SessionPageState extends State<SessionPage>
                   height: iconBox,
                   child: IgnorePointer(
                     child: Center(
-                      child: Container(
+                      child: SizedBox(
                         key: const Key('session-pause-mark'),
                         width: iconBox,
                         height: iconBox,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: ink.withValues(alpha: 0.45),
+                        child: Center(
+                          child: Icon(
+                            running
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: iconBox * 0.62,
+                            color: ink,
                           ),
-                        ),
-                        child: Icon(
-                          running
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          size: iconBox * 0.62,
-                          color: ink,
                         ),
                       ),
                     ),
@@ -1189,7 +1177,7 @@ class _SessionPageState extends State<SessionPage>
     final progress = step.restSeconds == 0
         ? 0.0
         : elapsed.inMilliseconds / (step.restSeconds * 1000);
-    final coming = _nextLabel();
+    final canTrim = step.restSeconds > 0;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       children: [
@@ -1201,27 +1189,39 @@ class _SessionPageState extends State<SessionPage>
           clockKey: const Key('rest-elapsed'),
         ),
         const SizedBox(height: 48),
-        Center(
-          child: FilledButton(
-            key: const Key('add-rest'),
-            onPressed: _addRest,
-            style: FilledButton.styleFrom(
-              backgroundColor: context.mending.blue,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(220, 56),
-              textStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _RestNudge(
+              buttonKey: const Key('remove-rest'),
+              label: '-10s',
+              onPressed: canTrim ? () => _changeRest(-10) : null,
             ),
-            child: const Text('Add 30s'),
-          ),
+            const SizedBox(width: 28),
+            SizedBox(
+              height: 84,
+              child: Center(
+                child: Text(
+                  _clock(step.restSeconds),
+                  key: const Key('rest-target'),
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 28),
+            _RestNudge(
+              buttonKey: const Key('add-rest'),
+              label: '+10s',
+              onPressed: () => _changeRest(10),
+            ),
+          ],
         ),
-        if (coming.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            coming,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.mending.ink, fontSize: 18),
-          ),
-        ],
       ],
     );
   }
@@ -1462,40 +1462,59 @@ class _EndExerciseDialog extends StatelessWidget {
   }
 }
 
-/// Megaphone when vibration is on. A slash turns it off for the whole app.
+/// Cycles mute, vibrate, and vibrate with sound for the whole app.
 class _VibrateButton extends StatelessWidget {
   const _VibrateButton();
 
   @override
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
-    final on = model.vibrate;
-    final ink = context.mending.ink;
     return IconButton(
       key: const Key('session-vibrate'),
-      tooltip: on ? 'Vibrate on' : 'Vibrate off',
-      onPressed: () => model.setVibrate(!on),
-      icon: SizedBox(
-        width: 28,
-        height: 28,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Icon(Icons.campaign_rounded, color: ink, size: 26),
-            if (!on)
-              Transform.rotate(
-                angle: -0.9,
-                child: Container(
-                  key: const Key('vibrate-off'),
-                  width: 2.5,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: ink,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-          ],
+      tooltip: model.alert.label,
+      onPressed: model.cycleAlert,
+      icon: AlertMark(mode: model.alert),
+    );
+  }
+}
+
+/// A circle labeled −10s or +10s.
+class _RestNudge extends StatelessWidget {
+  const _RestNudge({
+    required this.buttonKey,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    final enabled = onPressed != null;
+    final color = enabled ? ink : ink.withValues(alpha: 0.35);
+    return GestureDetector(
+      key: buttonKey,
+      onTap: onPressed,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 84,
+        height: 84,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: color.withValues(alpha: 0.45)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            height: 1,
+          ),
         ),
       ),
     );

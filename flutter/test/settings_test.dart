@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/data/store.dart';
+import 'package:mending/domain/alert_mode.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/data_export.dart';
 import 'package:mending/domain/my_exercise.dart';
@@ -117,7 +118,18 @@ void main() {
       });
       expect(fresh.use24Hour, isTrue);
       expect(fresh.darkMode, isFalse);
-      expect(fresh.vibrate, isTrue);
+      expect(fresh.alert, AlertMode.vibrate);
+      expect(fresh.alertSound, isEmpty);
+      expect(
+        StoreData.fromJson({
+          'initialized': true,
+          'exercises': [],
+          'completions': [],
+          'reviews': [],
+          'vibrate': false,
+        }).alert,
+        AlertMode.off,
+      );
       expect(fresh.exerciseTimer, isTrue);
       expect(fresh.timerLockScreen, isTrue);
       expect(fresh.timerStatusBar, isTrue);
@@ -131,7 +143,7 @@ void main() {
       await model.load();
       await model.setUse24Hour(false);
       await model.setDarkMode(true);
-      await model.setVibrate(false);
+      await model.setAlert(AlertMode.off);
       await model.setExerciseTimer(false);
       await model.setTimerLockScreen(false);
       await model.setTimerStatusBar(false);
@@ -144,7 +156,7 @@ void main() {
       await again.load();
       expect(again.use24Hour, isFalse);
       expect(again.darkMode, isTrue);
-      expect(again.vibrate, isFalse);
+      expect(again.alert, AlertMode.off);
       expect(again.exerciseTimer, isFalse);
       expect(again.timerLockScreen, isFalse);
       expect(again.timerStatusBar, isFalse);
@@ -214,12 +226,20 @@ void main() {
     expect(find.text('Melissa'), findsOneWidget);
     expect(find.text('24-hour time'), findsOneWidget);
     expect(find.text('Dark mode'), findsOneWidget);
-    expect(find.text('Vibrate'), findsOneWidget);
-    expect(model.vibrate, isTrue);
+    expect(find.text('Hold alert'), findsOneWidget);
+    expect(model.alert, AlertMode.vibrate);
+    final notifications = tester.getTopLeft(
+      find.byKey(const Key('menu-notifications')),
+    );
+    final alertSound = tester.getTopLeft(
+      find.byKey(const Key('menu-alert-sound')),
+    );
+    expect(alertSound.dy, greaterThan(notifications.dy));
 
     await tester.tap(find.byKey(const Key('vibrate')));
     await tester.pumpAndSettle();
-    expect(model.vibrate, isFalse);
+    expect(model.alert, AlertMode.sound);
+    expect(find.text('Vibrate and sound'), findsOneWidget);
     expect(find.byKey(const Key('vibrate')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('use-24-hour')));
@@ -410,5 +430,35 @@ void main() {
     expect(model.hold.buttonPerSecond, 2);
     expect(model.hold.buttonColor, '#00FF00');
     expect(find.byKey(const Key('app-menu')), findsOneWidget);
+  });
+
+  testWidgets('alert sound lists the phone default', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = AppModel(
+      store: MemoryMendingStore(
+        const StoreData(
+          initialized: true,
+          exercises: [],
+          completions: [],
+          reviews: [],
+          skippedReviewSession: null,
+        ),
+      ),
+      catalog: testCatalog,
+    );
+    await model.load();
+    await tester.pumpWidget(MendingApp(model: model));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('app-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu-alert-sound')));
+    await tester.pumpAndSettle();
+    expect(find.text('Alert sound'), findsOneWidget);
+    expect(find.text('Default'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('alert-sound-default')));
+    await tester.pump();
+    expect(model.alertSound, isEmpty);
+    expect(model.alertSoundTitle, 'Default');
   });
 }
