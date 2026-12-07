@@ -110,4 +110,37 @@ void main() {
     );
     expect(box(), clip);
   });
+
+  testWidgets('a session clip loops until a tap stops it and shows seek', (
+    tester,
+  ) async {
+    final platform = FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MovementVisualView(
+            visual: testCatalog.visualFor('arch-roll'),
+            sessionClip: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(platform.playing, isTrue);
+    expect(find.text('0:00 / 0:08'), findsNothing);
+    expect(find.byTooltip('Stop'), findsNothing);
+
+    await tester.tap(find.byType(MovementVisualView));
+    await tester.pump();
+    expect(platform.playing, isFalse);
+    expect(find.text('0:00 / 0:08'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('play-pause')));
+    await tester.pump();
+    expect(platform.playing, isTrue);
+    expect(find.byTooltip('Stop'), findsOneWidget);
+  });
 }

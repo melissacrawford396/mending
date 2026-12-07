@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.app.AlarmManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -33,6 +34,9 @@ private const val extraLockScreen = "lockScreen"
 private const val extraStatusBar = "statusBar"
 private const val actionStart = "start"
 private const val actionSurfaces = "surfaces"
+private const val holdAlertRequest = 7102
+private const val extraHoldName = "holdName"
+private const val extraHoldVibrate = "holdVibrate"
 
 /// Talks to Flutter. Phones that cannot post a notification report themselves
 /// as unavailable, and every call stays quiet instead of throwing.
@@ -89,6 +93,14 @@ object ExerciseTimerBridge {
                     }
                     result.success(null)
                 }
+                "scheduleHoldAlert" -> {
+                    scheduleHoldAlert(host, call)
+                    result.success(true)
+                }
+                "cancelHoldAlert" -> {
+                    cancelHoldAlert(host)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         } catch (_: Exception) {
@@ -142,6 +154,40 @@ object ExerciseTimerBridge {
             putExtra(extraStatusBar, call.argument<Boolean>(extraStatusBar) ?: true)
         }
         ContextCompat.startForegroundService(context, intent)
+    }
+
+    private fun scheduleHoldAlert(context: Context, call: MethodCall) {
+        val endsAt = call.argument<Number>("endsAt")?.toLong() ?: return
+        val name = call.argument<String>("name") ?: "Exercise"
+        val vibrate = call.argument<Boolean>("vibrate") ?: true
+        val intent = Intent(context, HoldAlertReceiver::class.java).apply {
+            putExtra(extraHoldName, name)
+            putExtra(extraHoldVibrate, vibrate)
+        }
+        val pending = holdAlertPending(context, intent)
+        val alarm = context.getSystemService(AlarmManager::class.java)
+        val trigger = endsAt.coerceAtLeast(System.currentTimeMillis() + 200L)
+        val exact = Build.VERSION.SDK_INT < 31 || alarm.canScheduleExactAlarms()
+        if (exact) {
+            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+        } else {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+        }
+    }
+
+    private fun cancelHoldAlert(context: Context) {
+        val pending = holdAlertPending(context, Intent(context, HoldAlertReceiver::class.java))
+        context.getSystemService(AlarmManager::class.java).cancel(pending)
+        pending.cancel()
+    }
+
+    private fun holdAlertPending(context: Context, intent: Intent): PendingIntent {
+        return PendingIntent.getBroadcast(
+            context,
+            holdAlertRequest,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun surfacesIntent(context: Context, call: MethodCall): Intent {

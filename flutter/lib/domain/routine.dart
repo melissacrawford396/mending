@@ -250,6 +250,29 @@ String nextRoutineName(Iterable<String> taken, {Random? random}) {
   return 'Gentle Pebble $n';
 }
 
+/// A copy of [name]. The first free "Name 2", "Name 3", and so on.
+String copiedRoutineName(String name, Iterable<String> taken) {
+  final used = taken.toSet();
+  var n = 2;
+  while (used.contains('$name $n')) {
+    n++;
+  }
+  return '$name $n';
+}
+
+/// The same exercise or rest with a new id.
+RoutineSlot copiedSlot(RoutineSlot slot) {
+  if (slot.isRest) {
+    return RoutineSlot.rest(id: newRoutineSlotId(), seconds: slot.restSeconds);
+  }
+  return RoutineSlot.exercise(
+    id: newRoutineSlotId(),
+    movementId: slot.movementId!,
+    count: slot.count,
+    side: slot.side,
+  );
+}
+
 /// Moves [movingIds] as one block so the block starts at [overIndex] in the
 /// original list. [overIndex] equal to [slots.length] puts the block last.
 /// The block keeps the order those ids already have.

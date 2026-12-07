@@ -27,12 +27,35 @@ LocalStillBuilder buildLocalStill = defaultLocalStill;
 /// cropped later frame, so it is only the stand-in when the clip cannot load.
 /// With no clip, the placeholder stays.
 class MovementVisualView extends StatefulWidget {
-  const MovementVisualView({super.key, required this.visual, this.side});
+  const MovementVisualView({
+    super.key,
+    required this.visual,
+    this.side,
+    this.sessionClip = false,
+    this.aspectRatio = 1,
+    this.maxWidth = 480,
+    this.showControls = false,
+    this.onPictureTap,
+  });
 
   final MovementVisual visual;
 
   /// "Left side" or "Right side", drawn on that corner of the picture.
   final String? side;
+
+  /// Plays and loops immediately. A tap stops or plays, and reveals the seek bar.
+  final bool sessionClip;
+
+  /// Width divided by height. The movement page stays square.
+  final double aspectRatio;
+
+  final double maxWidth;
+
+  /// Shows the seek bar on a session clip before the picture has been tapped.
+  final bool showControls;
+
+  /// When set, a tap on the picture calls this instead of play or stop.
+  final VoidCallback? onPictureTap;
 
   @override
   State<MovementVisualView> createState() => _MovementVisualViewState();
@@ -42,6 +65,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
   VideoPlayerController? _controller;
   var _ready = false;
   var _failed = false;
+  var _showSeek = false;
 
   @override
   void initState() {
@@ -59,6 +83,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
       _controller = null;
       _ready = false;
       _failed = false;
+      _showSeek = false;
       _load();
     }
   }
@@ -75,6 +100,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
       await controller.initialize();
       await controller.setLooping(true);
       await controller.setVolume(0);
+      if (widget.sessionClip) await controller.play();
       if (!mounted || _controller != controller) return;
       setState(() => _ready = true);
     } catch (_) {
@@ -92,6 +118,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
   void _toggle() {
     final controller = _controller;
     if (controller == null || !_ready) return;
+    if (widget.sessionClip && !_showSeek) setState(() => _showSeek = true);
     controller.value.isPlaying ? controller.pause() : controller.play();
   }
 
@@ -104,7 +131,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
         visual.localRepresentation != null || visual.representation != null;
     final Widget picture;
     if (playable) {
-      picture = _Clip(controller: controller, onToggle: _toggle);
+      picture = _Clip(controller: controller);
     } else if (hasClip && !_failed) {
       picture = const ColoredBox(color: Color(0xFFE7ECF5));
     } else if (visual.localThumbnail != null || visual.thumbnail != null) {
@@ -113,11 +140,12 @@ class _MovementVisualViewState extends State<MovementVisualView> {
       picture = const _Placeholder();
     }
 
+    final showBar = !widget.sessionClip || _showSeek || widget.showControls;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: BoxConstraints(maxWidth: widget.maxWidth),
         child: AspectRatio(
-          aspectRatio: 1,
+          aspectRatio: widget.aspectRatio,
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
@@ -131,13 +159,19 @@ class _MovementVisualViewState extends State<MovementVisualView> {
             child: Column(
               children: [
                 Expanded(
-                  child: _Picture(picture: picture, side: widget.side),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onPictureTap ?? (playable ? _toggle : null),
+                    child: _Picture(picture: picture, side: widget.side),
+                  ),
                 ),
-                _Controls(
-                  controller: playable ? controller : null,
-                  onToggle: _toggle,
-                  grey: !hasClip || _failed,
-                ),
+                if (showBar)
+                  _Controls(
+                    controller: playable ? controller : null,
+                    onToggle: _toggle,
+                    grey: !hasClip || _failed,
+                    useStop: widget.sessionClip,
+                  ),
               ],
             ),
           ),
@@ -202,41 +236,37 @@ class _Still extends StatelessWidget {
 }
 
 class _Clip extends StatelessWidget {
-  const _Clip({required this.controller, required this.onToggle});
+  const _Clip({required this.controller});
 
   final VideoPlayerController controller;
-  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onToggle,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          FittedBox(
-            fit: BoxFit.cover,
-            child: SizedBox(
-              width: controller.value.size.width,
-              height: controller.value.size.height,
-              child: VideoPlayer(controller),
-            ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(
+            width: controller.value.size.width,
+            height: controller.value.size.height,
+            child: VideoPlayer(controller),
           ),
-          ValueListenableBuilder<VideoPlayerValue>(
-            valueListenable: controller,
-            builder: (context, value, _) => value.isPlaying
-                ? const SizedBox.shrink()
-                : const Center(
-                    child: Icon(
-                      Icons.play_circle_fill_rounded,
-                      size: 72,
-                      color: Colors.white,
-                      shadows: [Shadow(blurRadius: 12, color: Colors.black38)],
-                    ),
+        ),
+        ValueListenableBuilder<VideoPlayerValue>(
+          valueListenable: controller,
+          builder: (context, value, _) => value.isPlaying
+              ? const SizedBox.shrink()
+              : const Center(
+                  child: Icon(
+                    Icons.play_circle_fill_rounded,
+                    size: 72,
+                    color: Colors.white,
+                    shadows: [Shadow(blurRadius: 12, color: Colors.black38)],
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -246,11 +276,13 @@ class _Controls extends StatelessWidget {
     required this.controller,
     required this.onToggle,
     required this.grey,
+    required this.useStop,
   });
 
   final VideoPlayerController? controller;
   final VoidCallback onToggle;
   final bool grey;
+  final bool useStop;
 
   @override
   Widget build(BuildContext context) {
@@ -261,6 +293,7 @@ class _Controls extends StatelessWidget {
         playing: false,
         label: '0:00 / 0:00',
         enabled: false,
+        useStop: useStop,
         progress: _Track(value: 0, grey: grey),
       );
     }
@@ -271,6 +304,7 @@ class _Controls extends StatelessWidget {
         playing: value.isPlaying,
         label: '${_clock(value.position)} / ${_clock(value.duration)}',
         enabled: true,
+        useStop: useStop,
         progress: VideoProgressIndicator(
           controller,
           allowScrubbing: true,
@@ -290,6 +324,7 @@ class _Controls extends StatelessWidget {
     required bool playing,
     required String label,
     required bool enabled,
+    required bool useStop,
     required Widget progress,
   }) {
     final ink = grey
@@ -306,10 +341,14 @@ class _Controls extends StatelessWidget {
           children: [
             IconButton(
               key: enabled ? const Key('play-pause') : null,
-              tooltip: enabled ? (playing ? 'Pause' : 'Play') : null,
+              tooltip: enabled
+                  ? (playing ? (useStop ? 'Stop' : 'Pause') : 'Play')
+                  : null,
               onPressed: enabled ? onToggle : null,
               icon: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                playing
+                    ? (useStop ? Icons.stop_rounded : Icons.pause_rounded)
+                    : Icons.play_arrow_rounded,
                 color: ink,
               ),
             ),

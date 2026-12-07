@@ -46,12 +46,14 @@ class SessionPlanStep {
     this.round = 0,
     this.roundCount = 1,
     this.side,
+    this.slotId,
   }) : restSeconds = 0;
 
   const SessionPlanStep.rest(
     this.restSeconds, {
     this.round = 0,
     this.roundCount = 1,
+    this.slotId,
   }) : movement = null,
        reps = 0,
        timed = false,
@@ -65,6 +67,9 @@ class SessionPlanStep {
   final int restSeconds;
   final int setNumber;
   final int setCount;
+
+  /// The routine slot this page came from, when the run is a routine.
+  final String? slotId;
 
   /// Which time through a routine this step belongs to, starting at 0.
   final int round;
@@ -131,6 +136,7 @@ List<SessionPlanStep> routinePlaySteps({
             slot.restSeconds,
             round: round,
             roundCount: count,
+            slotId: slot.id,
           ),
         );
         continue;
@@ -154,6 +160,7 @@ List<SessionPlanStep> routinePlaySteps({
             round: round,
             roundCount: count,
             side: side,
+            slotId: slot.id,
           ),
         );
       }
@@ -174,6 +181,7 @@ class SessionPage extends StatefulWidget {
     required bool timed,
   }) : routineRun = false,
        routineName = '',
+       routineId = null,
        steps = exerciseSteps(
          movement: movement,
          sets: sets,
@@ -186,10 +194,12 @@ class SessionPage extends StatefulWidget {
     super.key,
     required this.steps,
     required this.routineName,
+    required this.routineId,
   }) : routineRun = true;
 
   final bool routineRun;
   final String routineName;
+  final String? routineId;
   final List<SessionPlanStep> steps;
 
   @override
@@ -207,11 +217,12 @@ class _LiveStep {
       setCount = plan.setCount,
       round = plan.round,
       roundCount = plan.roundCount,
-      side = plan.side;
+      side = plan.side,
+      slotId = plan.slotId;
 
   final MovementType? movement;
   int reps;
-  final int target;
+  int target;
   final bool timed;
   int restSeconds;
   final int setNumber;
@@ -219,21 +230,31 @@ class _LiveStep {
   final int round;
   final int roundCount;
   final String? side;
+  final String? slotId;
   Duration elapsed = Duration.zero;
   DateTime? runningSince;
   var buzzed = false;
+  var skipped = false;
 
   bool get isRest => movement == null;
 }
 
 class _SessionPageState extends State<SessionPage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final List<_LiveStep> _steps = [
     for (final step in widget.steps) _LiveStep.fromPlan(step),
   ];
   var _index = 0;
+  var _visualLarge = false;
+  final _visualKey = GlobalKey();
   Ticker? _ticker;
   var _finishing = false;
+  var _skipping = false;
+  var _skipAdvanced = false;
+  int? _skipTo;
+  var _alertArmed = false;
+  var _lifecycle = AppLifecycleState.resumed;
+  late final AnimationController _skipX;
 
   _LiveStep get _step => _steps[_index];
 
@@ -242,6 +263,18 @@ class _SessionPageState extends State<SessionPage>
   @override
   void initState() {
     super.initState();
+    _skipX = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    _skipX.addListener(_onSkipTick);
+    _skipX.addStatusListener((status) {
+      if (status != AnimationStatus.completed || !mounted) return;
+      if (!_skipAdvanced) _commitSkip();
+      if (!mounted) return;
+      setState(() => _skipping = false);
+    });
+    WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker((_) {
       if (!mounted) return;
       _watchHold();
@@ -256,9 +289,25 @@ class _SessionPageState extends State<SessionPage>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _skipX.dispose();
     _ticker?.dispose();
     unawaited(showExerciseTimer(null));
+    unawaited(cancelHoldAlert());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycle = state;
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_onForeground());
+      return;
+    }
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(_armAlert());
+    }
   }
 
   void _pushTimer() {
@@ -333,12 +382,14 @@ class _SessionPageState extends State<SessionPage>
     final last = through.clamp(0, _steps.length - 1);
     return [
       for (var i = 0; i <= last; i++)
-        if (!_steps[i].isRest && _steps[i].reps > 0) _steps[i],
+        if (!_steps[i].isRest && !_steps[i].skipped && _steps[i].reps > 0)
+          _steps[i],
     ];
   }
 
   Future<void> _onNext() async {
-    if (_finishing || _steps.isEmpty) return;
+    if (_finishing || _skipping || _steps.isEmpty) return;
+    unawaited(cancelHoldAlert());
     _pause(_index);
     final step = _step;
     final last = _index >= _steps.length - 1;
@@ -347,6 +398,7 @@ class _SessionPageState extends State<SessionPage>
       return;
     }
     setState(() {
+      _visualLarge = false;
       _index++;
       _resume(_index);
     });
@@ -354,9 +406,11 @@ class _SessionPageState extends State<SessionPage>
   }
 
   void _onPrevious() {
-    if (_finishing || _index == 0) return;
+    if (_finishing || _skipping || _index == 0) return;
+    unawaited(cancelHoldAlert());
     _pause(_index);
     setState(() {
+      _visualLarge = false;
       _index--;
       _resume(_index);
     });
@@ -365,6 +419,101 @@ class _SessionPageState extends State<SessionPage>
 
   void _addRest() {
     setState(() => _step.restSeconds += 30);
+    _syncTimer();
+  }
+
+  void _syncTimer() {
+    if (_step.runningSince == null) {
+      unawaited(showExerciseTimer(null));
+      unawaited(cancelHoldAlert());
+      return;
+    }
+    _pushTimer();
+  }
+
+  void _toggleRun() {
+    if (_finishing || _skipping) return;
+    if (_step.runningSince != null) {
+      _pause(_index);
+      unawaited(showExerciseTimer(null));
+      unawaited(cancelHoldAlert());
+    } else {
+      _resume(_index);
+      _pushTimer();
+    }
+    setState(() {});
+  }
+
+  void _changeCount(int direction) {
+    final step = _step;
+    final next = (step.reps + direction * _countStep).clamp(0, _countMax);
+    if (next == step.reps) return;
+    step.reps = next;
+    if (step.timed) {
+      step.target = next;
+      if (_elapsedOf(step) < Duration(seconds: next)) step.buzzed = false;
+      final slotId = step.slotId;
+      if (slotId != null) {
+        for (var i = _index + 1; i < _steps.length; i++) {
+          final other = _steps[i];
+          if (other.slotId != slotId || !other.timed) continue;
+          other.reps = next;
+          other.target = next;
+        }
+        final routineId = widget.routineId;
+        if (routineId != null && next >= 1) {
+          unawaited(
+            MendingScope.of(context).setSlotCount(routineId, slotId, next),
+          );
+        }
+      }
+    }
+    setState(() {});
+    _syncTimer();
+    _watchHold();
+  }
+
+  void _onSkip() {
+    if (_finishing || _skipping || _steps.isEmpty) return;
+    _pause(_index);
+    unawaited(showExerciseTimer(null));
+    unawaited(cancelHoldAlert());
+    final step = _step;
+    step.skipped = true;
+    var next = _index + 1;
+    if (!step.isRest && next < _steps.length && _steps[next].isRest) {
+      _steps[next].skipped = true;
+      next++;
+    }
+    _skipTo = next >= _steps.length ? null : next;
+    _skipAdvanced = false;
+    setState(() {
+      _visualLarge = false;
+      _skipping = true;
+    });
+    _skipX.forward(from: 0);
+  }
+
+  void _onSkipTick() {
+    if (!_skipping || _skipAdvanced || _skipX.value < 0.5) return;
+    if (_skipTo == null) return;
+    _skipAdvanced = true;
+    _commitSkip();
+  }
+
+  void _commitSkip() {
+    if (_skipAdvanced && _skipTo == null) return;
+    _skipAdvanced = true;
+    final landing = _skipTo;
+    if (landing == null) {
+      unawaited(_finish(_logged(through: _index)));
+      return;
+    }
+    setState(() {
+      _visualLarge = false;
+      _index = landing;
+      _resume(_index);
+    });
     _pushTimer();
   }
 
@@ -375,19 +524,59 @@ class _SessionPageState extends State<SessionPage>
   /// The prescribed hold has elapsed, so this round can move on.
   bool get _holdFinished {
     final step = _step;
-    if (step.isRest || !step.timed || step.target <= 0) return false;
+    if (step.isRest || !step.timed) return false;
     return _elapsedOf(step) >= Duration(seconds: step.target);
   }
 
-  /// Buzz once when a hold finishes, if vibration is on.
+  /// Buzz once when a hold finishes, if vibration is on and the app is open.
   void _watchHold() {
     final step = _step;
-    if (step.isRest || !step.timed || step.target <= 0) return;
+    if (step.isRest || !step.timed) return;
     final finished = _elapsedOf(step) >= Duration(seconds: step.target);
     if (!finished || step.buzzed) return;
+    if (_lifecycle != AppLifecycleState.resumed) return;
     step.buzzed = true;
     if (!MendingScope.of(context).vibrate) return;
     buzzPhone();
+    unawaited(cancelHoldAlert());
+  }
+
+  Future<void> _armAlert() async {
+    if (!mounted) return;
+    final step = _step;
+    final vibrate = MendingScope.of(context).vibrate;
+    if (!vibrate ||
+        step.isRest ||
+        !step.timed ||
+        step.runningSince == null ||
+        step.buzzed) {
+      _alertArmed = false;
+      return;
+    }
+    final left = Duration(seconds: step.target) - _elapsedOf(step);
+    if (left <= Duration.zero) {
+      _alertArmed = false;
+      return;
+    }
+    final armed = await scheduleHoldAlert(
+      endsAt: _now().add(left),
+      name: _workName(step),
+      vibrate: true,
+    );
+    if (!mounted) return;
+    _alertArmed = armed;
+  }
+
+  Future<void> _onForeground() async {
+    await cancelHoldAlert();
+    if (!mounted) return;
+    final step = _step;
+    final finished =
+        !step.isRest &&
+        step.timed &&
+        _elapsedOf(step) >= Duration(seconds: step.target);
+    if (finished && !step.buzzed && _alertArmed) step.buzzed = true;
+    _alertArmed = false;
   }
 
   Future<void> _finish(List<_LiveStep> logged) async {
@@ -495,7 +684,7 @@ class _SessionPageState extends State<SessionPage>
     final wash = _wash(context, holdFinished);
     final next = FilledButton(
       key: const Key('session-next'),
-      onPressed: _onNext,
+      onPressed: _skipping ? null : _onNext,
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 56),
         backgroundColor: _doneColor(context, holdFinished),
@@ -515,7 +704,7 @@ class _SessionPageState extends State<SessionPage>
           Scaffold(
             backgroundColor: wash,
             appBar: AppBar(backgroundColor: wash, title: Text(_title)),
-            body: _resting ? _restView() : _setView(context),
+            body: _resting ? _restView() : _setView(),
             bottomNavigationBar: SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -541,14 +730,35 @@ class _SessionPageState extends State<SessionPage>
                                   ? const SizedBox.shrink()
                                   : OutlinedButton(
                                       key: const Key('session-previous'),
-                                      onPressed: _onPrevious,
+                                      onPressed: _skipping ? null : _onPrevious,
                                       style: OutlinedButton.styleFrom(
                                         minimumSize: const Size.fromHeight(56),
                                       ).copyWith(enableFeedback: false),
                                       child: const Text('Previous'),
                                     ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              key: const Key('session-skip'),
+                              onPressed: _skipping ? null : _onSkip,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: context.mending.ink,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                minimumSize: const Size(0, 56),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                textStyle: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ).copyWith(enableFeedback: false),
+                              child: const Text('Skip'),
+                            ),
+                            const SizedBox(width: 8),
                             Expanded(child: next),
                           ],
                         ),
@@ -562,6 +772,11 @@ class _SessionPageState extends State<SessionPage>
           if (holdFinished)
             const Positioned.fill(
               child: IgnorePointer(child: _EdgeChecks(key: Key('set-ready'))),
+            ),
+          if (_visualLarge && !_resting) _visualCover(),
+          if (_skipping)
+            Positioned.fill(
+              child: AbsorbPointer(child: _SkipCross(animation: _skipX)),
             ),
         ],
       ),
@@ -662,89 +877,309 @@ class _SessionPageState extends State<SessionPage>
     return 'Next: ${move.name}, ${side.toLowerCase()}';
   }
 
-  Widget _setView(BuildContext context) {
-    final model = MendingScope.of(context);
+  Widget _setView() {
     final step = _step;
     final movement = step.movement!;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      children: [
-        _setHeading(step),
-        const SizedBox(height: 12),
-        MovementVisualView(
-          visual: model.catalog.visualFor(movement.id),
-          side: step.side ?? movement.sideForSet(step.setNumber),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          _clock(_elapsedOf(step).inSeconds),
-          key: const Key('set-elapsed'),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: context.mending.ink,
-            fontSize: 40,
-            fontWeight: FontWeight.w800,
-            fontFeatures: [FontFeature.tabularFigures()],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          step.timed
-              ? 'Hold ${restLabel(step.target)}'
-              : (step.target == 1 ? 'Do 1 rep' : 'Do ${step.target} reps'),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: context.mending.ink,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              key: const Key('session-reps-remove'),
-              onPressed: step.reps > 0
-                  ? () {
-                      setState(
-                        () => step.reps = (step.reps - _countStep).clamp(
-                          0,
-                          _countMax,
-                        ),
-                      );
-                      _pushTimer();
-                    }
-                  : null,
-              icon: const Icon(Icons.remove),
+    final elapsed = _elapsedOf(step);
+    final progress = !step.timed || step.target <= 0
+        ? (step.timed && step.target <= 0 ? 1.0 : 0.0)
+        : elapsed.inMilliseconds / (step.target * 1000);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      child: Column(
+        children: [
+          _setHeading(step),
+          const SizedBox(height: 8),
+          Flexible(
+            flex: 4,
+            child: _timerCircle(
+              elapsed: elapsed,
+              progress: progress,
+              clockKey: const Key('set-elapsed'),
+              phoneShare: 0.42,
+              wideShare: 0.16,
+              wideMin: 120,
+              wideMax: 180,
             ),
-            Text(
-              step.timed ? restLabel(step.reps) : '${step.reps}',
-              style: TextStyle(
-                color: context.mending.ink,
-                fontSize: 40,
-                fontWeight: FontWeight.w800,
-                fontFeatures: [FontFeature.tabularFigures()],
+          ),
+          const SizedBox(height: 16),
+          _targetRow(step),
+          const SizedBox(height: 16),
+          Expanded(
+            flex: 5,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const aspect = 3 / 2;
+                final span = constraints.maxWidth;
+                final cap = span < 600
+                    ? span * 0.9
+                    : (span * 0.36).clamp(240.0, 420.0);
+                var width = cap;
+                var height = width / aspect;
+                if (constraints.maxHeight < height) {
+                  height = constraints.maxHeight;
+                  width = height * aspect;
+                }
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: width,
+                    height: height,
+                    child: _visualLarge ? null : _sessionVisual(step, movement),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The same clip, either in the page or enlarged over it.
+  Widget _sessionVisual(_LiveStep step, MovementType movement) {
+    final model = MendingScope.of(context);
+    return MovementVisualView(
+      key: _visualKey,
+      visual: model.catalog.visualFor(movement.id),
+      side: step.side ?? movement.sideForSet(step.setNumber),
+      sessionClip: true,
+      aspectRatio: 3 / 2,
+      maxWidth: _visualLarge ? 720 : 480,
+      showControls: _visualLarge,
+      onPictureTap: () => setState(() => _visualLarge = !_visualLarge),
+    );
+  }
+
+  Widget _visualCover() {
+    final step = _step;
+    final movement = step.movement!;
+    return Positioned.fill(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 180),
+        builder: (context, t, child) {
+          return ColoredBox(
+            color: Colors.black.withValues(alpha: 0.5 * t),
+            child: GestureDetector(
+              key: const Key('session-visual-cover'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _visualLarge = false),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 28,
+                  ),
+                  child: Transform.scale(scale: 0.88 + 0.12 * t, child: child),
+                ),
               ),
             ),
-            IconButton(
-              key: const Key('session-reps-add'),
-              onPressed: step.reps < _countMax
-                  ? () {
-                      setState(
-                        () => step.reps = (step.reps + _countStep).clamp(
-                          0,
-                          _countMax,
-                        ),
-                      );
-                      _pushTimer();
-                    }
-                  : null,
-              icon: const Icon(Icons.add),
+          );
+        },
+        child: _sessionVisual(step, movement),
+      ),
+    );
+  }
+
+  Widget _targetRow(_LiveStep step) {
+    final aim = step.timed ? _clock(step.reps) : '${step.reps}';
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'Target $aim',
+              key: const Key('session-target'),
+              style: TextStyle(
+                color: context.mending.ink,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
-          ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        _RoundIcon(
+          buttonKey: const Key('session-reps-remove'),
+          icon: Icons.remove,
+          onPressed: step.reps > 0 ? () => _changeCount(-1) : null,
+        ),
+        const SizedBox(width: 6),
+        _RoundIcon(
+          buttonKey: const Key('session-reps-add'),
+          icon: Icons.add,
+          onPressed: step.reps < _countMax ? () => _changeCount(1) : null,
         ),
       ],
+    );
+  }
+
+  Widget _timerCircle({
+    required Duration elapsed,
+    required double progress,
+    required Key clockKey,
+    double phoneShare = 0.55,
+    double wideShare = 0.28,
+    double wideMin = 180,
+    double wideMax = 260,
+  }) {
+    final running = _step.runningSince != null;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final span = constraints.maxWidth;
+        final widthCap = span < 600
+            ? span * phoneShare
+            : (span * wideShare).clamp(wideMin, wideMax);
+        final heightCap = constraints.maxHeight;
+        final diameter = heightCap.isFinite && heightCap < widthCap
+            ? heightCap
+            : widthCap;
+        const stroke = 10.0;
+        // The ring is centered on the edge, so its inner lip is half a stroke in.
+        final inner = stroke / 2;
+        final ink = context.mending.ink;
+        final label = _clock(elapsed.inSeconds);
+        final minGap = (diameter * 0.035).clamp(4.0, 10.0);
+        final clockFloor = (diameter * 0.30).clamp(22.0, 56.0);
+        final minIcon = (diameter * 0.24).clamp(28.0, 56.0);
+        final innerWidth = diameter - stroke;
+        final innerBottom = diameter - inner;
+        final needed = minIcon + minGap * 2;
+        var clockSize = (diameter * 0.42).clamp(28.0, 72.0);
+
+        TextPainter measure(double size) {
+          return TextPainter(
+            text: TextSpan(
+              text: label,
+              style: TextStyle(
+                color: ink,
+                fontSize: size,
+                height: 1,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout();
+        }
+
+        var clock = measure(clockSize);
+        if (clock.width > innerWidth && clock.width > 0) {
+          clockSize *= innerWidth / clock.width;
+          clock.dispose();
+          clock = measure(clockSize);
+        }
+        var textHeight = clock.height;
+        var textBottom = diameter / 2 + textHeight / 2;
+        var band = innerBottom - textBottom;
+        if (band < needed && clockSize > clockFloor) {
+          final floor = measure(clockFloor);
+          final target = textHeight - (needed - band) * 2;
+          final nextHeight = target < floor.height ? floor.height : target;
+          if (textHeight > 0) {
+            clockSize *= nextHeight / textHeight;
+          }
+          floor.dispose();
+          clock.dispose();
+          clock = measure(clockSize);
+          textHeight = clock.height;
+          textBottom = diameter / 2 + textHeight / 2;
+          band = innerBottom - textBottom;
+        }
+        clock.dispose();
+        var iconBox = band - minGap * 2;
+        if (iconBox < 0) iconBox = 0;
+        final iconCap = diameter * 0.36;
+        if (iconBox > iconCap) iconBox = iconCap;
+        final gap = band <= iconBox ? 0.0 : (band - iconBox) / 2;
+        final iconTop = textBottom + gap;
+        return Align(
+          alignment: Alignment.topCenter,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: SizedBox(
+            width: diameter,
+            height: diameter,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CircularProgressIndicator(
+                  value: progress.clamp(0.0, 1.0),
+                  strokeWidth: stroke,
+                  color: context.mending.blue,
+                  backgroundColor: context.mending.blue.withValues(alpha: 0.15),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(inner),
+                  child: Tooltip(
+                    message: running ? 'Pause' : 'Play',
+                    child: Material(
+                      type: MaterialType.transparency,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const Key('session-pause'),
+                        customBorder: const CircleBorder(),
+                        onTap: _toggleRun,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                ),
+                Center(
+                  child: IgnorePointer(
+                    child: Text(
+                      label,
+                      key: clockKey,
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: clockSize,
+                        height: 1,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: iconTop,
+                  left: 0,
+                  right: 0,
+                  height: iconBox,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: Container(
+                        key: const Key('session-pause-mark'),
+                        width: iconBox,
+                        height: iconBox,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: ink.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Icon(
+                          running
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: iconBox * 0.62,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -760,44 +1195,10 @@ class _SessionPageState extends State<SessionPage>
       children: [
         _restHeading(),
         const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final span = constraints.maxWidth;
-            final diameter = span < 600
-                ? span * 0.55
-                : (span * 0.28).clamp(180.0, 260.0);
-            return Center(
-              child: SizedBox(
-                width: diameter,
-                height: diameter,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    CircularProgressIndicator(
-                      value: progress.clamp(0.0, 1.0),
-                      strokeWidth: 10,
-                      color: context.mending.blue,
-                      backgroundColor: context.mending.blue.withValues(
-                        alpha: 0.15,
-                      ),
-                    ),
-                    Center(
-                      child: Text(
-                        _clock(elapsed.inSeconds),
-                        key: const Key('rest-elapsed'),
-                        style: TextStyle(
-                          color: context.mending.ink,
-                          fontSize: 52,
-                          fontWeight: FontWeight.w800,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+        _timerCircle(
+          elapsed: elapsed,
+          progress: progress,
+          clockKey: const Key('rest-elapsed'),
         ),
         const SizedBox(height: 48),
         Center(
@@ -1097,6 +1498,69 @@ class _VibrateButton extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RoundIcon extends StatelessWidget {
+  const _RoundIcon({
+    required this.buttonKey,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      key: buttonKey,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        foregroundColor: context.mending.ink,
+        side: BorderSide(color: context.mending.ink.withValues(alpha: 0.45)),
+        shape: const CircleBorder(),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.all(4),
+        minimumSize: const Size.square(32),
+      ),
+      icon: Icon(icon, size: 18),
+    );
+  }
+}
+
+/// A large X that grows, then fades, while Skip moves on.
+class _SkipCross extends StatelessWidget {
+  const _SkipCross({required this.animation});
+
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context).shortestSide * 0.46;
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) {
+        final t = animation.value;
+        final grow = (t / 0.5).clamp(0.0, 1.0);
+        final opacity = t < 0.5 ? 1.0 : (1 - (t - 0.5) / 0.5).clamp(0.0, 1.0);
+        return Opacity(
+          opacity: opacity,
+          child: Center(
+            child: Transform.scale(
+              scale: 0.2 + 0.8 * grow,
+              child: Icon(
+                Icons.close_rounded,
+                key: const Key('skip-mark'),
+                size: size,
+                color: context.mending.ink,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

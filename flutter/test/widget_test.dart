@@ -350,7 +350,7 @@ void main() {
 
     expect(find.text('Set 1 of 2'), findsOneWidget);
     expect(find.text('0:00'), findsOneWidget);
-    expect(find.text('Hold 30 s'), findsOneWidget);
+    expect(find.text('Target 0:30'), findsOneWidget);
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
     expect(find.text('Rest'), findsOneWidget);
@@ -412,7 +412,7 @@ void main() {
     expect(find.text('Left side'), findsOneWidget);
     expect(find.textContaining('Keep the knee bent'), findsOneWidget);
     expect(find.text('Set 1 of 8'), findsNothing);
-    expect(find.text('Hold 10 s'), findsOneWidget);
+    expect(find.text('Target 0:10'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
@@ -433,7 +433,7 @@ void main() {
     await tester.tap(find.text('Start exercise'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Do 10 reps'), findsOneWidget);
+    expect(find.text('Target 10'), findsOneWidget);
     expect(find.byKey(const Key('set-ready')), findsNothing);
   });
 
@@ -1154,7 +1154,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Hold 35 s'), findsOneWidget);
+    expect(find.text('Target 0:35'), findsOneWidget);
   });
 
   testWidgets('a finished routine moves from Ready to Waiting', (tester) async {
@@ -1203,6 +1203,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2000));
     expect(find.text('Waiting'), findsOneWidget);
     expect(find.text('Move to waiting'), findsNothing);
+    expect(
+      find.byKey(Key('routine-check-${model.routines.single.id}')),
+      findsOneWidget,
+    );
     expect(model.routines.single.playedAt, isNotEmpty);
     await tester.pump(const Duration(milliseconds: 1500));
   });
@@ -1495,7 +1499,7 @@ void main() {
     await tester.pump();
     expect(find.text('Left side'), findsOneWidget);
     expect(find.text('Right side'), findsNothing);
-    expect(find.text('Hold 45 s'), findsOneWidget);
+    expect(find.text('Target 0:45'), findsOneWidget);
     expect(find.text('Rest'), findsNothing);
     _expectSideCorner(tester, 'Left side');
 
@@ -1504,7 +1508,7 @@ void main() {
     expect(find.text('Right side'), findsOneWidget);
     expect(find.text('Left side'), findsNothing);
     expect(find.text('Rest'), findsNothing);
-    expect(find.text('Hold 45 s'), findsOneWidget);
+    expect(find.text('Target 0:45'), findsOneWidget);
     _expectSideCorner(tester, 'Right side');
   });
 
@@ -1532,16 +1536,14 @@ void main() {
 
     final play = tester.getRect(find.byKey(const Key('routine-play')));
     final label = tester.getRect(find.text('Play'));
-    final options = tester.getRect(
-      find.byKey(const Key('routine-play-options')),
-    );
     expect((label.center.dx - play.center.dx).abs(), lessThan(8));
-    expect((options.center.dy - play.center.dy).abs(), lessThan(8));
-    expect(play.right - options.right, lessThan(16));
-    expect(options.left, greaterThan(label.right));
+    expect(find.byKey(const Key('routine-play-options')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('routine-play-options')));
-    await tester.pump();
+    await tester.tap(find.byKey(const Key('routine-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Play subset'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('routine-play-subset')));
+    await tester.pumpAndSettle();
     expect(
       tester
           .widget<Opacity>(find.byKey(const Key('routine-edit-chrome')))
@@ -1566,6 +1568,16 @@ void main() {
     );
     await tester.pump();
     expect(model.routines.single.sets, 2);
+    expect(find.text('Exit subset play'), findsOneWidget);
+    expect(find.byKey(const Key('selection-undo')), findsNothing);
+    await tester.tap(find.byKey(const Key('exit-subset-play')));
+    await tester.pump();
+    expect(find.text('Exit subset play'), findsNothing);
+    expect(find.byKey(const Key('selection-undo')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('routine-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('routine-play-subset')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('routine-play')));
     await tester.pump();
     expect(find.byType(SessionPage), findsNothing);
@@ -1805,6 +1817,202 @@ void main() {
     expect(find.byKey(const Key('make-routine')), findsOneWidget);
     expect(find.byKey(const Key('routine-name')), findsNothing);
     expect(find.byKey(const Key('exercise-title')), findsNothing);
+  });
+
+  testWidgets('the routine menu copies and deletes', (tester) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final name = model.routines.single.name;
+    await tester.tap(find.byKey(const Key('routine-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy routine'));
+    await tester.pumpAndSettle();
+    expect(model.routines, hasLength(2));
+    expect(model.routines.last.name, '$name 2');
+    expect(find.text('Copied as $name 2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('routine-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete routine'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this routine?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('delete-confirm')));
+    await tester.pumpAndSettle();
+    expect(model.routines, hasLength(1));
+    expect(model.routines.single.name, '$name 2');
+    expect(find.byKey(const Key('make-routine')), findsOneWidget);
+  });
+
+  testWidgets('pause freezes the exercise clock and the rest clock', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await openMovement(tester, 'Ankle stretch');
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('0:00'), findsOneWidget);
+
+    clock = clock.add(const Duration(seconds: 5));
+    await tester.pump();
+    expect(find.text('0:05'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('session-pause')));
+    await tester.pump();
+    clock = clock.add(const Duration(seconds: 5));
+    await tester.pump();
+    expect(find.text('0:05'), findsOneWidget);
+    expect(find.byTooltip('Play'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('session-pause')));
+    await tester.pump();
+    clock = clock.add(const Duration(seconds: 4));
+    await tester.pump();
+    expect(find.text('0:09'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    expect(find.text('0:00'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('session-pause')));
+    await tester.pump();
+    clock = clock.add(const Duration(seconds: 6));
+    await tester.pump();
+    expect(find.text('0:00'), findsOneWidget);
+    expect(find.byKey(const Key('rest-elapsed')), findsOneWidget);
+  });
+
+  testWidgets('a shorter hold flashes once the elapsed time has passed it', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await openMovement(tester, 'Ankle stretch');
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    clock = clock.add(const Duration(seconds: 12));
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const Key('session-reps-remove')));
+      await tester.pump();
+    }
+    expect(find.text('Target 0:15'), findsOneWidget);
+    expect(find.byKey(const Key('set-ready')), findsNothing);
+    await tester.tap(find.byKey(const Key('session-reps-remove')));
+    await tester.pump();
+    expect(find.text('Target 0:10'), findsOneWidget);
+    expect(find.byKey(const Key('set-ready')), findsOneWidget);
+  });
+
+  testWidgets('a changed hold is kept for the next round and the routine', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('routine-sets-add')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-reps-remove')));
+    await tester.pump();
+    expect(find.text('Target 0:25'), findsOneWidget);
+    expect(model.routines.single.slots.single.count, 25);
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    expect(find.text('Target 0:25'), findsOneWidget);
+  });
+
+  testWidgets('the exercise screen fits on a small phone', (tester) async {
+    await start(tester, size: const Size(320, 568));
+    await openMovement(tester, 'Ankle stretch');
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final visual = tester.getRect(find.byType(MovementVisualView));
+    final next = tester.getRect(find.byKey(const Key('session-next')));
+    expect(visual.bottom, lessThanOrEqualTo(next.top));
+    expect(
+      visual.top,
+      greaterThan(tester.getRect(find.text('Target 0:30')).bottom),
+    );
+    expect(visual.width, greaterThan(visual.height * 1.2));
+    expect(
+      visual.top - tester.getRect(find.text('Target 0:30')).bottom,
+      greaterThan(12),
+    );
+    expect(tester.takeException(), isNull);
+    final skip = tester.getSize(find.byKey(const Key('session-skip')));
+    expect(skip.height, next.height);
+    final skipButton = tester.widget<OutlinedButton>(
+      find.byKey(const Key('session-skip')),
+    );
+    expect(skipButton.style?.shape?.resolve({}), isA<RoundedRectangleBorder>());
+    final ring = tester.getRect(find.byType(CircularProgressIndicator));
+    final pause = tester.getRect(find.byKey(const Key('session-pause')));
+    expect(pause.width, greaterThan(ring.width * 0.8));
+    final clock = tester.getRect(find.byKey(const Key('set-elapsed')));
+    expect((clock.center.dy - ring.center.dy).abs(), lessThan(2));
+    final mark = tester.getRect(find.byKey(const Key('session-pause-mark')));
+    final above = mark.top - clock.bottom;
+    final below = ring.bottom - 5 - mark.bottom;
+    expect((above - below).abs(), lessThan(2));
+    expect(mark.top, greaterThan(clock.bottom));
+  });
+
+  testWidgets('tapping the visual opens it over the screen', (tester) async {
+    await start(tester, size: const Size(390, 844));
+    await openMovement(tester, 'Ankle stretch');
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final before = tester.getSize(find.byType(MovementVisualView));
+    await tester.tap(find.byType(MovementVisualView));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const Key('session-visual-cover')), findsOneWidget);
+    final after = tester.getSize(find.byType(MovementVisualView));
+    expect(after.width, greaterThan(before.width));
+    expect(after.height, greaterThan(before.height));
+    await tester.tap(find.byKey(const Key('session-visual-cover')));
+    await tester.pump();
+    expect(find.byKey(const Key('session-visual-cover')), findsNothing);
+  });
+
+  testWidgets('skip shows an X and then the exercise after the rest', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(390, 1400));
+    await openMovement(tester, 'Ankle stretch');
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Set 1 of 2'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('session-skip')));
+    await tester.pump();
+    expect(find.byKey(const Key('skip-mark')), findsOneWidget);
+    expect(find.text('Set 1 of 2'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Set 2 of 2'), findsOneWidget);
+    expect(find.text('Rest'), findsNothing);
+    expect(find.byKey(const Key('skip-mark')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('skip-mark')), findsNothing);
   });
 }
 

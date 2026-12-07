@@ -132,6 +132,15 @@ void main() {
     expect(steps[0].setCount, 1);
   });
 
+  test('a copy adds the next free number', () {
+    expect(copiedRoutineName('Morning', const ['Morning']), 'Morning 2');
+    expect(
+      copiedRoutineName('Morning', const ['Morning', 'Morning 2']),
+      'Morning 3',
+    );
+    expect(copiedRoutineName('Morning 2', const ['Morning 2']), 'Morning 2 2');
+  });
+
   test('generated names skip ones already used', () {
     final taken = [
       for (final adjective in routineAdjectives)
