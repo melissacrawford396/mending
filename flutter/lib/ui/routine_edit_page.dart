@@ -636,16 +636,22 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                 shape: const CircleBorder(),
               ),
               onSelected: (value) {
+                if (value == 'subset') _togglePicking();
                 if (value == 'delete') unawaited(_deleteRoutine());
                 if (value == 'copy') unawaited(_copyRoutine());
               },
-              itemBuilder: (context) => const [
+              itemBuilder: (context) => [
                 PopupMenuItem(
+                  key: const Key('routine-play-subset'),
+                  value: 'subset',
+                  child: Text(_picking ? 'Stop choosing' : 'Play subset'),
+                ),
+                const PopupMenuItem(
                   key: Key('routine-delete'),
                   value: 'delete',
                   child: Text('Delete routine'),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   key: Key('routine-copy'),
                   value: 'copy',
                   child: Text('Copy routine'),
@@ -838,47 +844,16 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   }
 
   Widget _playButton(Routine routine) {
-    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     return SizedBox(
       height: 52,
       width: double.infinity,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned.fill(
-            child: FilledButton(
-              key: const Key('routine-play'),
-              onPressed: _playing || !_canPlay(routine)
-                  ? null
-                  : () => _play(routine),
-              style: FilledButton.styleFrom(
-                textStyle: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              child: const Text('Play'),
-            ),
-          ),
-          Positioned(
-            right: 6,
-            child: IconButton(
-              key: const Key('routine-play-options'),
-              tooltip: _picking ? 'Stop choosing' : 'Choose exercises',
-              onPressed: _togglePicking,
-              style: IconButton.styleFrom(
-                foregroundColor: onPrimary,
-                side: BorderSide(color: onPrimary),
-                shape: const CircleBorder(),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                padding: const EdgeInsets.all(4),
-                minimumSize: const Size.square(36),
-                maximumSize: const Size.square(36),
-              ),
-              icon: const Icon(Icons.more_vert, size: 20),
-            ),
-          ),
-        ],
+      child: FilledButton(
+        key: const Key('routine-play'),
+        onPressed: _playing || !_canPlay(routine) ? null : () => _play(routine),
+        style: FilledButton.styleFrom(
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        child: const Text('Play'),
       ),
     );
   }

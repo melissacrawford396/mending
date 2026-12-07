@@ -1536,16 +1536,14 @@ void main() {
 
     final play = tester.getRect(find.byKey(const Key('routine-play')));
     final label = tester.getRect(find.text('Play'));
-    final options = tester.getRect(
-      find.byKey(const Key('routine-play-options')),
-    );
     expect((label.center.dx - play.center.dx).abs(), lessThan(8));
-    expect((options.center.dy - play.center.dy).abs(), lessThan(8));
-    expect(play.right - options.right, lessThan(16));
-    expect(options.left, greaterThan(label.right));
+    expect(find.byKey(const Key('routine-play-options')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('routine-play-options')));
-    await tester.pump();
+    await tester.tap(find.byKey(const Key('routine-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Play subset'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('routine-play-subset')));
+    await tester.pumpAndSettle();
     expect(
       tester
           .widget<Opacity>(find.byKey(const Key('routine-edit-chrome')))
@@ -1925,6 +1923,39 @@ void main() {
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
     expect(find.text('Target 0:25'), findsOneWidget);
+  });
+
+  testWidgets('the exercise screen fits on a small phone', (tester) async {
+    await start(tester, size: const Size(320, 568));
+    await openMovement(tester, 'Ankle stretch');
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final visual = tester.getRect(find.byType(MovementVisualView));
+    final next = tester.getRect(find.byKey(const Key('session-next')));
+    expect(visual.bottom, lessThanOrEqualTo(next.top));
+    expect(
+      visual.top,
+      greaterThan(tester.getRect(find.text('Target 0:30')).bottom),
+    );
+    expect(tester.takeException(), isNull);
+    final skip = tester.getSize(find.byKey(const Key('session-skip')));
+    expect(skip.height, next.height);
+    final skipButton = tester.widget<OutlinedButton>(
+      find.byKey(const Key('session-skip')),
+    );
+    expect(skipButton.style?.shape?.resolve({}), isA<RoundedRectangleBorder>());
+    final ring = tester.getRect(find.byType(CircularProgressIndicator));
+    final pause = tester.getRect(find.byKey(const Key('session-pause')));
+    expect(pause.width, greaterThan(ring.width * 0.8));
+    final clock = tester.getRect(find.byKey(const Key('set-elapsed')));
+    expect((clock.center.dy - ring.center.dy).abs(), lessThan(2));
+    final mark = tester.getRect(find.byKey(const Key('session-pause-mark')));
+    final above = mark.top - clock.bottom;
+    final below = ring.bottom - 5 - mark.bottom;
+    expect((above - below).abs(), lessThan(2));
+    expect(mark.top, greaterThan(clock.bottom));
   });
 
   testWidgets('skip shows an X and then the exercise after the rest', (

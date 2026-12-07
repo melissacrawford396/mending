@@ -735,14 +735,14 @@ class _SessionPageState extends State<SessionPage>
                               onPressed: _skipping ? null : _onSkip,
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: context.mending.ink,
-                                shape: const StadiumBorder(),
-                                minimumSize: const Size(0, 32),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                minimumSize: const Size(0, 56),
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
+                                  horizontal: 14,
                                 ),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                visualDensity: VisualDensity.compact,
                                 textStyle: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -876,25 +876,55 @@ class _SessionPageState extends State<SessionPage>
     final progress = !step.timed || step.target <= 0
         ? (step.timed && step.target <= 0 ? 1.0 : 0.0)
         : elapsed.inMilliseconds / (step.target * 1000);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      children: [
-        _setHeading(step),
-        const SizedBox(height: 12),
-        _timerCircle(
-          elapsed: elapsed,
-          progress: progress,
-          clockKey: const Key('set-elapsed'),
-        ),
-        const SizedBox(height: 12),
-        _targetRow(step),
-        const SizedBox(height: 16),
-        MovementVisualView(
-          visual: model.catalog.visualFor(movement.id),
-          side: step.side ?? movement.sideForSet(step.setNumber),
-          sessionClip: true,
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      child: Column(
+        children: [
+          _setHeading(step),
+          const SizedBox(height: 8),
+          Flexible(
+            flex: 4,
+            child: _timerCircle(
+              elapsed: elapsed,
+              progress: progress,
+              clockKey: const Key('set-elapsed'),
+              phoneShare: 0.42,
+              wideShare: 0.16,
+              wideMin: 120,
+              wideMax: 180,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _targetRow(step),
+          const SizedBox(height: 8),
+          Expanded(
+            flex: 5,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final span = constraints.maxWidth;
+                final cap = span < 600
+                    ? span * 0.72
+                    : (span * 0.24).clamp(160.0, 260.0);
+                final side = constraints.maxHeight < cap
+                    ? constraints.maxHeight
+                    : cap;
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: side,
+                    height: side,
+                    child: MovementVisualView(
+                      visual: model.catalog.visualFor(movement.id),
+                      side: step.side ?? movement.sideForSet(step.setNumber),
+                      sessionClip: true,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -903,14 +933,19 @@ class _SessionPageState extends State<SessionPage>
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(
-          'Target $aim',
-          key: const Key('session-target'),
-          style: TextStyle(
-            color: context.mending.ink,
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'Target $aim',
+              key: const Key('session-target'),
+              style: TextStyle(
+                color: context.mending.ink,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 12),
@@ -933,15 +968,86 @@ class _SessionPageState extends State<SessionPage>
     required Duration elapsed,
     required double progress,
     required Key clockKey,
+    double phoneShare = 0.55,
+    double wideShare = 0.28,
+    double wideMin = 180,
+    double wideMax = 260,
   }) {
     final running = _step.runningSince != null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final span = constraints.maxWidth;
-        final diameter = span < 600
-            ? span * 0.55
-            : (span * 0.28).clamp(180.0, 260.0);
-        return Center(
+        final widthCap = span < 600
+            ? span * phoneShare
+            : (span * wideShare).clamp(wideMin, wideMax);
+        final heightCap = constraints.maxHeight;
+        final diameter = heightCap.isFinite && heightCap < widthCap
+            ? heightCap
+            : widthCap;
+        const stroke = 10.0;
+        // The ring is centered on the edge, so its inner lip is half a stroke in.
+        final inner = stroke / 2;
+        final ink = context.mending.ink;
+        final label = _clock(elapsed.inSeconds);
+        final minGap = (diameter * 0.035).clamp(4.0, 10.0);
+        final clockFloor = (diameter * 0.30).clamp(22.0, 56.0);
+        final minIcon = (diameter * 0.24).clamp(28.0, 56.0);
+        final innerWidth = diameter - stroke;
+        final innerBottom = diameter - inner;
+        final needed = minIcon + minGap * 2;
+        var clockSize = (diameter * 0.42).clamp(28.0, 72.0);
+
+        TextPainter measure(double size) {
+          return TextPainter(
+            text: TextSpan(
+              text: label,
+              style: TextStyle(
+                color: ink,
+                fontSize: size,
+                height: 1,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout();
+        }
+
+        var clock = measure(clockSize);
+        if (clock.width > innerWidth && clock.width > 0) {
+          clockSize *= innerWidth / clock.width;
+          clock.dispose();
+          clock = measure(clockSize);
+        }
+        var textHeight = clock.height;
+        var textBottom = diameter / 2 + textHeight / 2;
+        var band = innerBottom - textBottom;
+        if (band < needed && clockSize > clockFloor) {
+          final floor = measure(clockFloor);
+          final target = textHeight - (needed - band) * 2;
+          final nextHeight = target < floor.height ? floor.height : target;
+          if (textHeight > 0) {
+            clockSize *= nextHeight / textHeight;
+          }
+          floor.dispose();
+          clock.dispose();
+          clock = measure(clockSize);
+          textHeight = clock.height;
+          textBottom = diameter / 2 + textHeight / 2;
+          band = innerBottom - textBottom;
+        }
+        clock.dispose();
+        var iconBox = band - minGap * 2;
+        if (iconBox < 0) iconBox = 0;
+        final iconCap = diameter * 0.36;
+        if (iconBox > iconCap) iconBox = iconCap;
+        final gap = band <= iconBox ? 0.0 : (band - iconBox) / 2;
+        final iconTop = textBottom + gap;
+        return Align(
+          alignment: Alignment.topCenter,
+          widthFactor: 1,
+          heightFactor: 1,
           child: SizedBox(
             width: diameter,
             height: diameter,
@@ -950,33 +1056,69 @@ class _SessionPageState extends State<SessionPage>
               children: [
                 CircularProgressIndicator(
                   value: progress.clamp(0.0, 1.0),
-                  strokeWidth: 10,
+                  strokeWidth: stroke,
                   color: context.mending.blue,
                   backgroundColor: context.mending.blue.withValues(alpha: 0.15),
                 ),
+                Padding(
+                  padding: EdgeInsets.all(inner),
+                  child: Tooltip(
+                    message: running ? 'Pause' : 'Play',
+                    child: Material(
+                      type: MaterialType.transparency,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const Key('session-pause'),
+                        customBorder: const CircleBorder(),
+                        onTap: _toggleRun,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                ),
                 Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _clock(elapsed.inSeconds),
-                        key: clockKey,
-                        style: TextStyle(
-                          color: context.mending.ink,
-                          fontSize: 40,
-                          fontWeight: FontWeight.w800,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                  child: IgnorePointer(
+                    child: Text(
+                      label,
+                      key: clockKey,
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: clockSize,
+                        height: 1,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: iconTop,
+                  left: 0,
+                  right: 0,
+                  height: iconBox,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: Container(
+                        key: const Key('session-pause-mark'),
+                        width: iconBox,
+                        height: iconBox,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: ink.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Icon(
+                          running
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: iconBox * 0.62,
+                          color: ink,
                         ),
                       ),
-                      _RoundIcon(
-                        buttonKey: const Key('session-pause'),
-                        icon: running
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        tooltip: running ? 'Pause' : 'Play',
-                        onPressed: _toggleRun,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -1311,19 +1453,16 @@ class _RoundIcon extends StatelessWidget {
     required this.buttonKey,
     required this.icon,
     required this.onPressed,
-    this.tooltip,
   });
 
   final Key buttonKey;
   final IconData icon;
   final VoidCallback? onPressed;
-  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       key: buttonKey,
-      tooltip: tooltip,
       onPressed: onPressed,
       style: IconButton.styleFrom(
         foregroundColor: context.mending.ink,
