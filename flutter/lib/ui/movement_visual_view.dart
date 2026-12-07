@@ -32,6 +32,10 @@ class MovementVisualView extends StatefulWidget {
     required this.visual,
     this.side,
     this.sessionClip = false,
+    this.aspectRatio = 1,
+    this.maxWidth = 480,
+    this.showControls = false,
+    this.onPictureTap,
   });
 
   final MovementVisual visual;
@@ -41,6 +45,17 @@ class MovementVisualView extends StatefulWidget {
 
   /// Plays and loops immediately. A tap stops or plays, and reveals the seek bar.
   final bool sessionClip;
+
+  /// Width divided by height. The movement page stays square.
+  final double aspectRatio;
+
+  final double maxWidth;
+
+  /// Shows the seek bar on a session clip before the picture has been tapped.
+  final bool showControls;
+
+  /// When set, a tap on the picture calls this instead of play or stop.
+  final VoidCallback? onPictureTap;
 
   @override
   State<MovementVisualView> createState() => _MovementVisualViewState();
@@ -116,7 +131,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
         visual.localRepresentation != null || visual.representation != null;
     final Widget picture;
     if (playable) {
-      picture = _Clip(controller: controller, onToggle: _toggle);
+      picture = _Clip(controller: controller);
     } else if (hasClip && !_failed) {
       picture = const ColoredBox(color: Color(0xFFE7ECF5));
     } else if (visual.localThumbnail != null || visual.thumbnail != null) {
@@ -125,11 +140,12 @@ class _MovementVisualViewState extends State<MovementVisualView> {
       picture = const _Placeholder();
     }
 
+    final showBar = !widget.sessionClip || _showSeek || widget.showControls;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: BoxConstraints(maxWidth: widget.maxWidth),
         child: AspectRatio(
-          aspectRatio: 1,
+          aspectRatio: widget.aspectRatio,
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
@@ -143,9 +159,13 @@ class _MovementVisualViewState extends State<MovementVisualView> {
             child: Column(
               children: [
                 Expanded(
-                  child: _Picture(picture: picture, side: widget.side),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onPictureTap ?? (playable ? _toggle : null),
+                    child: _Picture(picture: picture, side: widget.side),
+                  ),
                 ),
-                if (!widget.sessionClip || _showSeek)
+                if (showBar)
                   _Controls(
                     controller: playable ? controller : null,
                     onToggle: _toggle,
@@ -216,41 +236,37 @@ class _Still extends StatelessWidget {
 }
 
 class _Clip extends StatelessWidget {
-  const _Clip({required this.controller, required this.onToggle});
+  const _Clip({required this.controller});
 
   final VideoPlayerController controller;
-  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onToggle,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          FittedBox(
-            fit: BoxFit.cover,
-            child: SizedBox(
-              width: controller.value.size.width,
-              height: controller.value.size.height,
-              child: VideoPlayer(controller),
-            ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(
+            width: controller.value.size.width,
+            height: controller.value.size.height,
+            child: VideoPlayer(controller),
           ),
-          ValueListenableBuilder<VideoPlayerValue>(
-            valueListenable: controller,
-            builder: (context, value, _) => value.isPlaying
-                ? const SizedBox.shrink()
-                : const Center(
-                    child: Icon(
-                      Icons.play_circle_fill_rounded,
-                      size: 72,
-                      color: Colors.white,
-                      shadows: [Shadow(blurRadius: 12, color: Colors.black38)],
-                    ),
+        ),
+        ValueListenableBuilder<VideoPlayerValue>(
+          valueListenable: controller,
+          builder: (context, value, _) => value.isPlaying
+              ? const SizedBox.shrink()
+              : const Center(
+                  child: Icon(
+                    Icons.play_circle_fill_rounded,
+                    size: 72,
+                    color: Colors.white,
+                    shadows: [Shadow(blurRadius: 12, color: Colors.black38)],
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 }

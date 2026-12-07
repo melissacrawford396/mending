@@ -245,6 +245,8 @@ class _SessionPageState extends State<SessionPage>
     for (final step in widget.steps) _LiveStep.fromPlan(step),
   ];
   var _index = 0;
+  var _visualLarge = false;
+  final _visualKey = GlobalKey();
   Ticker? _ticker;
   var _finishing = false;
   var _skipping = false;
@@ -396,6 +398,7 @@ class _SessionPageState extends State<SessionPage>
       return;
     }
     setState(() {
+      _visualLarge = false;
       _index++;
       _resume(_index);
     });
@@ -407,6 +410,7 @@ class _SessionPageState extends State<SessionPage>
     unawaited(cancelHoldAlert());
     _pause(_index);
     setState(() {
+      _visualLarge = false;
       _index--;
       _resume(_index);
     });
@@ -483,7 +487,10 @@ class _SessionPageState extends State<SessionPage>
     }
     _skipTo = next >= _steps.length ? null : next;
     _skipAdvanced = false;
-    setState(() => _skipping = true);
+    setState(() {
+      _visualLarge = false;
+      _skipping = true;
+    });
     _skipX.forward(from: 0);
   }
 
@@ -503,6 +510,7 @@ class _SessionPageState extends State<SessionPage>
       return;
     }
     setState(() {
+      _visualLarge = false;
       _index = landing;
       _resume(_index);
     });
@@ -696,7 +704,7 @@ class _SessionPageState extends State<SessionPage>
           Scaffold(
             backgroundColor: wash,
             appBar: AppBar(backgroundColor: wash, title: Text(_title)),
-            body: _resting ? _restView() : _setView(context),
+            body: _resting ? _restView() : _setView(),
             bottomNavigationBar: SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -765,6 +773,7 @@ class _SessionPageState extends State<SessionPage>
             const Positioned.fill(
               child: IgnorePointer(child: _EdgeChecks(key: Key('set-ready'))),
             ),
+          if (_visualLarge && !_resting) _visualCover(),
           if (_skipping)
             Positioned.fill(
               child: AbsorbPointer(child: _SkipCross(animation: _skipX)),
@@ -868,8 +877,7 @@ class _SessionPageState extends State<SessionPage>
     return 'Next: ${move.name}, ${side.toLowerCase()}';
   }
 
-  Widget _setView(BuildContext context) {
-    final model = MendingScope.of(context);
+  Widget _setView() {
     final step = _step;
     final movement = step.movement!;
     final elapsed = _elapsedOf(step);
@@ -894,36 +902,82 @@ class _SessionPageState extends State<SessionPage>
               wideMax: 180,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           _targetRow(step),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           Expanded(
             flex: 5,
             child: LayoutBuilder(
               builder: (context, constraints) {
+                const aspect = 3 / 2;
                 final span = constraints.maxWidth;
                 final cap = span < 600
-                    ? span * 0.72
-                    : (span * 0.24).clamp(160.0, 260.0);
-                final side = constraints.maxHeight < cap
-                    ? constraints.maxHeight
-                    : cap;
+                    ? span * 0.9
+                    : (span * 0.36).clamp(240.0, 420.0);
+                var width = cap;
+                var height = width / aspect;
+                if (constraints.maxHeight < height) {
+                  height = constraints.maxHeight;
+                  width = height * aspect;
+                }
                 return Align(
                   alignment: Alignment.topCenter,
                   child: SizedBox(
-                    width: side,
-                    height: side,
-                    child: MovementVisualView(
-                      visual: model.catalog.visualFor(movement.id),
-                      side: step.side ?? movement.sideForSet(step.setNumber),
-                      sessionClip: true,
-                    ),
+                    width: width,
+                    height: height,
+                    child: _visualLarge ? null : _sessionVisual(step, movement),
                   ),
                 );
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// The same clip, either in the page or enlarged over it.
+  Widget _sessionVisual(_LiveStep step, MovementType movement) {
+    final model = MendingScope.of(context);
+    return MovementVisualView(
+      key: _visualKey,
+      visual: model.catalog.visualFor(movement.id),
+      side: step.side ?? movement.sideForSet(step.setNumber),
+      sessionClip: true,
+      aspectRatio: 3 / 2,
+      maxWidth: _visualLarge ? 720 : 480,
+      showControls: _visualLarge,
+      onPictureTap: () => setState(() => _visualLarge = !_visualLarge),
+    );
+  }
+
+  Widget _visualCover() {
+    final step = _step;
+    final movement = step.movement!;
+    return Positioned.fill(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 180),
+        builder: (context, t, child) {
+          return ColoredBox(
+            color: Colors.black.withValues(alpha: 0.5 * t),
+            child: GestureDetector(
+              key: const Key('session-visual-cover'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _visualLarge = false),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 28,
+                  ),
+                  child: Transform.scale(scale: 0.88 + 0.12 * t, child: child),
+                ),
+              ),
+            ),
+          );
+        },
+        child: _sessionVisual(step, movement),
       ),
     );
   }

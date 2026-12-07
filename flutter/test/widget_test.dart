@@ -1568,6 +1568,16 @@ void main() {
     );
     await tester.pump();
     expect(model.routines.single.sets, 2);
+    expect(find.text('Exit subset play'), findsOneWidget);
+    expect(find.byKey(const Key('selection-undo')), findsNothing);
+    await tester.tap(find.byKey(const Key('exit-subset-play')));
+    await tester.pump();
+    expect(find.text('Exit subset play'), findsNothing);
+    expect(find.byKey(const Key('selection-undo')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('routine-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('routine-play-subset')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('routine-play')));
     await tester.pump();
     expect(find.byType(SessionPage), findsNothing);
@@ -1939,6 +1949,11 @@ void main() {
       visual.top,
       greaterThan(tester.getRect(find.text('Target 0:30')).bottom),
     );
+    expect(visual.width, greaterThan(visual.height * 1.2));
+    expect(
+      visual.top - tester.getRect(find.text('Target 0:30')).bottom,
+      greaterThan(12),
+    );
     expect(tester.takeException(), isNull);
     final skip = tester.getSize(find.byKey(const Key('session-skip')));
     expect(skip.height, next.height);
@@ -1956,6 +1971,26 @@ void main() {
     final below = ring.bottom - 5 - mark.bottom;
     expect((above - below).abs(), lessThan(2));
     expect(mark.top, greaterThan(clock.bottom));
+  });
+
+  testWidgets('tapping the visual opens it over the screen', (tester) async {
+    await start(tester, size: const Size(390, 844));
+    await openMovement(tester, 'Ankle stretch');
+    await scrollTo(tester, find.text('Start exercise'));
+    await tester.tap(find.text('Start exercise'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final before = tester.getSize(find.byType(MovementVisualView));
+    await tester.tap(find.byType(MovementVisualView));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const Key('session-visual-cover')), findsOneWidget);
+    final after = tester.getSize(find.byType(MovementVisualView));
+    expect(after.width, greaterThan(before.width));
+    expect(after.height, greaterThan(before.height));
+    await tester.tap(find.byKey(const Key('session-visual-cover')));
+    await tester.pump();
+    expect(find.byKey(const Key('session-visual-cover')), findsNothing);
   });
 
   testWidgets('skip shows an X and then the exercise after the rest', (

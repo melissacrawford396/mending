@@ -660,83 +660,97 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
             ),
           ],
         ),
-        bottomNavigationBar: Opacity(
-          opacity: _picking ? 0.4 : 1,
-          child: IgnorePointer(
-            ignoring: _picking,
-            child: Material(
-              color: context.mending.surface,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _CircleButton(
-                        buttonKey: const Key('selection-undo'),
-                        tooltip: 'Undo',
-                        icon: Icons.undo,
-                        onPressed: _undo.isEmpty ? null : _undoEdit,
-                      ),
-                      const SizedBox(width: 6),
-                      _CircleButton(
-                        buttonKey: const Key('selection-redo'),
-                        tooltip: 'Redo',
-                        icon: Icons.redo,
-                        onPressed: _redo.isEmpty ? null : _redoEdit,
-                      ),
-                      const SizedBox(width: 16),
-                      _CircleButton(
-                        buttonKey: const Key('selection-up'),
-                        tooltip: hasSelection
-                            ? 'Move up'
-                            : 'Tap the box on a row first.',
-                        icon: Icons.arrow_upward,
-                        tapShowsTooltip: !hasSelection,
-                        onPressed: !hasSelection
-                            ? () {}
-                            : canUp
-                            ? () => _nudge(-1)
-                            : null,
-                      ),
-                      const SizedBox(width: 6),
-                      _CircleButton(
-                        buttonKey: const Key('selection-down'),
-                        tooltip: hasSelection
-                            ? 'Move down'
-                            : 'Tap the box on a row first.',
-                        icon: Icons.arrow_downward,
-                        tapShowsTooltip: !hasSelection,
-                        onPressed: !hasSelection
-                            ? () {}
-                            : canDown
-                            ? () => _nudge(1)
-                            : null,
-                      ),
-                      const SizedBox(width: 16),
-                      _CircleButton(
-                        buttonKey: const Key('selection-delete'),
-                        tooltip: hasSelection
-                            ? 'Delete'
-                            : 'Tap the box on a row first.',
-                        icon: Icons.delete_outline,
-                        tapShowsTooltip: !hasSelection,
-                        onPressed: !hasSelection ? () {} : _deleteSelected,
-                      ),
-                      const SizedBox(width: 20),
-                      _CircleButton(
-                        buttonKey: const Key('selection-copy'),
-                        tooltip: hasSelection
-                            ? 'Copy'
-                            : 'Tap the box on a row first.',
-                        icon: Icons.copy_outlined,
-                        tapShowsTooltip: !hasSelection,
-                        onPressed: !hasSelection ? () {} : _copySelected,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+        bottomNavigationBar: Material(
+          color: context.mending.surface,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+              child: _picking
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        OutlinedButton(
+                          key: const Key('exit-subset-play'),
+                          onPressed: _togglePicking,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: ink,
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            textStyle: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          child: const Text('Exit subset play'),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _CircleButton(
+                          buttonKey: const Key('selection-undo'),
+                          tooltip: 'Undo',
+                          icon: Icons.undo,
+                          onPressed: _undo.isEmpty ? null : _undoEdit,
+                        ),
+                        const SizedBox(width: 6),
+                        _CircleButton(
+                          buttonKey: const Key('selection-redo'),
+                          tooltip: 'Redo',
+                          icon: Icons.redo,
+                          onPressed: _redo.isEmpty ? null : _redoEdit,
+                        ),
+                        const SizedBox(width: 16),
+                        _CircleButton(
+                          buttonKey: const Key('selection-up'),
+                          tooltip: hasSelection
+                              ? 'Move up'
+                              : 'Tap the box on a row first.',
+                          icon: Icons.arrow_upward,
+                          tapShowsTooltip: !hasSelection,
+                          onPressed: !hasSelection
+                              ? () {}
+                              : canUp
+                              ? () => _nudge(-1)
+                              : null,
+                        ),
+                        const SizedBox(width: 6),
+                        _CircleButton(
+                          buttonKey: const Key('selection-down'),
+                          tooltip: hasSelection
+                              ? 'Move down'
+                              : 'Tap the box on a row first.',
+                          icon: Icons.arrow_downward,
+                          tapShowsTooltip: !hasSelection,
+                          onPressed: !hasSelection
+                              ? () {}
+                              : canDown
+                              ? () => _nudge(1)
+                              : null,
+                        ),
+                        const SizedBox(width: 16),
+                        _CircleButton(
+                          buttonKey: const Key('selection-delete'),
+                          tooltip: hasSelection
+                              ? 'Delete'
+                              : 'Tap the box on a row first.',
+                          icon: Icons.delete_outline,
+                          tapShowsTooltip: !hasSelection,
+                          onPressed: !hasSelection ? () {} : _deleteSelected,
+                        ),
+                        const SizedBox(width: 20),
+                        _CircleButton(
+                          buttonKey: const Key('selection-copy'),
+                          tooltip: hasSelection
+                              ? 'Copy'
+                              : 'Tap the box on a row first.',
+                          icon: Icons.copy_outlined,
+                          tapShowsTooltip: !hasSelection,
+                          onPressed: !hasSelection ? () {} : _copySelected,
+                        ),
+                      ],
+                    ),
             ),
           ),
         ),
