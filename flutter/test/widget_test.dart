@@ -1299,8 +1299,10 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('routine-cooldown'))).data,
       'every day',
     );
-    await tester.tap(find.byKey(const Key('routine-cooldown-add')));
-    await tester.pump();
+    await tester.tap(find.byKey(const Key('routine-cooldown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('routine-cooldown-3')));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<Text>(find.byKey(const Key('routine-cooldown'))).data,
       'every 2 days',

@@ -549,6 +549,11 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       );
     }
 
+    final label = TextStyle(
+      color: ink,
+      fontSize: 20,
+      fontWeight: FontWeight.w800,
+    );
     return Row(
       children: [
         Text(
@@ -560,37 +565,24 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            cooldown.frequency,
-            key: const Key('routine-cooldown'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
+        Flexible(
+          child: _ChoiceChip<int>(
+            tooltip: 'Frequency',
+            value: cooldown.step,
+            label: cooldown.frequency,
+            labelKey: const Key('routine-cooldown'),
+            style: label,
+            ink: ink,
+            onSelected: setStep,
+            items: [
+              for (var step = 0; step <= Frequency.lastStep; step++)
+                PopupMenuItem(
+                  key: Key('routine-cooldown-$step'),
+                  value: step,
+                  child: Text(Frequency.atStep(step).frequency, style: label),
+                ),
+            ],
           ),
-        ),
-        _CircleButton(
-          buttonKey: const Key('routine-cooldown-remove'),
-          tooltip: 'More often',
-          icon: Icons.remove,
-          compact: true,
-          onPressed: cooldown.step <= 0
-              ? null
-              : () => setStep(cooldown.step - 1),
-        ),
-        const SizedBox(width: 12),
-        _CircleButton(
-          buttonKey: const Key('routine-cooldown-add'),
-          tooltip: 'Less often',
-          icon: Icons.add,
-          compact: true,
-          onPressed: cooldown.step >= Frequency.lastStep
-              ? null
-              : () => setStep(cooldown.step + 1),
         ),
       ],
     );
@@ -615,31 +607,23 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
           ),
         ),
         const SizedBox(width: 10),
-        PopupMenuButton<RoutineKind>(
-          key: const Key('routine-kind'),
-          tooltip: 'Type',
-          initialValue: routine.kind,
-          color: context.mending.paper,
-          padding: EdgeInsets.zero,
-          onSelected: (kind) => model.setRoutineKind(widget.routineId, kind),
-          itemBuilder: (context) => [
-            for (final kind in RoutineKind.values)
-              PopupMenuItem(
-                key: Key('routine-kind-${kind.name}'),
-                value: kind,
-                child: Text(kind.label, style: label),
-              ),
-          ],
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: StadiumBorder(
-                side: BorderSide(color: ink.withValues(alpha: 0.45)),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Text(routine.kind.label, style: label),
-            ),
+        Flexible(
+          child: _ChoiceChip<RoutineKind>(
+            buttonKey: const Key('routine-kind'),
+            tooltip: 'Type',
+            value: routine.kind,
+            label: routine.kind.label,
+            style: label,
+            ink: ink,
+            onSelected: (kind) => model.setRoutineKind(widget.routineId, kind),
+            items: [
+              for (final kind in RoutineKind.values)
+                PopupMenuItem(
+                  key: Key('routine-kind-${kind.name}'),
+                  value: kind,
+                  child: Text(kind.label, style: label),
+                ),
+            ],
           ),
         ),
       ],
@@ -851,6 +835,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               pinned: true,
               delegate: _PinnedAddRow(
                 background: context.mending.paper,
+                height: _addRowHeight(context),
                 child: _addRow(ink),
               ),
             ),
@@ -858,7 +843,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  const Divider(),
+                  const Divider(height: 16, thickness: 1),
                   for (var index = 0; index < routine.slots.length; index++)
                     _dragRow(routine, index),
                   _endTarget(routine),
@@ -1204,13 +1189,23 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   }
 }
 
+/// The add buttons. The line under them keeps its own small gap.
+double _addRowHeight(BuildContext context) {
+  final text = MediaQuery.textScalerOf(context).scale(14);
+  final content = text > 20 ? text : 20.0;
+  return content + 16;
+}
+
 class _PinnedAddRow extends SliverPersistentHeaderDelegate {
-  _PinnedAddRow({required this.background, required this.child});
+  _PinnedAddRow({
+    required this.background,
+    required this.height,
+    required this.child,
+  });
 
   final Color background;
+  final double height;
   final Widget child;
-
-  static const height = 72.0;
 
   @override
   double get minExtent => height;
@@ -1229,7 +1224,7 @@ class _PinnedAddRow extends SliverPersistentHeaderDelegate {
       child: SizedBox(
         height: height,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: child,
         ),
       ),
@@ -1238,7 +1233,9 @@ class _PinnedAddRow extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_PinnedAddRow oldDelegate) =>
-      background != oldDelegate.background || child != oldDelegate.child;
+      background != oldDelegate.background ||
+      height != oldDelegate.height ||
+      child != oldDelegate.child;
 }
 
 class _AddButton extends StatelessWidget {
@@ -1263,9 +1260,11 @@ class _AddButton extends StatelessWidget {
       onPressed: onPressed,
       style: _outlineStyle(ink).copyWith(
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          EdgeInsets.symmetric(horizontal: 8),
         ),
-        visualDensity: VisualDensity.compact,
+        minimumSize: WidgetStatePropertyAll(Size(0, _addRowHeight(context))),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1420,6 +1419,69 @@ class _RowMenu extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoiceChip<T> extends StatelessWidget {
+  const _ChoiceChip({
+    super.key,
+    this.buttonKey,
+    required this.tooltip,
+    required this.value,
+    required this.label,
+    this.labelKey,
+    required this.style,
+    required this.ink,
+    required this.items,
+    required this.onSelected,
+  });
+
+  final Key? buttonKey;
+  final String tooltip;
+  final T value;
+  final String label;
+  final Key? labelKey;
+  final TextStyle style;
+  final Color ink;
+  final List<PopupMenuEntry<T>> items;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<T>(
+      key: buttonKey,
+      tooltip: tooltip,
+      initialValue: value,
+      color: context.mending.paper,
+      padding: EdgeInsets.zero,
+      onSelected: onSelected,
+      itemBuilder: (context) => items,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(
+            side: BorderSide(color: ink.withValues(alpha: 0.45)),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  key: labelKey,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+              Icon(Icons.arrow_drop_down_rounded, color: ink, size: 24),
+            ],
+          ),
         ),
       ),
     );
