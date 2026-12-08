@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../domain/body_area.dart';
 import '../domain/effective.dart';
+import '../domain/exercise_order.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
 import '../domain/readiness.dart';
@@ -25,14 +26,29 @@ List<MovementType> _starredFirst(AppModel model, List<MovementType> movements) {
   ];
 }
 
-/// Movements for [area], starred first, then catalog order.
+bool _isHidden(AppModel model, String id) =>
+    model.findExercise(id)?.hidden ?? false;
+
+/// Movements for [area], starred first, then catalog order. Hidden rows are
+/// last. [area] is the body part in use, including a person's override.
 List<MovementType> sortedForArea(AppModel model, BodyArea area) {
-  return _starredFirst(model, model.catalog.forArea(area));
+  final movements = [
+    for (final movement in model.catalog.movements)
+      if (effectiveArea(movement, model.findExercise(movement.id)) == area)
+        movement,
+  ];
+  return withHiddenLast(
+    _starredFirst(model, movements),
+    (id) => _isHidden(model, id),
+  );
 }
 
-/// Every movement, starred first, then catalog order.
+/// Every movement, starred first, then catalog order. Hidden rows are last.
 List<MovementType> _sortedAll(AppModel model) {
-  return _starredFirst(model, model.catalog.movements);
+  return withHiddenLast(
+    _starredFirst(model, model.catalog.movements),
+    (id) => _isHidden(model, id),
+  );
 }
 
 /// Case-insensitive match on the movement name. A blank query keeps the list.
@@ -611,19 +627,20 @@ class _AreaList extends StatelessWidget {
   }
 }
 
-/// Light green for a starred exercise, grey for a passed one, otherwise the
-/// list surface.
+/// Light green for a starred exercise, grey for a passed or hidden one,
+/// otherwise the list surface. Hidden wins over the starred green.
 Color? movementMarkColor(
   BuildContext context, {
   required bool starred,
   required bool passed,
+  bool hidden = false,
 }) {
   final dark = context.mending.isDark;
+  if (hidden || passed) {
+    return dark ? const Color(0xFF3A3E46) : const Color(0xFFE6E8EE);
+  }
   if (starred) {
     return dark ? const Color(0xFF1E3A2A) : const Color(0xFFD9F5E3);
-  }
-  if (passed) {
-    return dark ? const Color(0xFF3A3E46) : const Color(0xFFE6E8EE);
   }
   return null;
 }
@@ -661,6 +678,8 @@ class MovementTile extends StatelessWidget {
     final exercise = model.findExercise(movement.id);
     final starred = exercise?.starred ?? false;
     final passed = exercise?.passed ?? false;
+    final hidden = exercise?.hidden ?? false;
+    final muted = passed || hidden;
     final sets = effectiveSets(movement, exercise);
     final reps = effectiveReps(movement, exercise);
     final cooldown = effectiveCooldown(movement, exercise);
@@ -675,7 +694,7 @@ class MovementTile extends StatelessWidget {
             cooldown: cooldown,
           ).label
         : null;
-    final ink = passed
+    final ink = muted
         ? context.mending.ink.withValues(alpha: 0.45)
         : context.mending.ink;
     final starIcon = Icon(
@@ -685,7 +704,12 @@ class MovementTile extends StatelessWidget {
     final passIcon = Icon(Icons.block_rounded, color: ink);
     final buttons = active && (showActions ?? onTap == null);
     return ListTile(
-      tileColor: movementMarkColor(context, starred: starred, passed: passed),
+      tileColor: movementMarkColor(
+        context,
+        starred: starred,
+        passed: passed,
+        hidden: hidden,
+      ),
       leading: MovementThumbnail(visual: model.catalog.visualFor(movement.id)),
       title: Text(
         movement.name,

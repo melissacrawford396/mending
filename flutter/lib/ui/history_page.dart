@@ -1234,8 +1234,9 @@ String _movementName(AppModel model, String movementId) {
 }
 
 Color _markColor(AppModel model, Completion row) {
-  final area = model.catalog.find(row.movementId)?.area;
-  if (area == null) return mendingBlue;
+  final movement = model.catalog.find(row.movementId);
+  if (movement == null) return mendingBlue;
+  final area = effectiveArea(movement, model.findExercise(row.movementId));
   return _areaColors[area.index % _areaColors.length];
 }
 

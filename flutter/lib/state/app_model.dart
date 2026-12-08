@@ -8,6 +8,7 @@ import '../domain/alert_mode.dart';
 import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
+import '../domain/effective.dart';
 import '../domain/exercise_bundle.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
@@ -301,7 +302,11 @@ class AppModel extends ChangeNotifier {
       completions: completions,
       reviews: reviews,
       skippedSessionKey: skippedReviewSession,
-      areaOf: (id) => catalog.find(id)?.area ?? BodyArea.other,
+      areaOf: (id) {
+        final movement = catalog.find(id);
+        if (movement == null) return BodyArea.other;
+        return effectiveArea(movement, findExercise(id));
+      },
     );
   }
 
@@ -310,6 +315,19 @@ class AppModel extends ChangeNotifier {
       movement,
       (row) =>
           row.copyWith(starred: starred, passed: starred ? false : row.passed),
+    );
+  }
+
+  /// Grey this exercise and keep it at the bottom of the exercise lists.
+  Future<void> setHidden(MovementType movement, bool hidden) async {
+    await updateExercise(movement, (row) => row.copyWith(hidden: hidden));
+  }
+
+  /// Picks the body part this exercise applies to. The catalog part clears it.
+  Future<void> setArea(MovementType movement, BodyArea area) async {
+    await updateExercise(
+      movement,
+      (row) => row.copyWith(areaOverride: area == movement.area ? null : area),
     );
   }
 

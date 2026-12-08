@@ -11,6 +11,7 @@ import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'celebration_page.dart';
 import 'body_area_icon.dart';
+import 'collapsing_title_bar.dart';
 import 'count_pips.dart';
 import 'movement_visual_view.dart';
 import 'note.dart';
@@ -43,6 +44,42 @@ Future<void> _confirmDeleteExercise(
   if (!context.mounted) return;
   Navigator.of(context).pop();
 }
+
+Future<void> _pickBodyPart(
+  BuildContext context,
+  AppModel model,
+  MovementType movement,
+  MyExercise exercise,
+) async {
+  final current = effectiveArea(movement, exercise);
+  final picked = await showDialog<BodyArea>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Body part'),
+      content: SizedBox(
+        width: double.maxFinite,
+        height: MediaQuery.sizeOf(dialogContext).height * 0.5,
+        child: ListView(
+          children: [
+            for (final area in BodyArea.values)
+              ListTile(
+                key: Key('body-area-${area.name}'),
+                title: Text(area.label),
+                trailing: area == current ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.of(dialogContext).pop(area),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (picked == null) return;
+  await model.setArea(movement, picked);
+}
+
+const _menuSlot = 40.0;
+const _iconSlot = 28.0;
+const _trailGap = 4.0;
 
 class MovementPage extends StatelessWidget {
   const MovementPage({super.key, required this.movement});
@@ -142,254 +179,275 @@ class MovementPage extends StatelessWidget {
       );
     }
 
-    final titleSize = _exerciseTitleSize(MediaQuery.sizeOf(context).width);
+    final area = effectiveArea(movement, exercise);
+    final width = MediaQuery.sizeOf(context).width;
+    final titleStyle = TextStyle(
+      color: context.mending.ink,
+      fontSize: exerciseTitleSize(width),
+      fontWeight: FontWeight.w800,
+      height: 1.2,
+    );
+    final canDelete = model.isAddedExercise(movement.id);
     return Scaffold(
-      appBar: AppBar(
-        leadingWidth: 96,
-        leading: Row(
-          children: [
-            const BackButton(),
-            _LiveCooldownIcon(
-              area: movement.area,
-              size: 32,
-              completedTimes: completed,
-              cooldown: cooldown,
-              now: model.now,
-            ),
-          ],
-        ),
-        actions: [
-          if (model.isAddedExercise(movement.id))
-            IconButton(
-              key: const Key('delete-exercise'),
-              tooltip: 'Delete',
-              onPressed: () => _confirmDeleteExercise(context, movement),
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                color: context.mending.ink,
+      body: CustomScrollView(
+        slivers: [
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: CollapsingTitleDelegate(
+              text: movement.name,
+              style: titleStyle,
+              screenWidth: width,
+              topInset: MediaQuery.paddingOf(context).top,
+              background: context.mending.paper,
+              trailingWidth: _iconSlot + _trailGap + _menuSlot,
+              title: Text(
+                movement.name,
+                key: const Key('exercise-title'),
+                style: titleStyle,
+                strutStyle: exerciseTitleStrut(titleStyle),
+              ),
+              trailingBuilder: (line) => Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  _LiveCooldownIcon(
+                    area: area,
+                    size: line < _iconSlot ? line : _iconSlot,
+                    completedTimes: completed,
+                    cooldown: cooldown,
+                    now: model.now,
+                  ),
+                  const SizedBox(width: _trailGap),
+                  _ExerciseMenu(
+                    line: line,
+                    customized: customized,
+                    hidden: exercise.hidden,
+                    canDelete: canDelete,
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'revert':
+                          unawaited(revertDefaults());
+                        case 'area':
+                          unawaited(
+                            _pickBodyPart(context, model, movement, exercise),
+                          );
+                        case 'hide':
+                          unawaited(
+                            model.setHidden(movement, !exercise.hidden),
+                          );
+                        case 'delete':
+                          unawaited(_confirmDeleteExercise(context, movement));
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
-          IconButton(
-            tooltip: exercise.passed ? 'Clear pass' : 'Pass',
-            onPressed: () {
-              final next = !exercise.passed;
-              model.setPassed(movement, next);
-              showPassNote(context, next);
-            },
-            icon: Icon(
-              Icons.block_rounded,
-              color: exercise.passed
-                  ? context.mending.ink.withValues(alpha: 0.45)
-                  : context.mending.ink,
-            ),
           ),
-          IconButton(
-            tooltip: exercise.starred ? 'Unstar' : 'Star',
-            onPressed: () {
-              final next = !exercise.starred;
-              model.setStarred(movement, next);
-              showStarNote(context, next);
-            },
-            icon: Icon(
-              exercise.starred ? Icons.star_rounded : Icons.star_border_rounded,
-              color: exercise.starred
-                  ? context.mending.blue
-                  : context.mending.ink,
-            ),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          MovementVisualView(visual: model.catalog.visualFor(movement.id)),
-          const SizedBox(height: 16),
-          Text(
-            movement.name,
-            key: const Key('exercise-title'),
-            style: TextStyle(
-              color: context.mending.ink,
-              fontSize: titleSize,
-              fontWeight: FontWeight.w800,
-              height: 1.2,
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            key: const Key('start-exercise'),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                settings: const RouteSettings(name: sessionRouteName),
-                builder: (_) => SessionPage(
-                  movement: movement,
-                  sets: sets,
-                  reps: reps,
-                  restSeconds: rest,
-                  timed: timed,
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                MovementVisualView(
+                  visual: model.catalog.visualFor(movement.id),
+                  corner: IconButton(
+                    key: const Key('exercise-star'),
+                    tooltip: exercise.starred ? 'Unstar' : 'Star',
+                    style: IconButton.styleFrom(
+                      backgroundColor: context.mending.paper,
+                      side: BorderSide(
+                        color: context.mending.ink.withValues(alpha: 0.45),
+                      ),
+                      shape: const CircleBorder(),
+                    ),
+                    onPressed: () {
+                      final next = !exercise.starred;
+                      model.setStarred(movement, next);
+                      showStarNote(context, next);
+                    },
+                    icon: Icon(
+                      exercise.starred
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      color: exercise.starred
+                          ? context.mending.blue
+                          : context.mending.ink,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Start exercise'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              textStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            movement.area.label,
-            style: TextStyle(
-              color: context.mending.blue,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 12),
-          _CountRow(
-            label: 'Sets',
-            value: CountPips(
-              count: sets,
-              shape: PipShape.circle,
-              color: context.mending.ink,
-            ),
-            canRemove: sets > 1,
-            canAdd: sets < setCap(movement),
-            addKey: const Key('sets-add'),
-            onChanged: (delta) => update(
-              (row) => row.copyWith(
-                setsOverride: _override(sets + delta, movement.defaultSets),
-              ),
-            ),
-          ),
-          SwitchListTile(
-            key: const Key('exercise-timed'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              'Time',
-              style: TextStyle(
-                color: context.mending.ink,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            subtitle: Text(
-              timed ? 'Hold for a set time' : 'Count each rep',
-              style: TextStyle(
-                color: context.mending.ink.withValues(alpha: 0.72),
-              ),
-            ),
-            value: timed,
-            onChanged: setTimed,
-          ),
-          _CountRow(
-            label: timed ? 'Hold' : 'Reps',
-            value: timed
-                ? _ValueText(restLabel(reps))
-                : CountPips(
-                    count: reps,
-                    shape: PipShape.triangle,
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  key: const Key('start-exercise'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      settings: const RouteSettings(name: sessionRouteName),
+                      builder: (_) => SessionPage(
+                        movement: movement,
+                        sets: sets,
+                        reps: reps,
+                        restSeconds: rest,
+                        timed: timed,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Start exercise'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    textStyle: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  area.label,
+                  style: TextStyle(
+                    color: context.mending.blue,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _CountRow(
+                  label: 'Sets',
+                  value: CountPips(
+                    count: sets,
+                    shape: PipShape.circle,
                     color: context.mending.ink,
                   ),
-            canRemove: timed ? reps > minHoldSeconds : reps > 1,
-            canAdd: timed ? reps < maxHoldSeconds : reps < maxReps,
-            addKey: const Key('reps-add'),
-            onChanged: (delta) => update(
-              (row) => row.copyWith(
-                repsOverride: _override(
-                  timed
-                      ? (reps + delta * holdStepSeconds).clamp(
-                          minHoldSeconds,
-                          maxHoldSeconds,
-                        )
-                      : reps + delta,
-                  movement.defaultReps,
+                  canRemove: sets > 1,
+                  canAdd: sets < setCap(movement),
+                  addKey: const Key('sets-add'),
+                  onChanged: (delta) => update(
+                    (row) => row.copyWith(
+                      setsOverride: _override(
+                        sets + delta,
+                        movement.defaultSets,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
-          _CountRow(
-            label: 'Rest',
-            value: _ValueText(restLabel(rest)),
-            canRemove: rest > 0,
-            canAdd: rest < maxRestSeconds,
-            addKey: const Key('rest-add'),
-            onChanged: (delta) => update(
-              (row) => row.copyWith(
-                restOverride: _override(
-                  (rest + delta * 5).clamp(0, maxRestSeconds),
-                  movement.defaultRestSeconds,
+                SwitchListTile(
+                  key: const Key('exercise-timed'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Time',
+                    style: TextStyle(
+                      color: context.mending.ink,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text(
+                    timed ? 'Hold for a set time' : 'Count each rep',
+                    style: TextStyle(
+                      color: context.mending.ink.withValues(alpha: 0.72),
+                    ),
+                  ),
+                  value: timed,
+                  onChanged: setTimed,
                 ),
-              ),
-            ),
-          ),
-          _CountRow(
-            label: 'Cooldown',
-            value: _ValueText(cooldown.frequency),
-            canRemove: cooldown.step > 0,
-            canAdd: cooldown.step < Cooldown.lastStep,
-            addKey: const Key('cooldown-add'),
-            removeKey: const Key('cooldown-remove'),
-            onChanged: (delta) => setCooldown(cooldown.step + delta),
-          ),
-          _CountRow(
-            label: 'Gap',
-            value: _ValueText('${cooldown.gapHours} h apart'),
-            canRemove: cooldown.gapHours > 1,
-            canAdd:
-                cooldown.gapHours <
-                maxGapHoursFor(cooldown.days, cooldown.perDay),
-            addKey: const Key('gap-add'),
-            onChanged: (delta) => update(
-              (row) => row.copyWith(
-                gapHoursOverride: _override(
-                  cooldown.gapHours + delta,
-                  Cooldown(
-                    days: cooldown.days,
-                    perDay: cooldown.perDay,
-                  ).gapHours,
+                _CountRow(
+                  label: timed ? 'Hold' : 'Reps',
+                  value: timed
+                      ? _ValueText(restLabel(reps))
+                      : CountPips(
+                          count: reps,
+                          shape: PipShape.triangle,
+                          color: context.mending.ink,
+                        ),
+                  canRemove: timed ? reps > minHoldSeconds : reps > 1,
+                  canAdd: timed ? reps < maxHoldSeconds : reps < maxReps,
+                  addKey: const Key('reps-add'),
+                  onChanged: (delta) => update(
+                    (row) => row.copyWith(
+                      repsOverride: _override(
+                        timed
+                            ? (reps + delta * holdStepSeconds).clamp(
+                                minHoldSeconds,
+                                maxHoldSeconds,
+                              )
+                            : reps + delta,
+                        movement.defaultReps,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                _CountRow(
+                  label: 'Rest',
+                  value: _ValueText(restLabel(rest)),
+                  canRemove: rest > 0,
+                  canAdd: rest < maxRestSeconds,
+                  addKey: const Key('rest-add'),
+                  onChanged: (delta) => update(
+                    (row) => row.copyWith(
+                      restOverride: _override(
+                        (rest + delta * 5).clamp(0, maxRestSeconds),
+                        movement.defaultRestSeconds,
+                      ),
+                    ),
+                  ),
+                ),
+                _CountRow(
+                  label: 'Cooldown',
+                  value: _ValueText(cooldown.frequency),
+                  canRemove: cooldown.step > 0,
+                  canAdd: cooldown.step < Cooldown.lastStep,
+                  addKey: const Key('cooldown-add'),
+                  removeKey: const Key('cooldown-remove'),
+                  onChanged: (delta) => setCooldown(cooldown.step + delta),
+                ),
+                _CountRow(
+                  label: 'Gap',
+                  value: _ValueText('${cooldown.gapHours} h apart'),
+                  canRemove: cooldown.gapHours > 1,
+                  canAdd:
+                      cooldown.gapHours <
+                      maxGapHoursFor(cooldown.days, cooldown.perDay),
+                  addKey: const Key('gap-add'),
+                  onChanged: (delta) => update(
+                    (row) => row.copyWith(
+                      gapHoursOverride: _override(
+                        cooldown.gapHours + delta,
+                        Cooldown(
+                          days: cooldown.days,
+                          perDay: cooldown.perDay,
+                        ).gapHours,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Description',
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  movement.description,
+                  style: TextStyle(
+                    color: context.mending.ink,
+                    height: 1.4,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                OutlinedButton(
+                  onPressed: () => _markDone(
+                    context,
+                    model,
+                    sets: sets,
+                    reps: reps,
+                    seconds: timed,
+                  ),
+                  child: const Text('Mark done'),
+                ),
+              ]),
             ),
-          ),
-          if (customized) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                key: const Key('revert-defaults'),
-                onPressed: revertDefaults,
-                child: const Text('Revert to defaults'),
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          Text(
-            'Description',
-            style: TextStyle(
-              color: context.mending.ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            movement.description,
-            style: TextStyle(
-              color: context.mending.ink,
-              height: 1.4,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 20),
-          OutlinedButton(
-            onPressed: () => _markDone(
-              context,
-              model,
-              sets: sets,
-              reps: reps,
-              seconds: timed,
-            ),
-            child: const Text('Mark done'),
           ),
         ],
       ),
@@ -505,10 +563,68 @@ class _CountRow extends StatelessWidget {
   }
 }
 
-/// Phone widths use a larger share of the screen than a desktop window.
-double _exerciseTitleSize(double width) {
-  if (width < 600) return width * 0.058;
-  return (width * 0.024).clamp(22.0, 32.0);
+class _ExerciseMenu extends StatelessWidget {
+  const _ExerciseMenu({
+    required this.line,
+    required this.customized,
+    required this.hidden,
+    required this.canDelete,
+    required this.onSelected,
+  });
+
+  final double line;
+  final bool customized;
+  final bool hidden;
+  final bool canDelete;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return PopupMenuButton<String>(
+      key: const Key('exercise-menu'),
+      tooltip: 'More',
+      icon: Icon(Icons.more_vert, size: line < 24 ? line : 24),
+      style: IconButton.styleFrom(
+        fixedSize: Size(_menuSlot, line),
+        minimumSize: Size(_menuSlot, line),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        side: BorderSide(color: ink.withValues(alpha: 0.45)),
+        shape: const CircleBorder(),
+      ),
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        if (customized)
+          const PopupMenuItem(
+            key: Key('revert-defaults'),
+            value: 'revert',
+            child: Text('Revert to default settings'),
+          ),
+        const PopupMenuItem(
+          key: Key('change-body-part'),
+          value: 'area',
+          child: Text('Change body part'),
+        ),
+        PopupMenuItem(
+          key: const Key('hide-exercise'),
+          value: 'hide',
+          child: Row(
+            children: [
+              const Expanded(child: Text('Hide exercise')),
+              if (hidden) const Icon(Icons.check),
+            ],
+          ),
+        ),
+        if (canDelete)
+          const PopupMenuItem(
+            key: Key('delete-exercise'),
+            value: 'delete',
+            child: Text('Delete'),
+          ),
+      ],
+    );
+  }
 }
 
 /// Body icon that advances the cooldown clock while this page is open.

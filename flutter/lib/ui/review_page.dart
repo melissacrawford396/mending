@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/body_area.dart';
+import '../domain/effective.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart';
 import '../domain/review_row.dart';
@@ -45,7 +46,10 @@ class _ReviewPageState extends State<ReviewPage> {
     final model = MendingScope.of(context);
     final byArea = <BodyArea, _Part>{};
     for (final item in widget.pending.items) {
-      final area = model.catalog.find(item.movementId)?.area ?? BodyArea.other;
+      final movement = model.catalog.find(item.movementId);
+      final area = movement == null
+          ? BodyArea.other
+          : effectiveArea(movement, model.findExercise(item.movementId));
       final existing = byArea[area];
       if (existing == null || item.completedAt.isAfter(existing.when)) {
         byArea[area] = _Part(

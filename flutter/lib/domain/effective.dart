@@ -1,3 +1,4 @@
+import 'body_area.dart';
 import 'movement_type.dart';
 import 'my_exercise.dart';
 
@@ -76,6 +77,10 @@ class Cooldown {
 /// Most sets the stepper allows. A circuit stops at the end of its walk.
 int setCap(MovementType type) =>
     type.steps.isEmpty ? maxSets : type.walkSets.clamp(1, maxSets);
+
+/// Catalog body part, unless this person picked another.
+BodyArea effectiveArea(MovementType type, MyExercise? exercise) =>
+    exercise?.areaOverride ?? type.area;
 
 int effectiveSets(MovementType type, MyExercise? exercise) =>
     (exercise?.setsOverride ?? type.defaultSets).clamp(1, setCap(type));

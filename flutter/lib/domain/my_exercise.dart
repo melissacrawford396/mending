@@ -1,3 +1,4 @@
+import 'body_area.dart';
 import 'movement_type.dart';
 
 const currentUser = 'me';
@@ -18,6 +19,8 @@ class MyExercise {
     this.timedOverride,
     required this.starred,
     this.passed = false,
+    this.hidden = false,
+    this.areaOverride,
   });
 
   factory MyExercise.from(
@@ -46,6 +49,12 @@ class MyExercise {
   /// The person does not want this exercise. Never set with [starred].
   final bool passed;
 
+  /// Kept in the lists, grey, and after every exercise that is not hidden.
+  final bool hidden;
+
+  /// Empty keeps the movement's catalog body part.
+  final BodyArea? areaOverride;
+
   /// Overrides left out keep their value. Pass null to clear one.
   MyExercise copyWith({
     bool? starred,
@@ -57,11 +66,15 @@ class MyExercise {
     Object? restOverride = _keep,
     Object? timedOverride = _keep,
     bool? passed,
+    bool? hidden,
+    Object? areaOverride = _keep,
   }) {
     int? pick(Object? next, int? current) =>
         identical(next, _keep) ? current : next as int?;
     bool? pickBool(Object? next, bool? current) =>
         identical(next, _keep) ? current : next as bool?;
+    BodyArea? pickArea(Object? next, BodyArea? current) =>
+        identical(next, _keep) ? current : next as BodyArea?;
     return MyExercise(
       user: user,
       movementId: movementId,
@@ -74,6 +87,8 @@ class MyExercise {
       timedOverride: pickBool(timedOverride, this.timedOverride),
       starred: starred ?? this.starred,
       passed: passed ?? this.passed,
+      hidden: hidden ?? this.hidden,
+      areaOverride: pickArea(areaOverride, this.areaOverride),
     );
   }
 
@@ -89,6 +104,8 @@ class MyExercise {
     'timedOverride': timedOverride,
     'starred': starred,
     'passed': passed,
+    'hidden': hidden,
+    'areaOverride': areaOverride?.name,
   };
 
   factory MyExercise.fromJson(Map<String, dynamic> json) {
@@ -104,6 +121,10 @@ class MyExercise {
       timedOverride: json['timedOverride'] as bool?,
       starred: json['starred'] as bool? ?? false,
       passed: json['passed'] as bool? ?? false,
+      hidden: json['hidden'] as bool? ?? false,
+      areaOverride: json['areaOverride'] == null
+          ? null
+          : BodyArea.parse(json['areaOverride'] as String),
     );
   }
 }

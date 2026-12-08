@@ -1324,7 +1324,12 @@ class _StepMark extends StatelessWidget {
         child: Center(child: Container(width: 2, height: 20, color: color)),
       );
     }
-    final icon = BodyAreaIcon(area: step.movement!.area, size: 22);
+    final movement = step.movement!;
+    final model = MendingScope.of(context);
+    final icon = BodyAreaIcon(
+      area: effectiveArea(movement, model.findExercise(movement.id)),
+      size: 22,
+    );
     final picture = switch (place) {
       _Mark.done => ColorFiltered(
         colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn),

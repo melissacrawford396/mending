@@ -416,6 +416,8 @@ void main() {
     );
     await tester.tap(find.text('Hip hinge'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('exercise-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-exercise')));
     await tester.pumpAndSettle();
     expect(

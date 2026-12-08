@@ -128,7 +128,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
       return;
     }
     if (!mounted) return;
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(id);
   }
 
   @override

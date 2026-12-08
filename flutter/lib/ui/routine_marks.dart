@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../data/catalog.dart';
+import '../domain/effective.dart';
 import '../domain/routine.dart';
+import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
 
@@ -17,10 +18,10 @@ class RoutineMarks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final catalog = MendingScope.of(context).catalog;
+    final model = MendingScope.of(context);
     final circles = <Widget>[];
     for (final slot in slots) {
-      final mark = _markFor(catalog, slot);
+      final mark = _markFor(model, slot);
       if (mark == null) continue;
       circles.add(
         Padding(padding: const EdgeInsets.only(right: 6), child: mark),
@@ -33,12 +34,17 @@ class RoutineMarks extends StatelessWidget {
 }
 
 /// The picture inside one circle. Rest slots have no mark.
-Widget? _markFor(MovementCatalog catalog, RoutineSlot slot) {
+Widget? _markFor(AppModel model, RoutineSlot slot) {
   final id = slot.movementId;
   if (id == null) return null;
-  final movement = catalog.find(id);
+  final movement = model.catalog.find(id);
   if (movement == null) return null;
-  return _Circle(child: BodyAreaIcon(area: movement.area, size: 22));
+  return _Circle(
+    child: BodyAreaIcon(
+      area: effectiveArea(movement, model.findExercise(id)),
+      size: 22,
+    ),
+  );
 }
 
 class _Circle extends StatelessWidget {

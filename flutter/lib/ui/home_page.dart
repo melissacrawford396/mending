@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/effective.dart';
 import '../domain/readiness.dart';
@@ -25,6 +26,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   var index = 0;
   var askedReview = false;
+  var _askingLeave = false;
   final _navKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
   final _exerciseRewind = ValueNotifier<int>(0);
   final _hideBar = [false, false, false];
@@ -83,6 +85,35 @@ class _HomePageState extends State<HomePage> {
 
   bool _innerCanPop(int tab) => _navKeys[tab].currentState?.canPop() ?? false;
 
+  Future<void> _leaveOrPop() async {
+    if (_askingLeave) return;
+    if (_innerCanPop(index)) {
+      _navKeys[index].currentState?.maybePop();
+      return;
+    }
+    _askingLeave = true;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: const Text('Leave Mending?'),
+        actions: [
+          TextButton(
+            key: const Key('stay-in-app'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Stay'),
+          ),
+          TextButton(
+            key: const Key('leave-app'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    _askingLeave = false;
+    if (leave == true && mounted) await SystemNavigator.pop();
+  }
+
   Widget _tab(int tab, Widget body) {
     return Navigator(
       key: _navKeys[tab],
@@ -98,11 +129,11 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final navigator = _navKeys[index].currentState;
     return PopScope(
-      canPop: !_innerCanPop(index),
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) navigator?.maybePop();
+        if (didPop) return;
+        unawaited(_leaveOrPop());
       },
       child: Scaffold(
         body: IndexedStack(
