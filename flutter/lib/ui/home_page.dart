@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/effective.dart';
 import '../domain/readiness.dart';
@@ -25,6 +26,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   var index = 0;
   var askedReview = false;
+  var _askingLeave = false;
   final _navKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
   final _exerciseRewind = ValueNotifier<int>(0);
   final _hideBar = [false, false, false];
@@ -83,6 +85,35 @@ class _HomePageState extends State<HomePage> {
 
   bool _innerCanPop(int tab) => _navKeys[tab].currentState?.canPop() ?? false;
 
+  Future<void> _leaveOrPop() async {
+    if (_askingLeave) return;
+    if (_innerCanPop(index)) {
+      _navKeys[index].currentState?.maybePop();
+      return;
+    }
+    _askingLeave = true;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: const Text('Leave Mending?'),
+        actions: [
+          TextButton(
+            key: const Key('stay-in-app'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Stay'),
+          ),
+          TextButton(
+            key: const Key('leave-app'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    _askingLeave = false;
+    if (leave == true && mounted) await SystemNavigator.pop();
+  }
+
   Widget _tab(int tab, Widget body) {
     return Navigator(
       key: _navKeys[tab],
@@ -98,11 +129,11 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final navigator = _navKeys[index].currentState;
     return PopScope(
-      canPop: !_innerCanPop(index),
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) navigator?.maybePop();
+        if (didPop) return;
+        unawaited(_leaveOrPop());
       },
       child: Scaffold(
         body: IndexedStack(
@@ -321,27 +352,34 @@ class _HomeListState extends State<HomeList> {
     final ink = context.mending.ink;
     final ready = <_RoutineSpot>[];
     final waiting = <_RoutineSpot>[];
+    final warmups = <_RoutineSpot>[];
+    final cooldowns = <_RoutineSpot>[];
     for (final routine in model.routines) {
       final status = exerciseStatus(
         now: model.now(),
         completedTimes: routine.playedAt,
-        cooldown: Cooldown(
-          days: routine.cooldownPerDay > 1 ? 1 : routine.cooldownDays,
-          perDay: routine.cooldownPerDay,
+        cooldown: Frequency(
+          days: routine.frequencyPerDay > 1 ? 1 : routine.frequencyDays,
+          perDay: routine.frequencyPerDay,
         ),
       );
       final spot = _RoutineSpot(routine: routine, status: status);
-      if (status.ready) {
-        ready.add(spot);
-      } else {
-        waiting.add(spot);
+      switch (routine.kind) {
+        case RoutineKind.main:
+          if (status.ready) {
+            ready.add(spot);
+          } else {
+            waiting.add(spot);
+          }
+        case RoutineKind.warmup:
+          warmups.add(spot);
+        case RoutineKind.cooldown:
+          cooldowns.add(spot);
       }
     }
-    waiting.sort((a, b) {
-      final left = a.routine.playedAt.last;
-      final right = b.routine.playedAt.last;
-      return left.compareTo(right);
-    });
+    waiting.sort(_byLastPlay);
+    final warmupSpots = _readyFirst(warmups);
+    final cooldownSpots = _readyFirst(cooldowns);
     final arrivingIndex = waiting.indexWhere(
       (spot) => spot.routine.id == _arrivingId,
     );
@@ -384,7 +422,7 @@ class _HomeListState extends State<HomeList> {
                   ),
                 ),
               if (ready.isNotEmpty) ...[
-                const _SectionTitle('Ready'),
+                const _SectionTitle('Main'),
                 for (final spot in ready)
                   _AnimatedRoutine(
                     spot: spot,
@@ -403,6 +441,24 @@ class _HomeListState extends State<HomeList> {
                     checked: true,
                   ),
               ],
+              if (warmupSpots.isNotEmpty) ...[
+                const _SectionTitle('Warmup'),
+                for (final spot in warmupSpots)
+                  _AnimatedRoutine(
+                    spot: spot,
+                    onTap: () => _open(spot.routine),
+                    checked: !spot.status.ready,
+                  ),
+              ],
+              if (cooldownSpots.isNotEmpty) ...[
+                const _SectionTitle('Cooldown'),
+                for (final spot in cooldownSpots)
+                  _AnimatedRoutine(
+                    spot: spot,
+                    onTap: () => _open(spot.routine),
+                    checked: !spot.status.ready,
+                  ),
+              ],
             ],
           ),
         ),
@@ -416,6 +472,22 @@ class _HomeListState extends State<HomeList> {
       ],
     );
   }
+}
+
+int _byLastPlay(_RoutineSpot a, _RoutineSpot b) {
+  return a.routine.playedAt.last.compareTo(b.routine.playedAt.last);
+}
+
+List<_RoutineSpot> _readyFirst(List<_RoutineSpot> spots) {
+  final ready = [
+    for (final spot in spots)
+      if (spot.status.ready) spot,
+  ];
+  final waiting = [
+    for (final spot in spots)
+      if (!spot.status.ready) spot,
+  ]..sort(_byLastPlay);
+  return [...ready, ...waiting];
 }
 
 class _RoutineSpot {

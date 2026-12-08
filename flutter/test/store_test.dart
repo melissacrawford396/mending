@@ -68,7 +68,7 @@ void main() {
           currentUser,
           'arch-roll',
         ),
-        cooldown: const Cooldown(days: 2),
+        cooldown: const Frequency(days: 2),
       ).ready,
       isFalse,
     );

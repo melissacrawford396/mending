@@ -9,6 +9,7 @@ import '../domain/routine.dart';
 import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
 import 'celebration_page.dart';
+import 'collapsing_title_bar.dart';
 import 'movement_page.dart';
 import 'note.dart';
 import 'pick_exercise_page.dart';
@@ -59,14 +60,21 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   @override
   void initState() {
     super.initState();
+    _name.addListener(_onName);
     _nameFocus.addListener(() {
       if (!_nameFocus.hasFocus) _rename();
     });
   }
 
+  void _onName() {
+    if (!mounted || !_named) return;
+    setState(() {});
+  }
+
   @override
   void dispose() {
     _flashTimer?.cancel();
+    _name.removeListener(_onName);
     _name.dispose();
     _nameFocus.dispose();
     super.dispose();
@@ -527,63 +535,130 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
 
   Widget _cooldownRow(BuildContext context, Routine routine) {
     final ink = context.mending.ink;
-    final cooldown = Cooldown(
-      days: routine.cooldownPerDay > 1 ? 1 : routine.cooldownDays,
-      perDay: routine.cooldownPerDay,
+    final cooldown = Frequency(
+      days: routine.frequencyPerDay > 1 ? 1 : routine.frequencyDays,
+      perDay: routine.frequencyPerDay,
     );
     final model = MendingScope.of(context);
     void setStep(int step) {
-      final next = Cooldown.atStep(step);
-      model.setRoutineCooldown(
+      final next = Frequency.atStep(step);
+      model.setRoutineFrequency(
         widget.routineId,
         days: next.days,
         perDay: next.perDay,
       );
     }
 
+    final label = TextStyle(
+      color: ink,
+      fontSize: 20,
+      fontWeight: FontWeight.w800,
+    );
     return Row(
       children: [
         Text(
-          'Cooldown:',
+          'Frequency:',
           style: TextStyle(
             color: ink,
-            fontSize: 17,
+            fontSize: 20,
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            cooldown.frequency,
-            key: const Key('routine-cooldown'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-            ),
+        Flexible(
+          child: _ChoiceChip<int>(
+            tooltip: 'Frequency',
+            value: cooldown.step,
+            label: cooldown.frequency,
+            labelKey: const Key('routine-cooldown'),
+            style: label,
+            ink: ink,
+            onSelected: setStep,
+            items: [
+              for (var step = 0; step <= Frequency.lastStep; step++)
+                PopupMenuItem(
+                  key: Key('routine-cooldown-$step'),
+                  value: step,
+                  child: Text(Frequency.atStep(step).frequency, style: label),
+                ),
+            ],
           ),
         ),
-        _CircleButton(
-          buttonKey: const Key('routine-cooldown-remove'),
-          tooltip: 'More often',
-          icon: Icons.remove,
-          compact: true,
-          onPressed: cooldown.step <= 0
-              ? null
-              : () => setStep(cooldown.step - 1),
+      ],
+    );
+  }
+
+  Widget _kindRow(BuildContext context, Routine routine) {
+    final ink = context.mending.ink;
+    final model = MendingScope.of(context);
+    final label = TextStyle(
+      color: ink,
+      fontSize: 20,
+      fontWeight: FontWeight.w800,
+    );
+    return Row(
+      children: [
+        Text(
+          'Type:',
+          style: TextStyle(
+            color: ink,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        _CircleButton(
-          buttonKey: const Key('routine-cooldown-add'),
-          tooltip: 'Less often',
-          icon: Icons.add,
-          compact: true,
-          onPressed: cooldown.step >= Cooldown.lastStep
-              ? null
-              : () => setStep(cooldown.step + 1),
+        const SizedBox(width: 10),
+        Flexible(
+          child: _ChoiceChip<RoutineKind>(
+            buttonKey: const Key('routine-kind'),
+            tooltip: 'Type',
+            value: routine.kind,
+            label: routine.kind.label,
+            style: label,
+            ink: ink,
+            onSelected: (kind) => model.setRoutineKind(widget.routineId, kind),
+            items: [
+              for (final kind in RoutineKind.values)
+                PopupMenuItem(
+                  key: Key('routine-kind-${kind.name}'),
+                  value: kind,
+                  child: Text(kind.label, style: label),
+                ),
+            ],
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _addRow(Color ink) {
+    return Opacity(
+      opacity: _picking ? 0.4 : 1,
+      child: IgnorePointer(
+        ignoring: _picking,
+        child: Row(
+          children: [
+            Expanded(
+              child: _AddButton(
+                buttonKey: const Key('add-routine-slot'),
+                onPressed: _addExercise,
+                icon: Icons.add,
+                label: 'Add exercise',
+                ink: ink,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _AddButton(
+                buttonKey: const Key('add-routine-rest'),
+                onPressed: _addRest,
+                icon: Icons.bedtime_rounded,
+                label: 'Add rest',
+                ink: ink,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -608,55 +683,172 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         if (didPop) unawaited(_rename());
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: TextField(
-            key: const Key('routine-name'),
-            controller: _name,
-            focusNode: _nameFocus,
-            textInputAction: TextInputAction.done,
-            style: TextStyle(
-              color: ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-            decoration: const InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              hintText: 'Name',
-            ),
-            onSubmitted: (_) => _rename(),
-          ),
-          actions: [
-            PopupMenuButton<String>(
-              key: const Key('routine-menu'),
-              tooltip: 'More',
-              icon: const Icon(Icons.more_vert),
-              style: IconButton.styleFrom(
-                side: BorderSide(color: ink.withValues(alpha: 0.45)),
-                shape: const CircleBorder(),
+        body: CustomScrollView(
+          key: const Key('routine-edit-list'),
+          slivers: [
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: CollapsingTitleDelegate(
+                text: _name.text,
+                style: _routineTitleStyle(context, ink),
+                screenWidth: MediaQuery.sizeOf(context).width,
+                topInset: MediaQuery.paddingOf(context).top,
+                background: context.mending.paper,
+                trailingWidth: 40,
+                title: TextField(
+                  key: const Key('routine-name'),
+                  controller: _name,
+                  focusNode: _nameFocus,
+                  textInputAction: TextInputAction.done,
+                  maxLines: null,
+                  scrollPhysics: const NeverScrollableScrollPhysics(),
+                  style: _routineTitleStyle(context, ink),
+                  strutStyle: exerciseTitleStrut(
+                    _routineTitleStyle(context, ink),
+                  ),
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                    border: InputBorder.none,
+                    hintText: 'Name',
+                    hintStyle: _routineTitleStyle(
+                      context,
+                      ink,
+                    ).copyWith(color: ink.withValues(alpha: 0.45)),
+                  ),
+                  onSubmitted: (_) => _rename(),
+                ),
+                trailingBuilder: (line) => PopupMenuButton<String>(
+                  key: const Key('routine-menu'),
+                  tooltip: 'More',
+                  icon: Icon(Icons.more_vert, size: line < 24 ? line : 24),
+                  style: IconButton.styleFrom(
+                    fixedSize: Size(40, line),
+                    minimumSize: Size(40, line),
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                    shape: const CircleBorder(),
+                  ),
+                  onSelected: (value) {
+                    if (value == 'subset') _togglePicking();
+                    if (value == 'delete') unawaited(_deleteRoutine());
+                    if (value == 'copy') unawaited(_copyRoutine());
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      key: const Key('routine-play-subset'),
+                      value: 'subset',
+                      child: Text(_picking ? 'Stop choosing' : 'Play subset'),
+                    ),
+                    const PopupMenuItem(
+                      key: Key('routine-delete'),
+                      value: 'delete',
+                      child: Text('Delete routine'),
+                    ),
+                    const PopupMenuItem(
+                      key: Key('routine-copy'),
+                      value: 'copy',
+                      child: Text('Copy routine'),
+                    ),
+                  ],
+                ),
               ),
-              onSelected: (value) {
-                if (value == 'subset') _togglePicking();
-                if (value == 'delete') unawaited(_deleteRoutine());
-                if (value == 'copy') unawaited(_copyRoutine());
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  key: const Key('routine-play-subset'),
-                  value: 'subset',
-                  child: Text(_picking ? 'Stop choosing' : 'Play subset'),
-                ),
-                const PopupMenuItem(
-                  key: Key('routine-delete'),
-                  value: 'delete',
-                  child: Text('Delete routine'),
-                ),
-                const PopupMenuItem(
-                  key: Key('routine-copy'),
-                  value: 'copy',
-                  child: Text('Copy routine'),
-                ),
-              ],
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  if (hasExercise) ...[
+                    _playButton(routine),
+                    const SizedBox(height: 12),
+                  ],
+                  Opacity(
+                    key: const Key('routine-edit-chrome'),
+                    opacity: _picking ? 0.4 : 1,
+                    child: IgnorePointer(
+                      ignoring: _picking,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Rounds:',
+                                style: TextStyle(
+                                  color: ink,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                '${routine.sets}',
+                                key: const Key('routine-sets'),
+                                style: TextStyle(
+                                  color: ink,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                              _CircleButton(
+                                buttonKey: const Key('routine-sets-remove'),
+                                tooltip: 'Fewer rounds',
+                                icon: Icons.remove,
+                                compact: true,
+                                onPressed: routine.sets <= 1
+                                    ? null
+                                    : () => model.setRoutineSets(
+                                        widget.routineId,
+                                        routine.sets - 1,
+                                      ),
+                              ),
+                              const SizedBox(width: 12),
+                              _CircleButton(
+                                buttonKey: const Key('routine-sets-add'),
+                                tooltip: 'More rounds',
+                                icon: Icons.add,
+                                compact: true,
+                                onPressed: routine.sets >= 99
+                                    ? null
+                                    : () => model.setRoutineSets(
+                                        widget.routineId,
+                                        routine.sets + 1,
+                                      ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          _cooldownRow(context, routine),
+                          const SizedBox(height: 8),
+                          _kindRow(context, routine),
+                        ],
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedAddRow(
+                background: context.mending.paper,
+                height: _addRowHeight(context),
+                child: _addRow(ink),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  const Divider(height: 16, thickness: 1),
+                  for (var index = 0; index < routine.slots.length; index++)
+                    _dragRow(routine, index),
+                  _endTarget(routine),
+                ]),
+              ),
             ),
           ],
         ),
@@ -754,106 +946,16 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
             ),
           ),
         ),
-        body: ListView(
-          key: const Key('routine-edit-list'),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            if (hasExercise) ...[
-              _playButton(routine),
-              const SizedBox(height: 12),
-            ],
-            Opacity(
-              key: const Key('routine-edit-chrome'),
-              opacity: _picking ? 0.4 : 1,
-              child: IgnorePointer(
-                ignoring: _picking,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Rounds:',
-                          style: TextStyle(
-                            color: ink,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          '${routine.sets}',
-                          key: const Key('routine-sets'),
-                          style: TextStyle(
-                            color: ink,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        _CircleButton(
-                          buttonKey: const Key('routine-sets-remove'),
-                          tooltip: 'Fewer rounds',
-                          icon: Icons.remove,
-                          compact: true,
-                          onPressed: routine.sets <= 1
-                              ? null
-                              : () => model.setRoutineSets(
-                                  widget.routineId,
-                                  routine.sets - 1,
-                                ),
-                        ),
-                        _CircleButton(
-                          buttonKey: const Key('routine-sets-add'),
-                          tooltip: 'More rounds',
-                          icon: Icons.add,
-                          compact: true,
-                          onPressed: routine.sets >= 99
-                              ? null
-                              : () => model.setRoutineSets(
-                                  widget.routineId,
-                                  routine.sets + 1,
-                                ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    _cooldownRow(context, routine),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _AddButton(
-                            buttonKey: const Key('add-routine-slot'),
-                            onPressed: _addExercise,
-                            icon: Icons.add,
-                            label: 'Add exercise',
-                            ink: ink,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _AddButton(
-                            buttonKey: const Key('add-routine-rest'),
-                            onPressed: _addRest,
-                            icon: Icons.bedtime_rounded,
-                            label: 'Add rest',
-                            ink: ink,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const Divider(),
-            for (var index = 0; index < routine.slots.length; index++)
-              _dragRow(routine, index),
-            _endTarget(routine),
-          ],
-        ),
       ),
+    );
+  }
+
+  TextStyle _routineTitleStyle(BuildContext context, Color ink) {
+    return TextStyle(
+      color: ink,
+      fontSize: exerciseTitleSize(MediaQuery.sizeOf(context).width),
+      fontWeight: FontWeight.w800,
+      height: 1.2,
     );
   }
 
@@ -962,7 +1064,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         !isReady(
           model.now(),
           completionTimes(model.completions, currentUser, movement.id),
-          effectiveCooldown(movement, model.findExercise(movement.id)),
+          effectiveFrequency(movement, model.findExercise(movement.id)),
         );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -1035,7 +1137,13 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           size: 32,
                         )
                       else if (movement != null)
-                        BodyAreaIcon(area: movement.area, size: 40)
+                        BodyAreaIcon(
+                          area: effectiveArea(
+                            movement,
+                            model.findExercise(movement.id),
+                          ),
+                          size: 40,
+                        )
                       else
                         Icon(Icons.accessibility_new, color: ink),
                       const SizedBox(width: 12),
@@ -1044,7 +1152,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           title,
                           style: TextStyle(
                             color: ink,
-                            fontSize: 17,
+                            fontSize: 20,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1055,7 +1163,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           slot.side!.label,
                           style: TextStyle(
                             color: ink,
-                            fontSize: 17,
+                            fontSize: 20,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1065,7 +1173,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                         length,
                         style: TextStyle(
                           color: ink,
-                          fontSize: 17,
+                          fontSize: 20,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1079,6 +1187,55 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       ),
     );
   }
+}
+
+/// The add buttons. The line under them keeps its own small gap.
+double _addRowHeight(BuildContext context) {
+  final text = MediaQuery.textScalerOf(context).scale(14);
+  final content = text > 20 ? text : 20.0;
+  return content + 16;
+}
+
+class _PinnedAddRow extends SliverPersistentHeaderDelegate {
+  _PinnedAddRow({
+    required this.background,
+    required this.height,
+    required this.child,
+  });
+
+  final Color background;
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return ColoredBox(
+      color: background,
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_PinnedAddRow oldDelegate) =>
+      background != oldDelegate.background ||
+      height != oldDelegate.height ||
+      child != oldDelegate.child;
 }
 
 class _AddButton extends StatelessWidget {
@@ -1103,9 +1260,11 @@ class _AddButton extends StatelessWidget {
       onPressed: onPressed,
       style: _outlineStyle(ink).copyWith(
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          EdgeInsets.symmetric(horizontal: 8),
         ),
-        visualDensity: VisualDensity.compact,
+        minimumSize: WidgetStatePropertyAll(Size(0, _addRowHeight(context))),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1260,6 +1419,69 @@ class _RowMenu extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoiceChip<T> extends StatelessWidget {
+  const _ChoiceChip({
+    super.key,
+    this.buttonKey,
+    required this.tooltip,
+    required this.value,
+    required this.label,
+    this.labelKey,
+    required this.style,
+    required this.ink,
+    required this.items,
+    required this.onSelected,
+  });
+
+  final Key? buttonKey;
+  final String tooltip;
+  final T value;
+  final String label;
+  final Key? labelKey;
+  final TextStyle style;
+  final Color ink;
+  final List<PopupMenuEntry<T>> items;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<T>(
+      key: buttonKey,
+      tooltip: tooltip,
+      initialValue: value,
+      color: context.mending.paper,
+      padding: EdgeInsets.zero,
+      onSelected: onSelected,
+      itemBuilder: (context) => items,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(
+            side: BorderSide(color: ink.withValues(alpha: 0.45)),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  key: labelKey,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+              Icon(Icons.arrow_drop_down_rounded, color: ink, size: 24),
+            ],
+          ),
         ),
       ),
     );

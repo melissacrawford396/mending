@@ -5,6 +5,7 @@ import 'package:mending/data/store.dart';
 import 'package:mending/domain/alert_mode.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
+import 'package:mending/domain/movement_type.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/routine.dart';
 import 'package:mending/domain/sensation.dart';
@@ -62,7 +63,7 @@ void main() {
       await revealExercise(tester, name);
       expect(find.text(name), findsOneWidget);
     }
-    expect(find.textContaining('Ready'), findsWidgets);
+    expect(find.textContaining('Ready'), findsNothing);
   });
 
   testWidgets('marking a movement done starts its countdown', (tester) async {
@@ -86,7 +87,7 @@ void main() {
     expect(find.textContaining('lacrosse ball'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(AppBar),
+        of: find.byType(MovementPage),
         matching: find.byTooltip('Feet'),
       ),
       findsOneWidget,
@@ -120,7 +121,7 @@ void main() {
       400,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.textContaining('Ready in 1d 18h'), findsWidgets);
+    expect(find.textContaining('Ready in 1d 18h'), findsNothing);
   });
 
   testWidgets('the check mark returns on its own after five seconds', (
@@ -169,8 +170,8 @@ void main() {
     final title = tester.getTopLeft(find.byKey(const Key('exercise-title')));
     final description = tester.getTopLeft(find.textContaining('lacrosse ball'));
     expect(
-      tester.getBottomLeft(find.byType(MovementVisualView)).dy,
-      lessThanOrEqualTo(title.dy),
+      tester.getBottomLeft(find.byKey(const Key('exercise-title'))).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.byType(MovementVisualView)).dy),
     );
     expect(title.dy, lessThan(startButton.dy));
     expect(
@@ -300,7 +301,7 @@ void main() {
     final exercise = model.findExercise('toe-flex')!;
     expect(exercise.perDayOverride, 3);
     expect(exercise.gapHoursOverride, isNull);
-    expect(exercise.cooldownOverride, 1);
+    expect(exercise.frequencyOverride, 1);
 
     for (var i = 0; i < 8; i++) {
       await tester.tap(add);
@@ -310,12 +311,14 @@ void main() {
     expect(find.text('162 h apart'), findsOneWidget);
     expect(button(add).onPressed, isNull);
 
-    await tester.tap(find.text('Revert to defaults'));
+    await tester.tap(find.byKey(const Key('exercise-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Revert to default settings'));
     await tester.pump();
     await tester.tap(find.byKey(const Key('revert-defaults-confirm')));
     await tester.pump();
     expect(find.text('every day'), findsOneWidget);
-    expect(model.findExercise('toe-flex')!.cooldownOverride, isNull);
+    expect(model.findExercise('toe-flex')!.frequencyOverride, isNull);
     expect(model.findExercise('toe-flex')!.perDayOverride, isNull);
   });
 
@@ -827,12 +830,9 @@ void main() {
     await tester.pump();
     expect(model.findExercise('arch-roll')!.setsOverride, 2);
 
-    await tester.scrollUntilVisible(
-      find.text('Revert to defaults'),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.tap(find.text('Revert to defaults'));
+    await tester.tap(find.byKey(const Key('exercise-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Revert to default settings'));
     await tester.pump();
     await tester.tap(find.byKey(const Key('revert-defaults-confirm')));
     await tester.pump();
@@ -947,31 +947,15 @@ void main() {
   testWidgets('a passed row is grey, and order keys can combine', (
     tester,
   ) async {
-    await start(tester, size: const Size(390, 2400));
+    final model = await start(tester, size: const Size(390, 2400));
+    await model.setPassed(model.catalog.byId('arch-roll'), true);
     await tester.tap(find.text('Exercises'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Arch roll'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Pass'));
-    await tester.pump();
-    expect(
-      find.text('Passed. It is grey and off your starred list.'),
-      findsOneWidget,
-    );
-    await tester.pageBack();
-    await tester.pump();
-    ScaffoldMessenger.of(
-      tester.element(
-        find.text('Passed. It is grey and off your starred list.'),
-      ),
-    ).hideCurrentSnackBar();
     await tester.pumpAndSettle();
 
     ListTile tile(String name) =>
         tester.widget<ListTile>(find.widgetWithText(ListTile, name));
     final skipped = movementMarkColor(
       tester.element(find.text('Toe flex')),
-      starred: false,
       passed: true,
     );
     await tester.scrollUntilVisible(
@@ -1007,6 +991,16 @@ void main() {
       tester.element(find.byKey(const Key('exercise-filter'))),
     ).pop();
     await tester.pumpAndSettle();
+    tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byKey(const Key('exercise-list')),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position
+        .jumpTo(0);
+    await tester.pump();
 
     expect(
       tester.getTopLeft(find.text('Toe flex')).dy,
@@ -1180,7 +1174,7 @@ void main() {
     expect(find.text('Target 0:35'), findsOneWidget);
   });
 
-  testWidgets('a finished routine moves from Ready to Waiting', (tester) async {
+  testWidgets('a finished routine moves from Main to Waiting', (tester) async {
     final model = await start(tester, size: const Size(390, 1400));
     await tester.tap(find.byKey(const Key('make-routine')));
     await tester.pump();
@@ -1207,7 +1201,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const Key('home-list')),
-        matching: find.text('Ready'),
+        matching: find.text('Main'),
       ),
       findsOneWidget,
     );
@@ -1305,13 +1299,18 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('routine-cooldown'))).data,
       'every day',
     );
-    await tester.tap(find.byKey(const Key('routine-cooldown-add')));
-    await tester.pump();
+    await tester.tap(find.byKey(const Key('routine-cooldown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('routine-cooldown-3')));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<Text>(find.byKey(const Key('routine-cooldown'))).data,
       'every 2 days',
     );
-    expect(model.routines.single.cooldownDays, 2);
+    expect(model.routines.single.frequencyDays, 2);
+    expect(find.text('Frequency:'), findsOneWidget);
+    expect(find.text('Type:'), findsOneWidget);
+    expect(model.routines.single.kind, RoutineKind.main);
 
     await tester.tap(find.byKey(const Key('add-routine-slot')));
     await tester.pumpAndSettle();
@@ -1322,6 +1321,87 @@ void main() {
     final play = tester.getSize(find.byKey(const Key('routine-play')));
     final list = tester.getSize(find.byKey(const Key('routine-edit-list')));
     expect(play.width, greaterThan(list.width * 0.8));
+  });
+
+  testWidgets('warmup and cooldown sections follow waiting main routines', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    Future<void> make() async {
+      await tester.tap(find.byKey(const Key('make-routine')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await make();
+    final readyName = model.routines.single.name;
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await make();
+    final waiting = model.routines.last;
+    await model.recordRoutinePlay(waiting.id);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await make();
+    await tester.tap(find.byKey(const Key('routine-kind')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Warmup').last);
+    await tester.pumpAndSettle();
+    final warmupName = model.routines.last.name;
+    expect(model.routines.last.kind, RoutineKind.warmup);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await make();
+    await tester.tap(find.byKey(const Key('routine-kind')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cooldown').last);
+    await tester.pumpAndSettle();
+    final cooldownName = model.routines.last.name;
+    expect(model.routines.last.kind, RoutineKind.cooldown);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Home'));
+    await tester.pump();
+    final home = find.byKey(const Key('home-list'));
+    double top(String text) => tester
+        .getTopLeft(find.descendant(of: home, matching: find.text(text)).first)
+        .dy;
+    expect(top('Main'), lessThan(top(readyName)));
+    expect(top(readyName), lessThan(top('Waiting')));
+    expect(top('Waiting'), lessThan(top(waiting.name)));
+    expect(top(waiting.name), lessThan(top('Warmup')));
+    expect(top('Warmup'), lessThan(top(warmupName)));
+    expect(top(warmupName), lessThan(top('Cooldown')));
+    expect(top('Cooldown'), lessThan(top(cooldownName)));
+  });
+
+  testWidgets('the add row stays while rounds scroll away', (tester) async {
+    await start(tester, size: const Size(390, 700));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(find.byKey(const Key('add-routine-rest')));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const Key('routine-edit-list')).first,
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Rounds:'), findsNothing);
+    expect(find.text('Frequency:'), findsNothing);
+    expect(find.text('Type:'), findsNothing);
+    final addTop = tester
+        .getRect(find.byKey(const Key('add-routine-slot')))
+        .top;
+    expect(addTop, greaterThanOrEqualTo(0));
+    expect(addTop, lessThan(700));
   });
 
   testWidgets('selected rows delete together and can move up', (tester) async {
@@ -1772,10 +1852,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Rest'),
       120,
-      scrollable: find.descendant(
-        of: find.byKey(const Key('routine-edit-list')),
-        matching: find.byType(Scrollable),
-      ),
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('routine-edit-list')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await tester.pumpAndSettle();
 
@@ -1789,10 +1871,12 @@ void main() {
     double listOffset() {
       return tester
           .state<ScrollableState>(
-            find.descendant(
-              of: find.byKey(const Key('routine-edit-list')),
-              matching: find.byType(Scrollable),
-            ),
+            find
+                .descendant(
+                  of: find.byKey(const Key('routine-edit-list')),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
           )
           .position
           .pixels;
@@ -2037,6 +2121,155 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('skip-mark')), findsNothing);
   });
+
+  testWidgets('a long exercise name wraps, then keeps the first line', (
+    tester,
+  ) async {
+    final model = await start(tester);
+    const name = 'Arch roll held along the whole foot until the line wraps';
+    await model.addExercise(
+      MovementType(
+        id: 'long-roll',
+        name: name,
+        area: BodyArea.feet,
+        defaultSets: 1,
+        defaultReps: 10,
+        defaultFrequency: 1,
+        description: 'A long name.',
+      ),
+    );
+    await tester.pump();
+    await openMovement(tester, name);
+    final before = tester
+        .getSize(find.byKey(const Key('collapsing-title')))
+        .height;
+    expect(
+      tester.widget<Text>(find.byKey(const Key('exercise-title'))).data,
+      name,
+    );
+    final scroll = find
+        .descendant(
+          of: find.byType(MovementPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.drag(scroll, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    final after = tester
+        .getSize(find.byKey(const Key('collapsing-title')))
+        .height;
+    expect(before, greaterThan(after + 8));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('exercise-title'))).data,
+      name,
+    );
+  });
+
+  testWidgets('a hidden exercise is grey at the bottom of search', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 900));
+    await model.setHidden(model.catalog.byId('arch-roll'), true);
+    await tester.tap(find.text('Exercises'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('movement-search')), 'arch');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Arch dome')).dy,
+      lessThan(tester.getTopLeft(find.text('Arch roll')).dy),
+    );
+    final tile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, 'Arch roll'),
+    );
+    expect(
+      tile.tileColor,
+      movementMarkColor(
+        tester.element(find.text('Arch roll')),
+        passed: false,
+        hidden: true,
+      ),
+    );
+  });
+
+  testWidgets('changing body part moves the exercise to that filter', (
+    tester,
+  ) async {
+    final model = await start(tester);
+    await openMovement(tester, 'Arch roll');
+    await tester.tap(find.byKey(const Key('exercise-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('change-body-part')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('body-area-shoulders')));
+    await tester.pumpAndSettle();
+    expect(model.findExercise('arch-roll')!.areaOverride, BodyArea.shoulders);
+    expect(find.text('Shoulders'), findsWidgets);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await openBodyFold(tester);
+    await tester.tap(find.bySemanticsLabel('Feet').first);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('body-fold-apply')));
+    await tester.pumpAndSettle();
+    expect(find.text('Arch roll'), findsNothing);
+
+    await openBodyFold(tester);
+    await tester.tap(find.bySemanticsLabel('Feet').first);
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Shoulders').first);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('body-fold-apply')));
+    await tester.pumpAndSettle();
+    expect(find.text('Arch roll'), findsOneWidget);
+  });
+
+  testWidgets('a routine can add a new exercise', (tester) async {
+    await start(tester);
+    await openPicker(tester);
+    expect(find.byKey(const Key('add-custom-exercise')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('add-custom-exercise')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('add-exercise-name')),
+      'Hip hinge',
+    );
+    await tester.enterText(
+      find.byKey(const Key('add-exercise-description')),
+      'Hinge at the hips.',
+    );
+    await tester.tap(find.byKey(const Key('save-exercise')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Hip hinge'),
+      400,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('exercise-list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(
+      tester.widget<Checkbox>(find.byKey(const Key('pick-hip-hinge'))).value,
+      isTrue,
+    );
+  });
+
+  testWidgets('backing out of a top tab asks before leaving', (tester) async {
+    await start(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Leave Mending?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('stay-in-app')));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Leave Mending?'), findsNothing);
+
+    await openMovement(tester, 'Toe flex');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Leave Mending?'), findsNothing);
+    expect(find.byType(MovementPage), findsNothing);
+  });
 }
 
 /// The side label sits on the matching bottom corner of the picture.
@@ -2106,4 +2339,5 @@ Future<void> revealExercise(WidgetTester tester, String name) async {
     await tester.pump();
   }
   await tester.ensureVisible(target);
+  await tester.pump();
 }

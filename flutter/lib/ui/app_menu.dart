@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/data_export.dart';
+import '../domain/text_size.dart';
 import '../state/mending_scope.dart';
 import 'alert_mark.dart';
 import 'alert_sound_page.dart';
@@ -125,6 +126,56 @@ class _AppMenuState extends State<_AppMenu> {
                   title: Text('Dark mode', style: TextStyle(color: ink)),
                   value: model.darkMode,
                   onChanged: model.setDarkMode,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Text size', style: TextStyle(color: ink)),
+                            Text(
+                              textSizeLabels[model.textSize],
+                              key: const Key('text-size-label'),
+                              style: TextStyle(
+                                color: ink.withValues(alpha: 0.72),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        key: const Key('text-size-smaller'),
+                        tooltip: 'Smaller text',
+                        onPressed: model.textSize <= 0
+                            ? null
+                            : () => model.setTextSize(model.textSize - 1),
+                        icon: const Icon(Icons.remove),
+                        style: IconButton.styleFrom(
+                          foregroundColor: ink,
+                          side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                          shape: const CircleBorder(),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                      IconButton(
+                        key: const Key('text-size-larger'),
+                        tooltip: 'Larger text',
+                        onPressed: model.textSize >= textSizeScales.length - 1
+                            ? null
+                            : () => model.setTextSize(model.textSize + 1),
+                        icon: const Icon(Icons.add),
+                        style: IconButton.styleFrom(
+                          foregroundColor: ink,
+                          side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                          shape: const CircleBorder(),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 ListTile(
                   key: const Key('vibrate'),

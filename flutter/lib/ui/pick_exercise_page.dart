@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/body_area.dart';
+import '../domain/effective.dart';
 import '../domain/exercise_order.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
@@ -77,16 +78,24 @@ class _PickExercisePageState extends State<PickExercisePage> {
     final needle = _query.text.trim().toLowerCase();
     final matched = [
       for (final movement in model.catalog.movements)
-        if (_areas.isEmpty || _areas.contains(movement.area))
+        if (_areas.isEmpty ||
+            _areas.contains(
+              effectiveArea(movement, model.findExercise(movement.id)),
+            ))
           if (needle.isEmpty || movement.name.toLowerCase().contains(needle))
             movement,
     ];
-    return orderedMovements(
-      movements: matched,
-      order: _order,
-      catalogIndex: model.catalog.indexOf,
-      starred: (id) => model.findExercise(id)?.starred ?? false,
-      latest: (id) => latestCompletionAt(model.completions, currentUser, id),
+    return withHiddenLast(
+      orderedMovements(
+        movements: matched,
+        order: _order,
+        catalogIndex: model.catalog.indexOf,
+        starred: (id) => model.findExercise(id)?.starred ?? false,
+        latest: (id) => latestCompletionAt(model.completions, currentUser, id),
+        areaOf: (movement) =>
+            effectiveArea(movement, model.findExercise(movement.id)),
+      ),
+      (id) => model.findExercise(id)?.hidden ?? false,
     );
   }
 
@@ -251,8 +260,17 @@ class _PickExercisePageState extends State<PickExercisePage> {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final movement = movements[index];
+                    final exercise = model.findExercise(movement.id);
+                    final mark = movementMarkColor(
+                      context,
+                      passed: exercise?.passed ?? false,
+                      hidden: exercise?.hidden ?? false,
+                    );
                     return _ExerciseCard(
+                      color: mark,
+                      checked: _picked.contains(movement.id),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Checkbox(
                             key: Key('pick-${movement.id}'),
@@ -276,14 +294,21 @@ class _PickExercisePageState extends State<PickExercisePage> {
                   },
                 ),
         ),
-        if (!picking)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(8, 4, 16, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: _AddCustomExerciseButton(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _AddCustomExerciseButton(
+              onCreated: picking
+                  ? (id) {
+                      setState(() {
+                        if (!_picked.contains(id)) _picked.add(id);
+                      });
+                    }
+                  : null,
             ),
           ),
+        ),
         if (_picked.isNotEmpty)
           SafeArea(
             top: false,
@@ -350,7 +375,9 @@ class _PickExercisePageState extends State<PickExercisePage> {
 }
 
 class _AddCustomExerciseButton extends StatelessWidget {
-  const _AddCustomExerciseButton();
+  const _AddCustomExerciseButton({this.onCreated});
+
+  final ValueChanged<String>? onCreated;
 
   @override
   Widget build(BuildContext context) {
@@ -358,10 +385,11 @@ class _AddCustomExerciseButton extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4, bottom: 4),
       child: InkWell(
         key: const Key('add-custom-exercise'),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const AddExercisePage()),
+        onTap: () async {
+          final id = await Navigator.of(context).push<String>(
+            MaterialPageRoute<String>(builder: (_) => const AddExercisePage()),
           );
+          if (id != null) onCreated?.call(id);
         },
         customBorder: const StadiumBorder(),
         child: Padding(
@@ -402,18 +430,25 @@ class _AddCustomExerciseButton extends StatelessWidget {
 }
 
 class _ExerciseCard extends StatelessWidget {
-  const _ExerciseCard({required this.child});
+  const _ExerciseCard({required this.child, this.color, this.checked = false});
 
   final Widget child;
+  final Color? color;
+  final bool checked;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: context.mending.surface,
+      color: color ?? context.mending.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: context.mending.ink.withValues(alpha: 0.35)),
+        side: BorderSide(
+          color: checked
+              ? context.mending.blue
+              : context.mending.ink.withValues(alpha: 0.35),
+          width: checked ? 2 : 1,
+        ),
       ),
       child: child,
     );

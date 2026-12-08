@@ -8,12 +8,14 @@ import '../domain/alert_mode.dart';
 import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
+import '../domain/effective.dart';
 import '../domain/exercise_bundle.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart' as prompt;
 import '../domain/review_row.dart';
 import '../domain/routine.dart';
+import '../domain/text_size.dart';
 
 class AppModel extends ChangeNotifier {
   AppModel({
@@ -45,6 +47,7 @@ class AppModel extends ChangeNotifier {
   String? skippedReviewSession;
   var use24Hour = true;
   var darkMode = false;
+  var textSize = defaultTextSize;
   var alert = AlertMode.vibrate;
   var alertSound = '';
   var alertSoundTitle = 'Default';
@@ -79,6 +82,7 @@ class AppModel extends ChangeNotifier {
     skippedReviewSession = data.skippedReviewSession;
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
+    textSize = data.textSize;
     alert = data.alert;
     alertSound = data.alertSound;
     alertSoundTitle = data.alertSoundTitle;
@@ -200,6 +204,9 @@ class AppModel extends ChangeNotifier {
 
   Future<void> setDarkMode(bool value) => _saveSettings(darkMode: value);
 
+  Future<void> setTextSize(int value) =>
+      _saveSettings(textSize: clampTextSize(value));
+
   Future<void> setAlert(AlertMode value) => _saveSettings(alert: value);
 
   Future<void> cycleAlert() => setAlert(alert.next);
@@ -245,6 +252,7 @@ class AppModel extends ChangeNotifier {
   Future<void> _saveSettings({
     bool? use24Hour,
     bool? darkMode,
+    int? textSize,
     AlertMode? alert,
     String? alertSound,
     String? alertSoundTitle,
@@ -255,6 +263,7 @@ class AppModel extends ChangeNotifier {
   }) async {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
+    this.textSize = textSize ?? this.textSize;
     this.alert = alert ?? this.alert;
     this.alertSound = alertSound ?? this.alertSound;
     this.alertSoundTitle = alertSoundTitle ?? this.alertSoundTitle;
@@ -265,6 +274,7 @@ class AppModel extends ChangeNotifier {
     await store.saveSettings(
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
+      textSize: this.textSize,
       alert: this.alert,
       alertSound: this.alertSound,
       alertSoundTitle: this.alertSoundTitle,
@@ -301,7 +311,11 @@ class AppModel extends ChangeNotifier {
       completions: completions,
       reviews: reviews,
       skippedSessionKey: skippedReviewSession,
-      areaOf: (id) => catalog.find(id)?.area ?? BodyArea.other,
+      areaOf: (id) {
+        final movement = catalog.find(id);
+        if (movement == null) return BodyArea.other;
+        return effectiveArea(movement, findExercise(id));
+      },
     );
   }
 
@@ -310,6 +324,19 @@ class AppModel extends ChangeNotifier {
       movement,
       (row) =>
           row.copyWith(starred: starred, passed: starred ? false : row.passed),
+    );
+  }
+
+  /// Grey this exercise and keep it at the bottom of the exercise lists.
+  Future<void> setHidden(MovementType movement, bool hidden) async {
+    await updateExercise(movement, (row) => row.copyWith(hidden: hidden));
+  }
+
+  /// Picks the body part this exercise applies to. The catalog part clears it.
+  Future<void> setArea(MovementType movement, BodyArea area) async {
+    await updateExercise(
+      movement,
+      (row) => row.copyWith(areaOverride: area == movement.area ? null : area),
     );
   }
 
@@ -553,8 +580,9 @@ class AppModel extends ChangeNotifier {
         for (final routine in routines) routine.name,
       ]),
       sets: current.sets,
-      cooldownDays: current.cooldownDays,
-      cooldownPerDay: current.cooldownPerDay,
+      kind: current.kind,
+      frequencyDays: current.frequencyDays,
+      frequencyPerDay: current.frequencyPerDay,
       slots: [for (final slot in current.slots) copiedSlot(slot)],
     );
     await _saveRoutines([...routines, copy]);
@@ -574,7 +602,11 @@ class AppModel extends ChangeNotifier {
     );
   }
 
-  Future<void> setRoutineCooldown(
+  Future<void> setRoutineKind(String id, RoutineKind kind) async {
+    await _changeRoutine(id, (routine) => routine.copyWith(kind: kind));
+  }
+
+  Future<void> setRoutineFrequency(
     String id, {
     required int days,
     required int perDay,
@@ -583,8 +615,8 @@ class AppModel extends ChangeNotifier {
     await _changeRoutine(
       id,
       (routine) => routine.copyWith(
-        cooldownPerDay: safePerDay,
-        cooldownDays: safePerDay > 1 ? 1 : days.clamp(1, 7),
+        frequencyPerDay: safePerDay,
+        frequencyDays: safePerDay > 1 ? 1 : days.clamp(1, 7),
       ),
     );
   }

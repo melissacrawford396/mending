@@ -4,6 +4,7 @@ import 'package:mending/data/store.dart';
 import 'package:mending/domain/alert_mode.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/data_export.dart';
+import 'package:mending/domain/text_size.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
@@ -74,7 +75,7 @@ void main() {
           movementId: 'arch-roll',
           setsOverride: 3,
           repsOverride: 12,
-          cooldownOverride: 2,
+          frequencyOverride: 2,
           starred: true,
         ),
       ],
@@ -101,7 +102,7 @@ void main() {
     expect(json, contains('"buttonPerSecond": 1.0'));
     expect(json, contains('"textColor": "#FFFFFF"'));
     expect(json, contains('"repsOverride": 12'));
-    expect(json, contains('"cooldownOverride": 2'));
+    expect(json, contains('"frequencyOverride": 2'));
     expect(json, contains('"starred": true'));
     expect(json, contains('"movementId": "arch-roll"'));
     expect(json, contains('"setReps": ['));
@@ -118,6 +119,7 @@ void main() {
       });
       expect(fresh.use24Hour, isTrue);
       expect(fresh.darkMode, isFalse);
+      expect(fresh.textSize, defaultTextSize);
       expect(fresh.alert, AlertMode.vibrate);
       expect(fresh.alertSound, isEmpty);
       expect(
@@ -143,6 +145,7 @@ void main() {
       await model.load();
       await model.setUse24Hour(false);
       await model.setDarkMode(true);
+      await model.setTextSize(textSizeScales.length - 1);
       await model.setAlert(AlertMode.off);
       await model.setExerciseTimer(false);
       await model.setTimerLockScreen(false);
@@ -156,6 +159,7 @@ void main() {
       await again.load();
       expect(again.use24Hour, isFalse);
       expect(again.darkMode, isTrue);
+      expect(again.textSize, textSizeScales.length - 1);
       expect(again.alert, AlertMode.off);
       expect(again.exerciseTimer, isFalse);
       expect(again.timerLockScreen, isFalse);
@@ -190,7 +194,7 @@ void main() {
               movementId: 'arch-roll',
               setsOverride: 3,
               repsOverride: 12,
-              cooldownOverride: 2,
+              frequencyOverride: 2,
               starred: true,
             ),
           ],
@@ -260,6 +264,21 @@ void main() {
     expect(colors.nav, const Color(0xFF1C2230));
     expect(colors.figureFill, Colors.white);
     expect(find.byKey(const Key('dark-mode')), findsOneWidget);
+    expect(find.text('Text size'), findsOneWidget);
+    String sizeLabel() =>
+        tester.widget<Text>(find.byKey(const Key('text-size-label'))).data!;
+    expect(sizeLabel(), 'Default');
+    await tester.tap(find.byKey(const Key('text-size-larger')));
+    await tester.pumpAndSettle();
+    expect(model.textSize, 2);
+    expect(sizeLabel(), 'Large');
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(HomePage))).scale(20),
+      24,
+    );
+    await tester.tap(find.byKey(const Key('text-size-smaller')));
+    await tester.pumpAndSettle();
+    expect(sizeLabel(), 'Default');
 
     await tester.tap(find.byKey(const Key('menu-notifications')));
     await tester.pumpAndSettle();
@@ -285,7 +304,7 @@ void main() {
     await tester.tap(find.byKey(const Key('menu-export')));
     await tester.pumpAndSettle();
     expect(shared, contains('"setsOverride": 3'));
-    expect(shared, contains('"cooldownOverride": 2'));
+    expect(shared, contains('"frequencyOverride": 2'));
     expect(shared, contains('"movementId": "arch-roll"'));
     expect(shared, contains('"buttonPerSecond": 0.25'));
     expect(shared, contains('"backgroundColor": "#145C38"'));

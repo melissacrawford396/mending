@@ -33,7 +33,7 @@ MovementType _hinge({String id = 'hip-hinge', String name = 'Hip hinge'}) {
     area: BodyArea.hips,
     defaultSets: 2,
     defaultReps: 8,
-    defaultCooldown: 1,
+    defaultFrequency: 1,
     defaultPerDay: 1,
     defaultRestSeconds: 30,
     description: 'Hinge at the hips.',
@@ -63,7 +63,7 @@ void main() {
           area: BodyArea.feet,
           defaultSets: 1,
           defaultReps: 10,
-          defaultCooldown: 1,
+          defaultFrequency: 1,
           description: 'Not the bundled one.',
         ),
         _hinge(),
@@ -211,7 +211,7 @@ void main() {
         area: BodyArea.feet,
         defaultSets: 1,
         defaultReps: 10,
-        defaultCooldown: 1,
+        defaultFrequency: 1,
         description: 'Not the bundled one.',
       ),
     );
@@ -415,6 +415,8 @@ void main() {
       ),
     );
     await tester.tap(find.text('Hip hinge'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('exercise-menu')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-exercise')));
     await tester.pumpAndSettle();

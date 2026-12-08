@@ -23,7 +23,7 @@ void main() {
     final exercise = MyExercise.from(arch);
     expect(effectiveSets(arch, exercise), 1);
     expect(effectiveReps(arch, exercise), 10);
-    expect(effectiveCooldown(arch, exercise), const Cooldown(days: 2));
+    expect(effectiveFrequency(arch, exercise), const Frequency(days: 2));
     expect(effectiveRest(arch, exercise), 30);
 
     final changed = MovementType(
@@ -32,13 +32,13 @@ void main() {
       area: arch.area,
       defaultSets: 4,
       defaultReps: 8,
-      defaultCooldown: 3,
+      defaultFrequency: 3,
       defaultRestSeconds: 45,
       description: arch.description,
     );
     expect(effectiveSets(changed, exercise), 4);
     expect(effectiveReps(changed, exercise), 8);
-    expect(effectiveCooldown(changed, exercise).days, 3);
+    expect(effectiveFrequency(changed, exercise).days, 3);
     expect(effectiveRest(changed, exercise), 45);
   });
 
@@ -48,7 +48,7 @@ void main() {
       movementId: arch.id,
       setsOverride: 3,
       repsOverride: 6,
-      cooldownOverride: 5,
+      frequencyOverride: 5,
       restOverride: 10,
       starred: true,
     );
@@ -58,12 +58,12 @@ void main() {
       area: arch.area,
       defaultSets: 4,
       defaultReps: 8,
-      defaultCooldown: 3,
+      defaultFrequency: 3,
       description: arch.description,
     );
     expect(effectiveSets(changed, exercise), 3);
     expect(effectiveReps(changed, exercise), 6);
-    expect(effectiveCooldown(changed, exercise).days, 5);
+    expect(effectiveFrequency(changed, exercise).days, 5);
     expect(effectiveRest(changed, exercise), 10);
   });
 
@@ -73,7 +73,7 @@ void main() {
       movementId: arch.id,
       setsOverride: 99,
       repsOverride: 99,
-      cooldownOverride: 30,
+      frequencyOverride: 30,
       starred: true,
     );
     expect(effectiveSets(arch, exercise), maxSets);
@@ -86,26 +86,26 @@ void main() {
       effectiveReps(arch, exercise.copyWith(timedOverride: false)),
       maxReps,
     );
-    expect(effectiveCooldown(arch, exercise).days, maxCooldownDays);
+    expect(effectiveFrequency(arch, exercise).days, maxFrequencyDays);
     expect(
-      effectiveCooldown(
+      effectiveFrequency(
         arch,
         exercise.copyWith(perDayOverride: 2, gapHoursOverride: 5),
       ),
-      const Cooldown(perDay: 2, gapHours: 5),
+      const Frequency(perDay: 2, gapHours: 5),
     );
   });
 
   test('the gap follows the frequency', () {
-    expect(const Cooldown(perDay: 3).gapHours, 4);
-    expect(const Cooldown(perDay: 2).gapHours, 8);
-    expect(const Cooldown().gapHours, 18);
-    expect(const Cooldown(days: 2).gapHours, 42);
-    expect(const Cooldown(days: 7).gapHours, 162);
-    expect(Cooldown.atStep(0).label, '3x a day, 4 h apart');
-    expect(Cooldown.atStep(1).label, '2x a day, 8 h apart');
-    expect(Cooldown.atStep(2).label, 'every day');
-    expect(Cooldown.atStep(3).label, 'every 2 days');
+    expect(const Frequency(perDay: 3).gapHours, 4);
+    expect(const Frequency(perDay: 2).gapHours, 8);
+    expect(const Frequency().gapHours, 18);
+    expect(const Frequency(days: 2).gapHours, 42);
+    expect(const Frequency(days: 7).gapHours, 162);
+    expect(Frequency.atStep(0).label, '3x a day, 4 h apart');
+    expect(Frequency.atStep(1).label, '2x a day, 8 h apart');
+    expect(Frequency.atStep(2).label, 'every day');
+    expect(Frequency.atStep(3).label, 'every 2 days');
 
     final thrice = MyExercise(
       user: currentUser,
@@ -113,15 +113,15 @@ void main() {
       perDayOverride: 3,
       starred: true,
     );
-    expect(effectiveCooldown(arch, thrice).gapHours, 4);
+    expect(effectiveFrequency(arch, thrice).gapHours, 4);
     expect(
-      effectiveCooldown(arch, thrice.copyWith(gapHoursOverride: 6)).gapHours,
+      effectiveFrequency(arch, thrice.copyWith(gapHoursOverride: 6)).gapHours,
       6,
     );
   });
 
   test('3x a day, 4 h apart, locks after the third', () {
-    const thrice = Cooldown(perDay: 3);
+    const thrice = Frequency(perDay: 3);
     expect(readyAt([mon(7)], thrice), mon(11));
     expect(readyAt([mon(7), mon(11)], thrice), mon(15));
     expect(readyAt([mon(7), mon(11), mon(15)], thrice), tue(4));
@@ -129,8 +129,8 @@ void main() {
 
   test('the Cooldown scale runs from 3x a day to every 7 days', () {
     final labels = [
-      for (var step = 0; step <= Cooldown.lastStep; step++)
-        Cooldown.atStep(step).frequency,
+      for (var step = 0; step <= Frequency.lastStep; step++)
+        Frequency.atStep(step).frequency,
     ];
     expect(labels, [
       '3x a day',
@@ -143,8 +143,8 @@ void main() {
       'every 6 days',
       'every 7 days',
     ]);
-    for (var step = 0; step <= Cooldown.lastStep; step++) {
-      expect(Cooldown.atStep(step).step, step);
+    for (var step = 0; step <= Frequency.lastStep; step++) {
+      expect(Frequency.atStep(step).step, step);
     }
   });
 
@@ -158,14 +158,14 @@ void main() {
     final status = exerciseStatus(
       now: wed(8),
       completedTimes: const [],
-      cooldown: const Cooldown(days: 2),
+      cooldown: const Frequency(days: 2),
     );
     expect(status.ready, isTrue);
     expect(status.label, 'Ready');
   });
 
   test('every day waits 18 hours from the last completion', () {
-    const daily = Cooldown();
+    const daily = Frequency();
     expect(readyAt([mon(21)], daily), tue(15));
     expect(readyAt([tue(1)], daily), tue(19));
     expect(
@@ -179,7 +179,7 @@ void main() {
     expect(isReady(tue(15), [mon(21)], daily), isTrue);
     expect(isReady(tue(4), [mon(21)], daily), isFalse);
     expect(
-      cooldownProgress(
+      frequencyProgress(
         now: mon(21),
         completedTimes: [mon(21)],
         cooldown: daily,
@@ -187,11 +187,15 @@ void main() {
       0,
     );
     expect(
-      cooldownProgress(now: tue(6), completedTimes: [mon(21)], cooldown: daily),
+      frequencyProgress(
+        now: tue(6),
+        completedTimes: [mon(21)],
+        cooldown: daily,
+      ),
       closeTo(0.5, 0.001),
     );
     expect(
-      cooldownProgress(
+      frequencyProgress(
         now: tue(15),
         completedTimes: [mon(21)],
         cooldown: daily,
@@ -199,20 +203,20 @@ void main() {
       1,
     );
     expect(
-      cooldownProgress(now: wed(8), completedTimes: const [], cooldown: daily),
+      frequencyProgress(now: wed(8), completedTimes: const [], cooldown: daily),
       1,
     );
   });
 
   test('every 2 days waits 42 hours from the last completion', () {
-    const everyOther = Cooldown(days: 2);
+    const everyOther = Frequency(days: 2);
     expect(readyAt([mon(8)], everyOther), wed(2));
     expect(isReady(tue(12), [mon(8)], everyOther), isFalse);
     expect(isReady(wed(2), [mon(8)], everyOther), isTrue);
   });
 
   test('2 a day waits for the gap, then locks until 4 AM', () {
-    const twice = Cooldown(perDay: 2, gapHours: 8);
+    const twice = Frequency(perDay: 2, gapHours: 8);
     expect(readyAt([mon(7)], twice), mon(15));
     expect(isReady(mon(14), [mon(7)], twice), isFalse);
     expect(isReady(mon(15), [mon(7)], twice), isTrue);

@@ -50,7 +50,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
   var _reps = 30;
   var _rest = 30;
   var _timed = true;
-  var _cooldown = const Cooldown();
+  var _cooldown = const Frequency();
   PickedMedia? _media;
   String? _nameError;
   String? _descriptionError;
@@ -107,7 +107,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
       area: _area,
       defaultSets: _sets,
       defaultReps: _reps,
-      defaultCooldown: _cooldown.days,
+      defaultFrequency: _cooldown.days,
       defaultPerDay: _cooldown.perDay,
       defaultRestSeconds: _rest,
       timed: _timed,
@@ -128,7 +128,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
       return;
     }
     if (!mounted) return;
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(id);
   }
 
   @override
@@ -230,13 +230,13 @@ class _AddExercisePageState extends State<AddExercisePage> {
             ),
           ),
           _Stepper(
-            label: 'Cooldown',
+            label: 'Frequency',
             value: _cooldown.frequency,
             canRemove: _cooldown.step > 0,
-            canAdd: _cooldown.step < Cooldown.lastStep,
+            canAdd: _cooldown.step < Frequency.lastStep,
             addKey: const Key('new-cooldown-add'),
             onChanged: (delta) => setState(
-              () => _cooldown = Cooldown.atStep(_cooldown.step + delta),
+              () => _cooldown = Frequency.atStep(_cooldown.step + delta),
             ),
           ),
           const SizedBox(height: 12),

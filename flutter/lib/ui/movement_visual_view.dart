@@ -36,6 +36,7 @@ class MovementVisualView extends StatefulWidget {
     this.maxWidth = 480,
     this.showControls = false,
     this.onPictureTap,
+    this.corner,
   });
 
   final MovementVisual visual;
@@ -56,6 +57,9 @@ class MovementVisualView extends StatefulWidget {
 
   /// When set, a tap on the picture calls this instead of play or stop.
   final VoidCallback? onPictureTap;
+
+  /// Drawn on the upper right of the picture, above the picture's own taps.
+  final Widget? corner;
 
   @override
   State<MovementVisualView> createState() => _MovementVisualViewState();
@@ -159,10 +163,24 @@ class _MovementVisualViewState extends State<MovementVisualView> {
             child: Column(
               children: [
                 Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: widget.onPictureTap ?? (playable ? _toggle : null),
-                    child: _Picture(picture: picture, side: widget.side),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap:
+                            widget.onPictureTap ?? (playable ? _toggle : null),
+                        child: _Picture(picture: picture, side: widget.side),
+                      ),
+                      if (widget.corner != null)
+                        Align(
+                          alignment: Alignment.topRight,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: widget.corner,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 if (showBar)

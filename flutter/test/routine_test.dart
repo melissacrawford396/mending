@@ -5,6 +5,7 @@ import 'package:mending/data/store.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/exercise_order.dart';
 import 'package:mending/domain/movement_type.dart';
+import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/routine.dart';
 import 'package:mending/ui/session_page.dart';
 
@@ -16,7 +17,7 @@ void main() {
       area: area,
       defaultSets: 1,
       defaultReps: 10,
-      defaultCooldown: 1,
+      defaultFrequency: 1,
       defaultPerDay: 1,
       defaultRestSeconds: 30,
       description: name,
@@ -71,7 +72,7 @@ void main() {
       area: BodyArea.knees,
       defaultSets: 3,
       defaultReps: 45,
-      defaultCooldown: 2,
+      defaultFrequency: 2,
       defaultRestSeconds: 30,
       timed: true,
       sided: true,
@@ -130,6 +131,41 @@ void main() {
     expect(steps[1].reps, 45);
     expect(steps[2].restSeconds, 30);
     expect(steps[0].setCount, 1);
+  });
+
+  test('old cooldown keys load as frequency and a missing kind stays main', () {
+    final routine = Routine.fromJson({
+      'id': 'routine-old',
+      'name': 'Old',
+      'cooldownDays': 3,
+      'cooldownPerDay': 1,
+      'slots': [],
+    });
+    expect(routine.frequencyDays, 3);
+    expect(routine.frequencyPerDay, 1);
+    expect(routine.kind, RoutineKind.main);
+    final saved = routine.toJson();
+    expect(saved['frequencyDays'], 3);
+    expect(saved.containsKey('cooldownDays'), isFalse);
+    expect(
+      Routine.fromJson({...saved, 'kind': 'warmup'}).kind,
+      RoutineKind.warmup,
+    );
+
+    final exercise = MyExercise.fromJson({
+      'movementId': 'arch-roll',
+      'cooldownOverride': 4,
+    });
+    expect(exercise.frequencyOverride, 4);
+    expect(exercise.toJson()['frequencyOverride'], 4);
+
+    final movement = MovementType.fromJson({
+      'id': 'old-move',
+      'area': 'feet',
+      'defaultCooldown': 2,
+    });
+    expect(movement.defaultFrequency, 2);
+    expect(movement.toJson()['defaultFrequency'], 2);
   });
 
   test('a copy adds the next free number', () {

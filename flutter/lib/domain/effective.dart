@@ -1,3 +1,4 @@
+import 'body_area.dart';
 import 'movement_type.dart';
 import 'my_exercise.dart';
 
@@ -18,18 +19,18 @@ const maxSameDayGapHours = 12;
 int maxGapHoursFor(int days, int perDay) =>
     perDay > 1 ? maxSameDayGapHours : (days - 1) * 24 + 18 + maxSameDayGapHours;
 
-/// Most frequent step on the Cooldown scale.
+/// Most frequent step on the Frequency scale.
 const maxPerDay = 3;
 
-/// Least frequent step on the Cooldown scale.
-const maxCooldownDays = 7;
+/// Least frequent step on the Frequency scale.
+const maxFrequencyDays = 7;
 
 /// How often a movement can repeat. With [perDay] above 1, [days] is 1.
-class Cooldown {
+class Frequency {
   /// Without [gapHours], twice a day waits 8 hours and three times a day waits
   /// 4. Every N days waits (N - 1) × 24 hours plus 18, counted from the last
   /// completion.
-  const Cooldown({this.days = 1, this.perDay = 1, int? gapHours})
+  const Frequency({this.days = 1, this.perDay = 1, int? gapHours})
     : gapHours =
           gapHours ??
           (perDay > 2
@@ -38,15 +39,15 @@ class Cooldown {
               ? 8
               : (days - 1) * 24 + 18);
 
-  /// Step [step] on the Cooldown scale. 0 is [maxPerDay] times a day and
-  /// [lastStep] is every [maxCooldownDays] days.
-  factory Cooldown.atStep(int step) {
+  /// Step [step] on the Frequency scale. 0 is [maxPerDay] times a day and
+  /// [lastStep] is every [maxFrequencyDays] days.
+  factory Frequency.atStep(int step) {
     final s = step.clamp(0, lastStep);
-    if (s < maxPerDay - 1) return Cooldown(perDay: maxPerDay - s);
-    return Cooldown(days: s - (maxPerDay - 1) + 1);
+    if (s < maxPerDay - 1) return Frequency(perDay: maxPerDay - s);
+    return Frequency(days: s - (maxPerDay - 1) + 1);
   }
 
-  static const lastStep = maxPerDay - 1 + maxCooldownDays - 1;
+  static const lastStep = maxPerDay - 1 + maxFrequencyDays - 1;
 
   final int days;
   final int perDay;
@@ -64,7 +65,7 @@ class Cooldown {
 
   @override
   bool operator ==(Object other) =>
-      other is Cooldown &&
+      other is Frequency &&
       other.days == days &&
       other.perDay == perDay &&
       other.gapHours == gapHours;
@@ -76,6 +77,10 @@ class Cooldown {
 /// Most sets the stepper allows. A circuit stops at the end of its walk.
 int setCap(MovementType type) =>
     type.steps.isEmpty ? maxSets : type.walkSets.clamp(1, maxSets);
+
+/// Catalog body part, unless this person picked another.
+BodyArea effectiveArea(MovementType type, MyExercise? exercise) =>
+    exercise?.areaOverride ?? type.area;
 
 int effectiveSets(MovementType type, MyExercise? exercise) =>
     (exercise?.setsOverride ?? type.defaultSets).clamp(1, setCap(type));
@@ -98,16 +103,16 @@ int effectiveRest(MovementType type, MyExercise? exercise) =>
       maxRestSeconds,
     );
 
-Cooldown effectiveCooldown(MovementType type, MyExercise? exercise) {
+Frequency effectiveFrequency(MovementType type, MyExercise? exercise) {
   final perDay = (exercise?.perDayOverride ?? type.defaultPerDay).clamp(
     1,
     maxPerDay,
   );
-  final days = (exercise?.cooldownOverride ?? type.defaultCooldown).clamp(
+  final days = (exercise?.frequencyOverride ?? type.defaultFrequency).clamp(
     1,
-    maxCooldownDays,
+    maxFrequencyDays,
   );
-  return Cooldown(
+  return Frequency(
     days: perDay > 1 ? 1 : days,
     perDay: perDay,
     gapHours: exercise?.gapHoursOverride?.clamp(
@@ -120,7 +125,7 @@ Cooldown effectiveCooldown(MovementType type, MyExercise? exercise) {
 String prescription(
   int sets,
   int reps,
-  Cooldown cooldown, {
+  Frequency cooldown, {
   bool seconds = false,
 }) {
   final setLabel = sets == 1 ? '1 set' : '$sets sets';

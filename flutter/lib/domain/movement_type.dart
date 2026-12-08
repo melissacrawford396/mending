@@ -25,7 +25,7 @@ class MovementType {
     required this.area,
     required this.defaultSets,
     required this.defaultReps,
-    required this.defaultCooldown,
+    required this.defaultFrequency,
     this.defaultPerDay = 1,
     this.defaultRestSeconds = 30,
     this.timed = false,
@@ -43,7 +43,8 @@ class MovementType {
       area: BodyArea.parse(json['area'] as String),
       defaultSets: json['defaultSets'] as int? ?? 1,
       defaultReps: json['defaultReps'] as int? ?? 1,
-      defaultCooldown: json['defaultCooldown'] as int? ?? 1,
+      defaultFrequency:
+          (json['defaultFrequency'] ?? json['defaultCooldown']) as int? ?? 1,
       defaultPerDay: json['defaultPerDay'] as int? ?? 1,
       defaultRestSeconds: json['defaultRestSeconds'] as int? ?? 30,
       timed: json['timed'] as bool? ?? false,
@@ -65,9 +66,9 @@ class MovementType {
   final int defaultReps;
 
   /// Days between repeats. 1 means every day, which waits 18 hours.
-  final int defaultCooldown;
+  final int defaultFrequency;
 
-  /// Times allowed within one day. Above 1, [defaultCooldown] is treated as 1.
+  /// Times allowed within one day. Above 1, [defaultFrequency] is treated as 1.
   final int defaultPerDay;
 
   /// Rest between sets.
@@ -110,7 +111,7 @@ class MovementType {
     'area': area.name,
     'defaultSets': defaultSets,
     'defaultReps': defaultReps,
-    'defaultCooldown': defaultCooldown,
+    'defaultFrequency': defaultFrequency,
     'defaultPerDay': defaultPerDay,
     'defaultRestSeconds': defaultRestSeconds,
     if (timed) 'timed': true,

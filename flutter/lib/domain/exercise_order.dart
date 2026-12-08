@@ -1,3 +1,4 @@
+import 'body_area.dart';
 import 'movement_type.dart';
 
 /// Sort keys for the exercise picker. The first selected key is the main
@@ -20,6 +21,7 @@ List<MovementType> orderedMovements({
   required int Function(String id) catalogIndex,
   required bool Function(String id) starred,
   required DateTime? Function(String id) latest,
+  BodyArea Function(MovementType movement)? areaOf,
 }) {
   final sorted = List<MovementType>.of(movements);
   sorted.sort((a, b) {
@@ -33,7 +35,9 @@ List<MovementType> orderedMovements({
         ExerciseOrder.alphabetical => a.name.toLowerCase().compareTo(
           b.name.toLowerCase(),
         ),
-        ExerciseOrder.bodyPart => a.area.index.compareTo(b.area.index),
+        ExerciseOrder.bodyPart => (areaOf?.call(a) ?? a.area).index.compareTo(
+          (areaOf?.call(b) ?? b.area).index,
+        ),
         ExerciseOrder.recentlyDone => _byRecent(latest, b, a),
         ExerciseOrder.leastRecently => _byRecent(latest, a, b),
         ExerciseOrder.starred => _starRank(
@@ -46,6 +50,23 @@ List<MovementType> orderedMovements({
     return catalogIndex(a.id).compareTo(catalogIndex(b.id));
   });
   return sorted;
+}
+
+/// [hidden] rows keep their relative order and sit after the rest.
+List<MovementType> withHiddenLast(
+  List<MovementType> movements,
+  bool Function(String id) hidden,
+) {
+  final shown = <MovementType>[];
+  final sunk = <MovementType>[];
+  for (final movement in movements) {
+    if (hidden(movement.id)) {
+      sunk.add(movement);
+    } else {
+      shown.add(movement);
+    }
+  }
+  return [...shown, ...sunk];
 }
 
 int _starRank(bool Function(String id) starred, MovementType movement) {
