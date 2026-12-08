@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'data/catalog_source.dart';
 import 'data/custom_catalog.dart';
 import 'data/store.dart';
+import 'domain/text_size.dart';
 import 'state/app_model.dart';
 import 'state/mending_scope.dart';
 import 'ui/home_page.dart';
@@ -48,10 +49,14 @@ class MendingApp extends StatelessWidget {
             ),
             scrollBehavior: const BouncingScrollBehavior(),
             builder: (context, child) {
+              final system = MediaQuery.textScalerOf(context);
               return MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(alwaysUse24HourFormat: model.use24Hour),
+                data: MediaQuery.of(context).copyWith(
+                  alwaysUse24HourFormat: model.use24Hour,
+                  textScaler: TextScaler.linear(
+                    system.scale(textSizeScales[model.textSize]),
+                  ),
+                ),
                 child: child ?? const SizedBox.shrink(),
               );
             },

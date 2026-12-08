@@ -555,7 +555,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
           'Frequency:',
           style: TextStyle(
             color: ink,
-            fontSize: 17,
+            fontSize: 20,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -568,7 +568,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: ink,
-              fontSize: 17,
+              fontSize: 20,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -599,41 +599,47 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   Widget _kindRow(BuildContext context, Routine routine) {
     final ink = context.mending.ink;
     final model = MendingScope.of(context);
+    final label = TextStyle(
+      color: ink,
+      fontSize: 20,
+      fontWeight: FontWeight.w800,
+    );
     return Row(
       children: [
         Text(
           'Type:',
           style: TextStyle(
             color: ink,
-            fontSize: 17,
+            fontSize: 20,
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(
-          child: DropdownButton<RoutineKind>(
-            key: const Key('routine-kind'),
-            value: routine.kind,
-            isExpanded: true,
-            isDense: true,
-            dropdownColor: context.mending.paper,
-            style: TextStyle(
-              color: ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+        PopupMenuButton<RoutineKind>(
+          key: const Key('routine-kind'),
+          tooltip: 'Type',
+          initialValue: routine.kind,
+          color: context.mending.paper,
+          padding: EdgeInsets.zero,
+          onSelected: (kind) => model.setRoutineKind(widget.routineId, kind),
+          itemBuilder: (context) => [
+            for (final kind in RoutineKind.values)
+              PopupMenuItem(
+                key: Key('routine-kind-${kind.name}'),
+                value: kind,
+                child: Text(kind.label, style: label),
+              ),
+          ],
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: StadiumBorder(
+                side: BorderSide(color: ink.withValues(alpha: 0.45)),
+              ),
             ),
-            items: [
-              for (final kind in RoutineKind.values)
-                DropdownMenuItem(
-                  key: Key('routine-kind-${kind.name}'),
-                  value: kind,
-                  child: Text(kind.label),
-                ),
-            ],
-            onChanged: (kind) {
-              if (kind == null) return;
-              model.setRoutineKind(widget.routineId, kind);
-            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Text(routine.kind.label, style: label),
+            ),
           ),
         ),
       ],
@@ -788,7 +794,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                                 'Rounds:',
                                 style: TextStyle(
                                   color: ink,
-                                  fontSize: 17,
+                                  fontSize: 20,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -1161,7 +1167,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           title,
                           style: TextStyle(
                             color: ink,
-                            fontSize: 17,
+                            fontSize: 20,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1172,7 +1178,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           slot.side!.label,
                           style: TextStyle(
                             color: ink,
-                            fontSize: 17,
+                            fontSize: 20,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1182,7 +1188,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                         length,
                         style: TextStyle(
                           color: ink,
-                          fontSize: 17,
+                          fontSize: 20,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

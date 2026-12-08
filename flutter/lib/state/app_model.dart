@@ -15,6 +15,7 @@ import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart' as prompt;
 import '../domain/review_row.dart';
 import '../domain/routine.dart';
+import '../domain/text_size.dart';
 
 class AppModel extends ChangeNotifier {
   AppModel({
@@ -46,6 +47,7 @@ class AppModel extends ChangeNotifier {
   String? skippedReviewSession;
   var use24Hour = true;
   var darkMode = false;
+  var textSize = defaultTextSize;
   var alert = AlertMode.vibrate;
   var alertSound = '';
   var alertSoundTitle = 'Default';
@@ -80,6 +82,7 @@ class AppModel extends ChangeNotifier {
     skippedReviewSession = data.skippedReviewSession;
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
+    textSize = data.textSize;
     alert = data.alert;
     alertSound = data.alertSound;
     alertSoundTitle = data.alertSoundTitle;
@@ -201,6 +204,9 @@ class AppModel extends ChangeNotifier {
 
   Future<void> setDarkMode(bool value) => _saveSettings(darkMode: value);
 
+  Future<void> setTextSize(int value) =>
+      _saveSettings(textSize: clampTextSize(value));
+
   Future<void> setAlert(AlertMode value) => _saveSettings(alert: value);
 
   Future<void> cycleAlert() => setAlert(alert.next);
@@ -246,6 +252,7 @@ class AppModel extends ChangeNotifier {
   Future<void> _saveSettings({
     bool? use24Hour,
     bool? darkMode,
+    int? textSize,
     AlertMode? alert,
     String? alertSound,
     String? alertSoundTitle,
@@ -256,6 +263,7 @@ class AppModel extends ChangeNotifier {
   }) async {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
+    this.textSize = textSize ?? this.textSize;
     this.alert = alert ?? this.alert;
     this.alertSound = alertSound ?? this.alertSound;
     this.alertSoundTitle = alertSoundTitle ?? this.alertSoundTitle;
@@ -266,6 +274,7 @@ class AppModel extends ChangeNotifier {
     await store.saveSettings(
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
+      textSize: this.textSize,
       alert: this.alert,
       alertSound: this.alertSound,
       alertSoundTitle: this.alertSoundTitle,

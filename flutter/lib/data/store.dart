@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/alert_mode.dart';
+import '../domain/text_size.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
 import '../domain/my_exercise.dart';
@@ -23,6 +24,7 @@ class StoreData {
     this.routines = const [],
     this.use24Hour = true,
     this.darkMode = false,
+    this.textSize = defaultTextSize,
     this.alert = AlertMode.vibrate,
     this.alertSound = '',
     this.alertSoundTitle = 'Default',
@@ -50,6 +52,9 @@ class StoreData {
   final List<Routine> routines;
   final bool use24Hour;
   final bool darkMode;
+
+  /// Index into [textSizeScales].
+  final int textSize;
 
   /// Buzz, chime, or stay quiet when a hold finishes.
   final AlertMode alert;
@@ -82,6 +87,7 @@ class StoreData {
     Object? skippedReviewSession = _keep,
     bool? use24Hour,
     bool? darkMode,
+    int? textSize,
     AlertMode? alert,
     String? alertSound,
     String? alertSoundTitle,
@@ -103,6 +109,7 @@ class StoreData {
           : skippedReviewSession as String?,
       use24Hour: use24Hour ?? this.use24Hour,
       darkMode: darkMode ?? this.darkMode,
+      textSize: textSize ?? this.textSize,
       alert: alert ?? this.alert,
       alertSound: alertSound ?? this.alertSound,
       alertSoundTitle: alertSoundTitle ?? this.alertSoundTitle,
@@ -125,6 +132,7 @@ class StoreData {
     'skippedReviewSession': skippedReviewSession,
     'use24Hour': use24Hour,
     'darkMode': darkMode,
+    'textSize': textSize,
     'vibrate': alert.buzzes,
     'alert': alert.name,
     'alertSound': alertSound,
@@ -148,6 +156,7 @@ class StoreData {
       skippedReviewSession: json['skippedReviewSession'] as String?,
       use24Hour: json['use24Hour'] as bool? ?? true,
       darkMode: json['darkMode'] as bool? ?? false,
+      textSize: textSizeFromJson(json['textSize']),
       alert: AlertMode.parse(
         json['alert'] as String?,
         vibrate: json['vibrate'] as bool? ?? true,
@@ -237,6 +246,7 @@ abstract class MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
+    required int textSize,
     required AlertMode alert,
     required String alertSound,
     required String alertSoundTitle,
@@ -311,6 +321,7 @@ class MemoryMendingStore implements MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
+    required int textSize,
     required AlertMode alert,
     required String alertSound,
     required String alertSoundTitle,
@@ -324,6 +335,7 @@ class MemoryMendingStore implements MendingStore {
     _cache = _cache.copyWith(
       use24Hour: use24Hour,
       darkMode: darkMode,
+      textSize: textSize,
       alert: alert,
       alertSound: alertSound,
       alertSoundTitle: alertSoundTitle,
@@ -353,6 +365,7 @@ StoreData _copy(StoreData data) {
     skippedReviewSession: data.skippedReviewSession,
     use24Hour: data.use24Hour,
     darkMode: data.darkMode,
+    textSize: data.textSize,
     alert: data.alert,
     alertSound: data.alertSound,
     alertSoundTitle: data.alertSoundTitle,
@@ -444,6 +457,7 @@ class PrefsMendingStore implements MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
+    required int textSize,
     required AlertMode alert,
     required String alertSound,
     required String alertSoundTitle,
@@ -457,6 +471,7 @@ class PrefsMendingStore implements MendingStore {
     _cache = _cache.copyWith(
       use24Hour: use24Hour,
       darkMode: darkMode,
+      textSize: textSize,
       alert: alert,
       alertSound: alertSound,
       alertSoundTitle: alertSoundTitle,
