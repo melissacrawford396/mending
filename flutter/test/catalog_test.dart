@@ -47,7 +47,7 @@ void main() {
       for (final key in const [
         'defaultSets',
         'defaultReps',
-        'defaultCooldown',
+        'defaultFrequency',
         'defaultPerDay',
         'defaultRestSeconds',
       ]) {
@@ -71,8 +71,8 @@ void main() {
         expect(movement.defaultReps, 30);
       }
       expect(
-        movement.defaultCooldown,
-        inInclusiveRange(1, maxCooldownDays),
+        movement.defaultFrequency,
+        inInclusiveRange(1, maxFrequencyDays),
         reason: reason,
       );
       expect(
@@ -99,7 +99,7 @@ void main() {
     expect(step.bothSides, isFalse);
     expect(step.defaultSets, 3);
     expect(step.defaultReps, 45);
-    expect(step.defaultCooldown, 2);
+    expect(step.defaultFrequency, 2);
     expect(step.timed, isTrue);
     expect(testCatalog.byId('hip-circuit').sided, isFalse);
   });

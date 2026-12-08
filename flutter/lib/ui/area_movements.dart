@@ -682,7 +682,7 @@ class MovementTile extends StatelessWidget {
     final muted = passed || hidden;
     final sets = effectiveSets(movement, exercise);
     final reps = effectiveReps(movement, exercise);
-    final cooldown = effectiveCooldown(movement, exercise);
+    final cooldown = effectiveFrequency(movement, exercise);
     final status = starred
         ? exerciseStatus(
             now: model.now(),

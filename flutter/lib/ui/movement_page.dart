@@ -98,8 +98,8 @@ class MovementPage extends StatelessWidget {
     final reps = effectiveReps(movement, exercise);
     final timed = effectiveTimed(movement, exercise);
     final rest = effectiveRest(movement, exercise);
-    final cooldown = effectiveCooldown(movement, exercise);
-    final defaults = effectiveCooldown(movement, null);
+    final cooldown = effectiveFrequency(movement, exercise);
+    final defaults = effectiveFrequency(movement, null);
     final completed = completionTimes(
       model.completions,
       currentUser,
@@ -110,7 +110,7 @@ class MovementPage extends StatelessWidget {
         exercise.repsOverride != null ||
         exercise.timedOverride != null ||
         exercise.restOverride != null ||
-        exercise.cooldownOverride != null ||
+        exercise.frequencyOverride != null ||
         exercise.perDayOverride != null ||
         exercise.gapHoursOverride != null;
 
@@ -144,7 +144,7 @@ class MovementPage extends StatelessWidget {
           repsOverride: null,
           timedOverride: null,
           restOverride: null,
-          cooldownOverride: null,
+          frequencyOverride: null,
           perDayOverride: null,
           gapHoursOverride: null,
         ),
@@ -167,13 +167,13 @@ class MovementPage extends StatelessWidget {
     }
 
     void setCooldown(int step) {
-      final next = Cooldown.atStep(step);
+      final next = Frequency.atStep(step);
       final isDefault =
           next.perDay == defaults.perDay && next.days == defaults.days;
       update(
         (row) => row.copyWith(
           perDayOverride: isDefault ? null : next.perDay,
-          cooldownOverride: isDefault ? null : next.days,
+          frequencyOverride: isDefault ? null : next.days,
           gapHoursOverride: null,
         ),
       );
@@ -389,10 +389,10 @@ class MovementPage extends StatelessWidget {
                   ),
                 ),
                 _CountRow(
-                  label: 'Cooldown',
+                  label: 'Frequency',
                   value: _ValueText(cooldown.frequency),
                   canRemove: cooldown.step > 0,
-                  canAdd: cooldown.step < Cooldown.lastStep,
+                  canAdd: cooldown.step < Frequency.lastStep,
                   addKey: const Key('cooldown-add'),
                   removeKey: const Key('cooldown-remove'),
                   onChanged: (delta) => setCooldown(cooldown.step + delta),
@@ -409,7 +409,7 @@ class MovementPage extends StatelessWidget {
                     (row) => row.copyWith(
                       gapHoursOverride: _override(
                         cooldown.gapHours + delta,
-                        Cooldown(
+                        Frequency(
                           days: cooldown.days,
                           perDay: cooldown.perDay,
                         ).gapHours,
@@ -640,7 +640,7 @@ class _LiveCooldownIcon extends StatefulWidget {
   final BodyArea area;
   final double size;
   final List<DateTime> completedTimes;
-  final Cooldown cooldown;
+  final Frequency cooldown;
   final DateTime Function() now;
 
   @override
@@ -650,7 +650,7 @@ class _LiveCooldownIcon extends StatefulWidget {
 class _LiveCooldownIconState extends State<_LiveCooldownIcon> {
   Timer? _ticker;
 
-  double get _reveal => cooldownProgress(
+  double get _reveal => frequencyProgress(
     now: widget.now(),
     completedTimes: widget.completedTimes,
     cooldown: widget.cooldown,

@@ -113,6 +113,27 @@ class RoutineSlot {
   }
 }
 
+/// Where a routine sits on Home. Missing saved data stays [RoutineKind.main].
+enum RoutineKind {
+  main,
+  warmup,
+  cooldown;
+
+  String get label => switch (this) {
+    RoutineKind.main => 'Main',
+    RoutineKind.warmup => 'Warmup',
+    RoutineKind.cooldown => 'Cooldown',
+  };
+
+  static RoutineKind parse(Object? value) {
+    if (value is! String) return RoutineKind.main;
+    for (final kind in values) {
+      if (kind.name == value) return kind;
+    }
+    return RoutineKind.main;
+  }
+}
+
 /// A named playlist of exercises and rests. [sets] is how many times Play
 /// walks the whole list.
 class Routine {
@@ -120,8 +141,9 @@ class Routine {
     required this.id,
     required this.name,
     this.sets = 1,
-    this.cooldownDays = 1,
-    this.cooldownPerDay = 1,
+    this.kind = RoutineKind.main,
+    this.frequencyDays = 1,
+    this.frequencyPerDay = 1,
     this.slots = const [],
     this.playedAt = const [],
   });
@@ -129,12 +151,13 @@ class Routine {
   final String id;
   final String name;
   final int sets;
+  final RoutineKind kind;
 
-  /// How many days between repeats. 1 with [cooldownPerDay] of 1 is every day.
-  final int cooldownDays;
+  /// How many days between repeats. 1 with [frequencyPerDay] of 1 is every day.
+  final int frequencyDays;
 
-  /// Repeats on the same day. Above 1, [cooldownDays] stays 1.
-  final int cooldownPerDay;
+  /// Repeats on the same day. Above 1, [frequencyDays] stays 1.
+  final int frequencyPerDay;
   final List<RoutineSlot> slots;
 
   /// Each time this routine was saved as finished, oldest first.
@@ -143,8 +166,9 @@ class Routine {
   Routine copyWith({
     String? name,
     int? sets,
-    int? cooldownDays,
-    int? cooldownPerDay,
+    RoutineKind? kind,
+    int? frequencyDays,
+    int? frequencyPerDay,
     List<RoutineSlot>? slots,
     List<DateTime>? playedAt,
   }) {
@@ -152,8 +176,9 @@ class Routine {
       id: id,
       name: name ?? this.name,
       sets: sets ?? this.sets,
-      cooldownDays: cooldownDays ?? this.cooldownDays,
-      cooldownPerDay: cooldownPerDay ?? this.cooldownPerDay,
+      kind: kind ?? this.kind,
+      frequencyDays: frequencyDays ?? this.frequencyDays,
+      frequencyPerDay: frequencyPerDay ?? this.frequencyPerDay,
       slots: slots ?? this.slots,
       playedAt: playedAt ?? this.playedAt,
     );
@@ -163,8 +188,9 @@ class Routine {
     'id': id,
     'name': name,
     'sets': sets,
-    'cooldownDays': cooldownDays,
-    'cooldownPerDay': cooldownPerDay,
+    'kind': kind.name,
+    'frequencyDays': frequencyDays,
+    'frequencyPerDay': frequencyPerDay,
     'playedAt': [for (final time in playedAt) time.toUtc().toIso8601String()],
     'slots': [for (final slot in slots) slot.toJson()],
   };
@@ -180,8 +206,9 @@ class Routine {
       }
     }
     final sets = json['sets'] as int? ?? 1;
-    final perDay = json['cooldownPerDay'] as int? ?? 1;
-    final days = json['cooldownDays'] as int? ?? 1;
+    final perDay =
+        (json['frequencyPerDay'] ?? json['cooldownPerDay']) as int? ?? 1;
+    final days = (json['frequencyDays'] ?? json['cooldownDays']) as int? ?? 1;
     final playedAt = <DateTime>[];
     for (final item in json['playedAt'] as List? ?? const []) {
       if (item is! String) continue;
@@ -195,8 +222,9 @@ class Routine {
       id: json['id'] as String,
       name: json['name'] as String? ?? 'Routine',
       sets: sets < 1 ? 1 : sets,
-      cooldownPerDay: perDay < 1 ? 1 : perDay,
-      cooldownDays: days < 1 ? 1 : days,
+      kind: RoutineKind.parse(json['kind']),
+      frequencyPerDay: perDay < 1 ? 1 : perDay,
+      frequencyDays: days < 1 ? 1 : days,
       slots: slots,
       playedAt: playedAt,
     );

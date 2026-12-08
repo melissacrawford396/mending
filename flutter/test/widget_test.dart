@@ -301,7 +301,7 @@ void main() {
     final exercise = model.findExercise('toe-flex')!;
     expect(exercise.perDayOverride, 3);
     expect(exercise.gapHoursOverride, isNull);
-    expect(exercise.cooldownOverride, 1);
+    expect(exercise.frequencyOverride, 1);
 
     for (var i = 0; i < 8; i++) {
       await tester.tap(add);
@@ -318,7 +318,7 @@ void main() {
     await tester.tap(find.byKey(const Key('revert-defaults-confirm')));
     await tester.pump();
     expect(find.text('every day'), findsOneWidget);
-    expect(model.findExercise('toe-flex')!.cooldownOverride, isNull);
+    expect(model.findExercise('toe-flex')!.frequencyOverride, isNull);
     expect(model.findExercise('toe-flex')!.perDayOverride, isNull);
   });
 
@@ -1165,7 +1165,7 @@ void main() {
     expect(find.text('Target 0:35'), findsOneWidget);
   });
 
-  testWidgets('a finished routine moves from Ready to Waiting', (tester) async {
+  testWidgets('a finished routine moves from Main to Waiting', (tester) async {
     final model = await start(tester, size: const Size(390, 1400));
     await tester.tap(find.byKey(const Key('make-routine')));
     await tester.pump();
@@ -1192,7 +1192,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const Key('home-list')),
-        matching: find.text('Ready'),
+        matching: find.text('Main'),
       ),
       findsOneWidget,
     );
@@ -1296,7 +1296,10 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('routine-cooldown'))).data,
       'every 2 days',
     );
-    expect(model.routines.single.cooldownDays, 2);
+    expect(model.routines.single.frequencyDays, 2);
+    expect(find.text('Frequency:'), findsOneWidget);
+    expect(find.text('Type:'), findsOneWidget);
+    expect(model.routines.single.kind, RoutineKind.main);
 
     await tester.tap(find.byKey(const Key('add-routine-slot')));
     await tester.pumpAndSettle();
@@ -1307,6 +1310,87 @@ void main() {
     final play = tester.getSize(find.byKey(const Key('routine-play')));
     final list = tester.getSize(find.byKey(const Key('routine-edit-list')));
     expect(play.width, greaterThan(list.width * 0.8));
+  });
+
+  testWidgets('warmup and cooldown sections follow waiting main routines', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    Future<void> make() async {
+      await tester.tap(find.byKey(const Key('make-routine')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await make();
+    final readyName = model.routines.single.name;
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await make();
+    final waiting = model.routines.last;
+    await model.recordRoutinePlay(waiting.id);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await make();
+    await tester.tap(find.byKey(const Key('routine-kind')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Warmup').last);
+    await tester.pumpAndSettle();
+    final warmupName = model.routines.last.name;
+    expect(model.routines.last.kind, RoutineKind.warmup);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await make();
+    await tester.tap(find.byKey(const Key('routine-kind')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cooldown').last);
+    await tester.pumpAndSettle();
+    final cooldownName = model.routines.last.name;
+    expect(model.routines.last.kind, RoutineKind.cooldown);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Home'));
+    await tester.pump();
+    final home = find.byKey(const Key('home-list'));
+    double top(String text) => tester
+        .getTopLeft(find.descendant(of: home, matching: find.text(text)).first)
+        .dy;
+    expect(top('Main'), lessThan(top(readyName)));
+    expect(top(readyName), lessThan(top('Waiting')));
+    expect(top('Waiting'), lessThan(top(waiting.name)));
+    expect(top(waiting.name), lessThan(top('Warmup')));
+    expect(top('Warmup'), lessThan(top(warmupName)));
+    expect(top(warmupName), lessThan(top('Cooldown')));
+    expect(top('Cooldown'), lessThan(top(cooldownName)));
+  });
+
+  testWidgets('the add row stays while rounds scroll away', (tester) async {
+    await start(tester, size: const Size(390, 700));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(find.byKey(const Key('add-routine-rest')));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const Key('routine-edit-list')).first,
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Rounds:'), findsNothing);
+    expect(find.text('Frequency:'), findsNothing);
+    expect(find.text('Type:'), findsNothing);
+    final addTop = tester
+        .getRect(find.byKey(const Key('add-routine-slot')))
+        .top;
+    expect(addTop, greaterThanOrEqualTo(0));
+    expect(addTop, lessThan(700));
   });
 
   testWidgets('selected rows delete together and can move up', (tester) async {
@@ -2039,7 +2123,7 @@ void main() {
         area: BodyArea.feet,
         defaultSets: 1,
         defaultReps: 10,
-        defaultCooldown: 1,
+        defaultFrequency: 1,
         description: 'A long name.',
       ),
     );

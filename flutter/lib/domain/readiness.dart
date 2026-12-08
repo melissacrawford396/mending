@@ -13,10 +13,10 @@ DateTime dayStartOf(DateTime time) {
 
 /// When the movement is ready again. Null when it has never been logged.
 ///
-/// Every N days waits [Cooldown.gapHours] after the latest completion.
+/// Every N days waits [Frequency.gapHours] after the latest completion.
 /// Two or three times a day also wait that gap, but once the day's limit is
 /// reached they wait for the next 4 AM instead.
-DateTime? readyAt(Iterable<DateTime> completedTimes, Cooldown cooldown) {
+DateTime? readyAt(Iterable<DateTime> completedTimes, Frequency cooldown) {
   DateTime? latest;
   for (final time in completedTimes) {
     if (latest == null || time.isAfter(latest)) latest = time;
@@ -41,7 +41,7 @@ DateTime? readyAt(Iterable<DateTime> completedTimes, Cooldown cooldown) {
 bool isReady(
   DateTime now,
   Iterable<DateTime> completedTimes,
-  Cooldown cooldown,
+  Frequency cooldown,
 ) {
   final at = readyAt(completedTimes, cooldown);
   if (at == null) return true;
@@ -82,10 +82,10 @@ class ExerciseStatus {
 ///
 /// 1 means it was never logged or it is ready again. 0 means it was just
 /// finished. The span runs from the latest completion to [readyAt].
-double cooldownProgress({
+double frequencyProgress({
   required DateTime now,
   required Iterable<DateTime> completedTimes,
-  required Cooldown cooldown,
+  required Frequency cooldown,
 }) {
   final end = readyAt(completedTimes, cooldown);
   if (end == null || !now.isBefore(end)) return 1;
@@ -103,7 +103,7 @@ double cooldownProgress({
 ExerciseStatus exerciseStatus({
   required DateTime now,
   required Iterable<DateTime> completedTimes,
-  required Cooldown cooldown,
+  required Frequency cooldown,
 }) {
   final at = readyAt(completedTimes, cooldown);
   if (at == null || !now.isBefore(at)) {

@@ -571,8 +571,9 @@ class AppModel extends ChangeNotifier {
         for (final routine in routines) routine.name,
       ]),
       sets: current.sets,
-      cooldownDays: current.cooldownDays,
-      cooldownPerDay: current.cooldownPerDay,
+      kind: current.kind,
+      frequencyDays: current.frequencyDays,
+      frequencyPerDay: current.frequencyPerDay,
       slots: [for (final slot in current.slots) copiedSlot(slot)],
     );
     await _saveRoutines([...routines, copy]);
@@ -592,7 +593,11 @@ class AppModel extends ChangeNotifier {
     );
   }
 
-  Future<void> setRoutineCooldown(
+  Future<void> setRoutineKind(String id, RoutineKind kind) async {
+    await _changeRoutine(id, (routine) => routine.copyWith(kind: kind));
+  }
+
+  Future<void> setRoutineFrequency(
     String id, {
     required int days,
     required int perDay,
@@ -601,8 +606,8 @@ class AppModel extends ChangeNotifier {
     await _changeRoutine(
       id,
       (routine) => routine.copyWith(
-        cooldownPerDay: safePerDay,
-        cooldownDays: safePerDay > 1 ? 1 : days.clamp(1, 7),
+        frequencyPerDay: safePerDay,
+        frequencyDays: safePerDay > 1 ? 1 : days.clamp(1, 7),
       ),
     );
   }

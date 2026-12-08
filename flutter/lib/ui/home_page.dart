@@ -352,27 +352,34 @@ class _HomeListState extends State<HomeList> {
     final ink = context.mending.ink;
     final ready = <_RoutineSpot>[];
     final waiting = <_RoutineSpot>[];
+    final warmups = <_RoutineSpot>[];
+    final cooldowns = <_RoutineSpot>[];
     for (final routine in model.routines) {
       final status = exerciseStatus(
         now: model.now(),
         completedTimes: routine.playedAt,
-        cooldown: Cooldown(
-          days: routine.cooldownPerDay > 1 ? 1 : routine.cooldownDays,
-          perDay: routine.cooldownPerDay,
+        cooldown: Frequency(
+          days: routine.frequencyPerDay > 1 ? 1 : routine.frequencyDays,
+          perDay: routine.frequencyPerDay,
         ),
       );
       final spot = _RoutineSpot(routine: routine, status: status);
-      if (status.ready) {
-        ready.add(spot);
-      } else {
-        waiting.add(spot);
+      switch (routine.kind) {
+        case RoutineKind.main:
+          if (status.ready) {
+            ready.add(spot);
+          } else {
+            waiting.add(spot);
+          }
+        case RoutineKind.warmup:
+          warmups.add(spot);
+        case RoutineKind.cooldown:
+          cooldowns.add(spot);
       }
     }
-    waiting.sort((a, b) {
-      final left = a.routine.playedAt.last;
-      final right = b.routine.playedAt.last;
-      return left.compareTo(right);
-    });
+    waiting.sort(_byLastPlay);
+    final warmupSpots = _readyFirst(warmups);
+    final cooldownSpots = _readyFirst(cooldowns);
     final arrivingIndex = waiting.indexWhere(
       (spot) => spot.routine.id == _arrivingId,
     );
@@ -415,7 +422,7 @@ class _HomeListState extends State<HomeList> {
                   ),
                 ),
               if (ready.isNotEmpty) ...[
-                const _SectionTitle('Ready'),
+                const _SectionTitle('Main'),
                 for (final spot in ready)
                   _AnimatedRoutine(
                     spot: spot,
@@ -434,6 +441,24 @@ class _HomeListState extends State<HomeList> {
                     checked: true,
                   ),
               ],
+              if (warmupSpots.isNotEmpty) ...[
+                const _SectionTitle('Warmup'),
+                for (final spot in warmupSpots)
+                  _AnimatedRoutine(
+                    spot: spot,
+                    onTap: () => _open(spot.routine),
+                    checked: !spot.status.ready,
+                  ),
+              ],
+              if (cooldownSpots.isNotEmpty) ...[
+                const _SectionTitle('Cooldown'),
+                for (final spot in cooldownSpots)
+                  _AnimatedRoutine(
+                    spot: spot,
+                    onTap: () => _open(spot.routine),
+                    checked: !spot.status.ready,
+                  ),
+              ],
             ],
           ),
         ),
@@ -447,6 +472,22 @@ class _HomeListState extends State<HomeList> {
       ],
     );
   }
+}
+
+int _byLastPlay(_RoutineSpot a, _RoutineSpot b) {
+  return a.routine.playedAt.last.compareTo(b.routine.playedAt.last);
+}
+
+List<_RoutineSpot> _readyFirst(List<_RoutineSpot> spots) {
+  final ready = [
+    for (final spot in spots)
+      if (spot.status.ready) spot,
+  ];
+  final waiting = [
+    for (final spot in spots)
+      if (!spot.status.ready) spot,
+  ]..sort(_byLastPlay);
+  return [...ready, ...waiting];
 }
 
 class _RoutineSpot {

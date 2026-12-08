@@ -74,7 +74,7 @@ void main() {
           movementId: 'arch-roll',
           setsOverride: 3,
           repsOverride: 12,
-          cooldownOverride: 2,
+          frequencyOverride: 2,
           starred: true,
         ),
       ],
@@ -101,7 +101,7 @@ void main() {
     expect(json, contains('"buttonPerSecond": 1.0'));
     expect(json, contains('"textColor": "#FFFFFF"'));
     expect(json, contains('"repsOverride": 12'));
-    expect(json, contains('"cooldownOverride": 2'));
+    expect(json, contains('"frequencyOverride": 2'));
     expect(json, contains('"starred": true'));
     expect(json, contains('"movementId": "arch-roll"'));
     expect(json, contains('"setReps": ['));
@@ -190,7 +190,7 @@ void main() {
               movementId: 'arch-roll',
               setsOverride: 3,
               repsOverride: 12,
-              cooldownOverride: 2,
+              frequencyOverride: 2,
               starred: true,
             ),
           ],
@@ -285,7 +285,7 @@ void main() {
     await tester.tap(find.byKey(const Key('menu-export')));
     await tester.pumpAndSettle();
     expect(shared, contains('"setsOverride": 3'));
-    expect(shared, contains('"cooldownOverride": 2'));
+    expect(shared, contains('"frequencyOverride": 2'));
     expect(shared, contains('"movementId": "arch-roll"'));
     expect(shared, contains('"buttonPerSecond": 0.25'));
     expect(shared, contains('"backgroundColor": "#145C38"'));

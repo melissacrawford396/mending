@@ -12,7 +12,7 @@ class MyExercise {
     required this.movementId,
     this.setsOverride,
     this.repsOverride,
-    this.cooldownOverride,
+    this.frequencyOverride,
     this.perDayOverride,
     this.gapHoursOverride,
     this.restOverride,
@@ -35,7 +35,7 @@ class MyExercise {
   final String movementId;
   final int? setsOverride;
   final int? repsOverride;
-  final int? cooldownOverride;
+  final int? frequencyOverride;
   final int? perDayOverride;
   final int? gapHoursOverride;
 
@@ -60,7 +60,7 @@ class MyExercise {
     bool? starred,
     Object? setsOverride = _keep,
     Object? repsOverride = _keep,
-    Object? cooldownOverride = _keep,
+    Object? frequencyOverride = _keep,
     Object? perDayOverride = _keep,
     Object? gapHoursOverride = _keep,
     Object? restOverride = _keep,
@@ -80,7 +80,7 @@ class MyExercise {
       movementId: movementId,
       setsOverride: pick(setsOverride, this.setsOverride),
       repsOverride: pick(repsOverride, this.repsOverride),
-      cooldownOverride: pick(cooldownOverride, this.cooldownOverride),
+      frequencyOverride: pick(frequencyOverride, this.frequencyOverride),
       perDayOverride: pick(perDayOverride, this.perDayOverride),
       gapHoursOverride: pick(gapHoursOverride, this.gapHoursOverride),
       restOverride: pick(restOverride, this.restOverride),
@@ -97,7 +97,7 @@ class MyExercise {
     'movementId': movementId,
     'setsOverride': setsOverride,
     'repsOverride': repsOverride,
-    'cooldownOverride': cooldownOverride,
+    'frequencyOverride': frequencyOverride,
     'perDayOverride': perDayOverride,
     'gapHoursOverride': gapHoursOverride,
     'restOverride': restOverride,
@@ -114,7 +114,8 @@ class MyExercise {
       movementId: json['movementId'] as String,
       setsOverride: json['setsOverride'] as int?,
       repsOverride: json['repsOverride'] as int?,
-      cooldownOverride: json['cooldownOverride'] as int?,
+      frequencyOverride:
+          (json['frequencyOverride'] ?? json['cooldownOverride']) as int?,
       perDayOverride: json['perDayOverride'] as int?,
       gapHoursOverride: json['gapHoursOverride'] as int?,
       restOverride: json['restOverride'] as int?,

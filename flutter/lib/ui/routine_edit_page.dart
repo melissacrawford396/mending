@@ -535,14 +535,14 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
 
   Widget _cooldownRow(BuildContext context, Routine routine) {
     final ink = context.mending.ink;
-    final cooldown = Cooldown(
-      days: routine.cooldownPerDay > 1 ? 1 : routine.cooldownDays,
-      perDay: routine.cooldownPerDay,
+    final cooldown = Frequency(
+      days: routine.frequencyPerDay > 1 ? 1 : routine.frequencyDays,
+      perDay: routine.frequencyPerDay,
     );
     final model = MendingScope.of(context);
     void setStep(int step) {
-      final next = Cooldown.atStep(step);
-      model.setRoutineCooldown(
+      final next = Frequency.atStep(step);
+      model.setRoutineFrequency(
         widget.routineId,
         days: next.days,
         perDay: next.perDay,
@@ -552,7 +552,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     return Row(
       children: [
         Text(
-          'Cooldown:',
+          'Frequency:',
           style: TextStyle(
             color: ink,
             fontSize: 17,
@@ -582,16 +582,93 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               ? null
               : () => setStep(cooldown.step - 1),
         ),
+        const SizedBox(width: 12),
         _CircleButton(
           buttonKey: const Key('routine-cooldown-add'),
           tooltip: 'Less often',
           icon: Icons.add,
           compact: true,
-          onPressed: cooldown.step >= Cooldown.lastStep
+          onPressed: cooldown.step >= Frequency.lastStep
               ? null
               : () => setStep(cooldown.step + 1),
         ),
       ],
+    );
+  }
+
+  Widget _kindRow(BuildContext context, Routine routine) {
+    final ink = context.mending.ink;
+    final model = MendingScope.of(context);
+    return Row(
+      children: [
+        Text(
+          'Type:',
+          style: TextStyle(
+            color: ink,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: DropdownButton<RoutineKind>(
+            key: const Key('routine-kind'),
+            value: routine.kind,
+            isExpanded: true,
+            isDense: true,
+            dropdownColor: context.mending.paper,
+            style: TextStyle(
+              color: ink,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
+            items: [
+              for (final kind in RoutineKind.values)
+                DropdownMenuItem(
+                  key: Key('routine-kind-${kind.name}'),
+                  value: kind,
+                  child: Text(kind.label),
+                ),
+            ],
+            onChanged: (kind) {
+              if (kind == null) return;
+              model.setRoutineKind(widget.routineId, kind);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _addRow(Color ink) {
+    return Opacity(
+      opacity: _picking ? 0.4 : 1,
+      child: IgnorePointer(
+        ignoring: _picking,
+        child: Row(
+          children: [
+            Expanded(
+              child: _AddButton(
+                buttonKey: const Key('add-routine-slot'),
+                onPressed: _addExercise,
+                icon: Icons.add,
+                label: 'Add exercise',
+                ink: ink,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _AddButton(
+                buttonKey: const Key('add-routine-rest'),
+                onPressed: _addRest,
+                icon: Icons.bedtime_rounded,
+                label: 'Add rest',
+                ink: ink,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -690,7 +767,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
                   if (hasExercise) ...[
@@ -738,6 +815,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                                         routine.sets - 1,
                                       ),
                               ),
+                              const SizedBox(width: 12),
                               _CircleButton(
                                 buttonKey: const Key('routine-sets-add'),
                                 tooltip: 'More rounds',
@@ -755,33 +833,25 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           const SizedBox(height: 8),
                           _cooldownRow(context, routine),
                           const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _AddButton(
-                                  buttonKey: const Key('add-routine-slot'),
-                                  onPressed: _addExercise,
-                                  icon: Icons.add,
-                                  label: 'Add exercise',
-                                  ink: ink,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _AddButton(
-                                  buttonKey: const Key('add-routine-rest'),
-                                  onPressed: _addRest,
-                                  icon: Icons.bedtime_rounded,
-                                  label: 'Add rest',
-                                  ink: ink,
-                                ),
-                              ),
-                            ],
-                          ),
+                          _kindRow(context, routine),
                         ],
                       ),
                     ),
                   ),
+                ]),
+              ),
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedAddRow(
+                background: context.mending.paper,
+                child: _addRow(ink),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
                   const Divider(),
                   for (var index = 0; index < routine.slots.length; index++)
                     _dragRow(routine, index),
@@ -1003,7 +1073,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         !isReady(
           model.now(),
           completionTimes(model.completions, currentUser, movement.id),
-          effectiveCooldown(movement, model.findExercise(movement.id)),
+          effectiveFrequency(movement, model.findExercise(movement.id)),
         );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -1126,6 +1196,43 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       ),
     );
   }
+}
+
+class _PinnedAddRow extends SliverPersistentHeaderDelegate {
+  _PinnedAddRow({required this.background, required this.child});
+
+  final Color background;
+  final Widget child;
+
+  static const height = 72.0;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return ColoredBox(
+      color: background,
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_PinnedAddRow oldDelegate) =>
+      background != oldDelegate.background || child != oldDelegate.child;
 }
 
 class _AddButton extends StatelessWidget {
