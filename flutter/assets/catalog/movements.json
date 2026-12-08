@@ -200,6 +200,42 @@
       "timed": true,
       "sided": true,
       "description": "Step on a step or small block with the working foot. The other foot stays to the side. Slowly shift your full weight into the working foot while you step up. Then slowly, with control, lower your weight onto the other foot again. Each set is a hold, counted in seconds. Then switch feet."
+    },
+    {
+      "id": "foam-roll",
+      "name": "Foam roll",
+      "area": "thighs",
+      "defaultSets": 2,
+      "defaultReps": 60,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "timed": true,
+      "description": "Roll thighs, butt, and calves"
+    },
+    {
+      "id": "knees-to-seiza",
+      "name": "Knees to Seiza",
+      "area": "thighs",
+      "defaultSets": 3,
+      "defaultReps": 45,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "timed": true,
+      "description": "Start in seiza, so kneeling on the ground. Then move to kneeling upright. Repeat"
+    },
+    {
+      "id": "knee-runners-lunge",
+      "name": "Knee runners lunge",
+      "area": "hips",
+      "defaultSets": 1,
+      "defaultReps": 30,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "timed": true,
+      "description": "One knee down other on foot. Lean forwards and then back."
     }
   ]
 }

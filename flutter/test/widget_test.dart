@@ -63,7 +63,7 @@ void main() {
       await revealExercise(tester, name);
       expect(find.text(name), findsOneWidget);
     }
-    expect(find.textContaining('Ready'), findsWidgets);
+    expect(find.textContaining('Ready'), findsNothing);
   });
 
   testWidgets('marking a movement done starts its countdown', (tester) async {
@@ -121,7 +121,7 @@ void main() {
       400,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.textContaining('Ready in 1d 18h'), findsWidgets);
+    expect(find.textContaining('Ready in 1d 18h'), findsNothing);
   });
 
   testWidgets('the check mark returns on its own after five seconds', (
@@ -956,7 +956,6 @@ void main() {
         tester.widget<ListTile>(find.widgetWithText(ListTile, name));
     final skipped = movementMarkColor(
       tester.element(find.text('Toe flex')),
-      starred: false,
       passed: true,
     );
     await tester.scrollUntilVisible(
@@ -992,6 +991,16 @@ void main() {
       tester.element(find.byKey(const Key('exercise-filter'))),
     ).pop();
     await tester.pumpAndSettle();
+    tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byKey(const Key('exercise-list')),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position
+        .jumpTo(0);
+    await tester.pump();
 
     expect(
       tester.getTopLeft(find.text('Toe flex')).dy,
@@ -2174,7 +2183,6 @@ void main() {
       tile.tileColor,
       movementMarkColor(
         tester.element(find.text('Arch roll')),
-        starred: false,
         passed: false,
         hidden: true,
       ),
@@ -2329,4 +2337,5 @@ Future<void> revealExercise(WidgetTester tester, String name) async {
     await tester.pump();
   }
   await tester.ensureVisible(target);
+  await tester.pump();
 }

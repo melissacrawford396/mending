@@ -4,8 +4,6 @@ import '../domain/body_area.dart';
 import '../domain/effective.dart';
 import '../domain/exercise_order.dart';
 import '../domain/movement_type.dart';
-import '../domain/my_exercise.dart';
-import '../domain/readiness.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'movement_page.dart';
@@ -627,20 +625,15 @@ class _AreaList extends StatelessWidget {
   }
 }
 
-/// Light green for a starred exercise, grey for a passed or hidden one,
-/// otherwise the list surface. Hidden wins over the starred green.
+/// Grey for a passed or hidden exercise, otherwise the list surface.
 Color? movementMarkColor(
   BuildContext context, {
-  required bool starred,
   required bool passed,
   bool hidden = false,
 }) {
   final dark = context.mending.isDark;
   if (hidden || passed) {
     return dark ? const Color(0xFF3A3E46) : const Color(0xFFE6E8EE);
-  }
-  if (starred) {
-    return dark ? const Color(0xFF1E3A2A) : const Color(0xFFD9F5E3);
   }
   return null;
 }
@@ -683,17 +676,6 @@ class MovementTile extends StatelessWidget {
     final sets = effectiveSets(movement, exercise);
     final reps = effectiveReps(movement, exercise);
     final cooldown = effectiveFrequency(movement, exercise);
-    final status = starred
-        ? exerciseStatus(
-            now: model.now(),
-            completedTimes: completionTimes(
-              model.completions,
-              currentUser,
-              movement.id,
-            ),
-            cooldown: cooldown,
-          ).label
-        : null;
     final ink = muted
         ? context.mending.ink.withValues(alpha: 0.45)
         : context.mending.ink;
@@ -704,29 +686,22 @@ class MovementTile extends StatelessWidget {
     final passIcon = Icon(Icons.block_rounded, color: ink);
     final buttons = active && (showActions ?? onTap == null);
     return ListTile(
-      tileColor: movementMarkColor(
-        context,
-        starred: starred,
-        passed: passed,
-        hidden: hidden,
-      ),
+      titleAlignment: ListTileTitleAlignment.center,
+      tileColor: movementMarkColor(context, passed: passed, hidden: hidden),
       leading: MovementThumbnail(visual: model.catalog.visualFor(movement.id)),
       title: Text(
         movement.name,
         style: TextStyle(color: ink, fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
-        status == null
-            ? prescription(
-                sets,
-                reps,
-                cooldown,
-                seconds: effectiveTimed(movement, exercise),
-              )
-            : '${prescription(sets, reps, cooldown, seconds: effectiveTimed(movement, exercise))}\n$status',
+        prescription(
+          sets,
+          reps,
+          cooldown,
+          seconds: effectiveTimed(movement, exercise),
+        ),
         style: TextStyle(color: ink.withValues(alpha: 0.72)),
       ),
-      isThreeLine: status != null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

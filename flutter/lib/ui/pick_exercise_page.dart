@@ -260,8 +260,17 @@ class _PickExercisePageState extends State<PickExercisePage> {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final movement = movements[index];
+                    final exercise = model.findExercise(movement.id);
+                    final mark = movementMarkColor(
+                      context,
+                      passed: exercise?.passed ?? false,
+                      hidden: exercise?.hidden ?? false,
+                    );
                     return _ExerciseCard(
+                      color: mark,
+                      checked: _picked.contains(movement.id),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Checkbox(
                             key: Key('pick-${movement.id}'),
@@ -421,18 +430,25 @@ class _AddCustomExerciseButton extends StatelessWidget {
 }
 
 class _ExerciseCard extends StatelessWidget {
-  const _ExerciseCard({required this.child});
+  const _ExerciseCard({required this.child, this.color, this.checked = false});
 
   final Widget child;
+  final Color? color;
+  final bool checked;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: context.mending.surface,
+      color: color ?? context.mending.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: context.mending.ink.withValues(alpha: 0.35)),
+        side: BorderSide(
+          color: checked
+              ? context.mending.blue
+              : context.mending.ink.withValues(alpha: 0.35),
+          width: checked ? 2 : 1,
+        ),
       ),
       child: child,
     );
