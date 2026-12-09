@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -274,6 +275,11 @@ class _HomeListState extends State<HomeList> {
   var _moved = false;
   final _arrivalTimers = <Timer>[];
   final _arrivingKey = GlobalKey();
+  final _scroll = ScrollController();
+  String? _draggingId;
+  _RoutineDrop? _over;
+  Offset? _dragGlobal;
+  Timer? _edgeScroll;
 
   @override
   void didChangeDependencies() {
@@ -335,7 +341,82 @@ class _HomeListState extends State<HomeList> {
     for (final timer in _arrivalTimers) {
       timer.cancel();
     }
+    _edgeScroll?.cancel();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  void _trackDrag(Offset global) {
+    _dragGlobal = global;
+    if (_nudgeScroll()) {
+      _edgeScroll ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
+        if (!mounted || _draggingId == null) {
+          _stopEdgeScroll();
+          return;
+        }
+        _nudgeScroll();
+      });
+      return;
+    }
+    _edgeScroll?.cancel();
+    _edgeScroll = null;
+  }
+
+  void _stopEdgeScroll() {
+    _edgeScroll?.cancel();
+    _edgeScroll = null;
+    _dragGlobal = null;
+  }
+
+  bool _nudgeScroll() {
+    final global = _dragGlobal;
+    if (global == null || !_scroll.hasClients) return false;
+    final target = _scroll.position.context.notificationContext;
+    if (target == null) return false;
+    final box = target.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final local = box.globalToLocal(global);
+    const edge = 56.0;
+    final height = box.size.height;
+    final delta = local.dy < edge
+        ? -((edge - local.dy) / 3)
+        : local.dy > height - edge
+        ? (local.dy - (height - edge)) / 3
+        : 0.0;
+    if (delta == 0) return false;
+    final position = _scroll.position;
+    final next = (_scroll.offset + delta).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (next == _scroll.offset) return false;
+    _scroll.jumpTo(next);
+    return true;
+  }
+
+  void _hover(RoutineKind kind, int index) {
+    final over = _over;
+    if (over != null && over.kind == kind && over.index == index) return;
+    setState(() => _over = _RoutineDrop(kind, index));
+  }
+
+  void _endDrag() {
+    _stopEdgeScroll();
+    if (!mounted || (_draggingId == null && _over == null)) return;
+    setState(() {
+      _draggingId = null;
+      _over = null;
+    });
+  }
+
+  Future<void> _drop(String id, RoutineKind kind, int overIndex) async {
+    _stopEdgeScroll();
+    if (!mounted) return;
+    setState(() {
+      _draggingId = null;
+      _over = null;
+    });
+    await MendingScope.of(context).moveRoutine(id, kind, overIndex);
   }
 
   void _open(Routine routine) {
@@ -378,8 +459,6 @@ class _HomeListState extends State<HomeList> {
       }
     }
     waiting.sort(_byLastPlay);
-    final warmupSpots = _readyFirst(warmups);
-    final cooldownSpots = _readyFirst(cooldowns);
     final arrivingIndex = waiting.indexWhere(
       (spot) => spot.routine.id == _arrivingId,
     );
@@ -393,12 +472,26 @@ class _HomeListState extends State<HomeList> {
         ready.add(spot.withArrival(_notice ? _Arrival.notice : _Arrival.grey));
       }
     }
+    int mainKindIndex(int visible) {
+      final mains = [
+        for (final routine in model.routines)
+          if (routine.kind == RoutineKind.main) routine,
+      ];
+      if (visible >= ready.length) return mains.length;
+      final at = mains.indexWhere(
+        (routine) => routine.id == ready[visible].routine.id,
+      );
+      return at < 0 ? mains.length : at;
+    }
+
+    int sameIndex(int visible) => visible;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
           child: ListView(
             key: const Key('home-list'),
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             children: [
               Text(
@@ -421,14 +514,13 @@ class _HomeListState extends State<HomeList> {
                     ),
                   ),
                 ),
-              if (ready.isNotEmpty) ...[
-                const _SectionTitle('Main'),
-                for (final spot in ready)
-                  _AnimatedRoutine(
-                    spot: spot,
-                    onTap: () => _open(spot.routine),
-                  ),
-              ],
+              ..._kindSection(
+                kind: RoutineKind.main,
+                title: 'Main',
+                spots: ready,
+                kindIndex: mainKindIndex,
+                checked: (_) => false,
+              ),
               if (waiting.isNotEmpty) ...[
                 const _SectionTitle('Waiting'),
                 for (final spot in waiting)
@@ -441,24 +533,20 @@ class _HomeListState extends State<HomeList> {
                     checked: true,
                   ),
               ],
-              if (warmupSpots.isNotEmpty) ...[
-                const _SectionTitle('Warmup'),
-                for (final spot in warmupSpots)
-                  _AnimatedRoutine(
-                    spot: spot,
-                    onTap: () => _open(spot.routine),
-                    checked: !spot.status.ready,
-                  ),
-              ],
-              if (cooldownSpots.isNotEmpty) ...[
-                const _SectionTitle('Cooldown'),
-                for (final spot in cooldownSpots)
-                  _AnimatedRoutine(
-                    spot: spot,
-                    onTap: () => _open(spot.routine),
-                    checked: !spot.status.ready,
-                  ),
-              ],
+              ..._kindSection(
+                kind: RoutineKind.warmup,
+                title: 'Warmup',
+                spots: warmups,
+                kindIndex: sameIndex,
+                checked: (spot) => !spot.status.ready,
+              ),
+              ..._kindSection(
+                kind: RoutineKind.cooldown,
+                title: 'Cooldown',
+                spots: cooldowns,
+                kindIndex: sameIndex,
+                checked: (spot) => !spot.status.ready,
+              ),
             ],
           ),
         ),
@@ -472,22 +560,118 @@ class _HomeListState extends State<HomeList> {
       ],
     );
   }
+
+  List<Widget> _kindSection({
+    required RoutineKind kind,
+    required String title,
+    required List<_RoutineSpot> spots,
+    required int Function(int visible) kindIndex,
+    required bool Function(_RoutineSpot spot) checked,
+  }) {
+    if (spots.isEmpty && _draggingId == null) return const [];
+    return [
+      _SectionTitle(title),
+      for (var i = 0; i < spots.length; i++)
+        _dragRow(
+          spot: spots[i],
+          kind: kind,
+          index: i,
+          kindIndex: kindIndex,
+          checked: checked(spots[i]),
+        ),
+      _endTarget(
+        kind: kind,
+        index: spots.length,
+        kindIndex: kindIndex,
+        roomy: spots.isEmpty,
+      ),
+    ];
+  }
+
+  Widget _dragRow({
+    required _RoutineSpot spot,
+    required RoutineKind kind,
+    required int index,
+    required int Function(int visible) kindIndex,
+    required bool checked,
+  }) {
+    Widget card() {
+      return _AnimatedRoutine(
+        spot: spot,
+        onTap: () => _open(spot.routine),
+        checked: checked,
+      );
+    }
+
+    final canDrag = spot.arrival == null;
+    return DragTarget<String>(
+      onMove: (_) => _hover(kind, index),
+      onAcceptWithDetails: (details) {
+        unawaited(_drop(details.data, kind, kindIndex(index)));
+      },
+      builder: (context, _, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_over?.kind == kind && _over?.index == index)
+              const _HomeInsertBar(),
+            if (!canDrag)
+              card()
+            else
+              LongPressDraggable<String>(
+                key: ValueKey('drag-${spot.routine.id}'),
+                delay: kLongPressTimeout,
+                data: spot.routine.id,
+                maxSimultaneousDrags: 1,
+                dragAnchorStrategy: pointerDragAnchorStrategy,
+                feedback: _DragFeedback(name: spot.routine.name),
+                childWhenDragging: Opacity(opacity: 0.35, child: card()),
+                onDragStarted: () {
+                  if (!mounted) return;
+                  setState(() => _draggingId = spot.routine.id);
+                },
+                onDragUpdate: (details) => _trackDrag(details.globalPosition),
+                onDragEnd: (_) => _endDrag(),
+                child: card(),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _endTarget({
+    required RoutineKind kind,
+    required int index,
+    required int Function(int visible) kindIndex,
+    required bool roomy,
+  }) {
+    final hot = _over?.kind == kind && _over?.index == index;
+    return DragTarget<String>(
+      onMove: (_) => _hover(kind, index),
+      onAcceptWithDetails: (details) {
+        unawaited(_drop(details.data, kind, kindIndex(index)));
+      },
+      builder: (context, _, _) {
+        return SizedBox(
+          key: Key('home-end-${kind.name}'),
+          height: roomy ? 48 : 36,
+          child: hot ? const _HomeInsertBar() : const SizedBox.shrink(),
+        );
+      },
+    );
+  }
 }
 
 int _byLastPlay(_RoutineSpot a, _RoutineSpot b) {
   return a.routine.playedAt.last.compareTo(b.routine.playedAt.last);
 }
 
-List<_RoutineSpot> _readyFirst(List<_RoutineSpot> spots) {
-  final ready = [
-    for (final spot in spots)
-      if (spot.status.ready) spot,
-  ];
-  final waiting = [
-    for (final spot in spots)
-      if (!spot.status.ready) spot,
-  ]..sort(_byLastPlay);
-  return [...ready, ...waiting];
+class _RoutineDrop {
+  const _RoutineDrop(this.kind, this.index);
+
+  final RoutineKind kind;
+  final int index;
 }
 
 class _RoutineSpot {
@@ -656,6 +840,58 @@ class _FadedHold extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _DragFeedback extends StatelessWidget {
+  const _DragFeedback({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final maxWidth = width < 600 ? width * 0.72 : 280.0;
+    return FractionalTranslation(
+      translation: const Offset(-0.5, -0.5),
+      child: Material(
+        elevation: 6,
+        color: context.mending.surface,
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Text(
+              name,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: context.mending.ink,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeInsertBar extends StatelessWidget {
+  const _HomeInsertBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.mending.blue,
+          borderRadius: BorderRadius.circular(2),
+        ),
+        child: const SizedBox(height: 3),
+      ),
     );
   }
 }

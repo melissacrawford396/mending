@@ -330,3 +330,59 @@ List<RoutineSlot> placeSlots(
   final at = insertAt.clamp(0, rest.length);
   return [...rest.take(at), ...moving, ...rest.skip(at)];
 }
+
+/// Moves [id] into [kind] so it sits at [overIndex] in that kind's order.
+///
+/// [overIndex] counts the kind's order before the move, the same way
+/// [placeSlots] counts a row. The kind's length puts the routine last.
+/// Every other routine keeps its relative order. An unknown id is left as is.
+List<Routine> placeRoutine(
+  List<Routine> routines,
+  String id,
+  RoutineKind kind,
+  int overIndex,
+) {
+  Routine? current;
+  for (final routine in routines) {
+    if (routine.id == id) {
+      current = routine;
+      break;
+    }
+  }
+  if (current == null) return routines;
+
+  final kindList = [
+    for (final routine in routines)
+      if (routine.kind == kind) routine,
+  ];
+  var insertAt = 0;
+  final end = overIndex < 0 ? 0 : overIndex;
+  for (var i = 0; i < kindList.length && i < end; i++) {
+    if (kindList[i].id != id) insertAt++;
+  }
+
+  final moved = current.kind == kind ? current : current.copyWith(kind: kind);
+  final others = [
+    for (final routine in routines)
+      if (routine.id != id) routine,
+  ];
+  var seen = 0;
+  var inserted = false;
+  final next = <Routine>[];
+  for (final routine in others) {
+    if (!inserted && routine.kind == kind && seen == insertAt) {
+      next.add(moved);
+      inserted = true;
+    }
+    next.add(routine);
+    if (routine.kind == kind) {
+      seen++;
+      if (!inserted && seen == insertAt) {
+        next.add(moved);
+        inserted = true;
+      }
+    }
+  }
+  if (!inserted) next.add(moved);
+  return next;
+}
