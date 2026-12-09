@@ -200,6 +200,38 @@ void main() {
     expect(end.map((slot) => slot.id), ['b', 'c', 'd', 'a']);
   });
 
+  test('placeRoutine reorders within a kind and can change kind', () {
+    Routine row(String id, RoutineKind kind) =>
+        Routine(id: id, name: id, kind: kind);
+    final routines = [
+      row('a', RoutineKind.main),
+      row('w', RoutineKind.warmup),
+      row('b', RoutineKind.main),
+      row('c', RoutineKind.cooldown),
+    ];
+
+    final within = placeRoutine(routines, 'a', RoutineKind.main, 2);
+    expect(within.map((routine) => routine.id), ['w', 'b', 'a', 'c']);
+    expect(within[2].kind, RoutineKind.main);
+    expect(within[0].kind, RoutineKind.warmup);
+    expect(within.last.kind, RoutineKind.cooldown);
+
+    final across = placeRoutine(routines, 'a', RoutineKind.cooldown, 0);
+    expect(across.map((routine) => routine.id), ['w', 'b', 'a', 'c']);
+    expect(across[2].kind, RoutineKind.cooldown);
+    expect(across.last.kind, RoutineKind.cooldown);
+    expect(across[1].kind, RoutineKind.main);
+
+    final pastEnd = placeRoutine(routines, 'w', RoutineKind.cooldown, 5);
+    expect(pastEnd.map((routine) => routine.id), ['a', 'b', 'c', 'w']);
+    expect(pastEnd.last.kind, RoutineKind.cooldown);
+    expect(pastEnd[0].kind, RoutineKind.main);
+    expect(pastEnd[1].kind, RoutineKind.main);
+
+    final missing = placeRoutine(routines, 'missing', RoutineKind.warmup, 0);
+    expect(identical(missing, routines), isTrue);
+  });
+
   test('order keys apply in selection order', () {
     final movements = [
       movement('b', 'Bravo', BodyArea.feet),

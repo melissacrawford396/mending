@@ -319,9 +319,19 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     final movement = slot?.movementId == null
         ? null
         : model.catalog.find(slot!.movementId!);
-    final menuHeight = movement?.sided == true ? 196.0 : 132.0;
+    final menuHeight = movement?.sided == true ? 320.0 : 220.0;
     final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final left = origin.dx.clamp(8.0, overlay.size.width - 340);
+    final buttonCount = movement == null ? 3 : 4;
+    const buttonEdge = 64.0;
+    const buttonGap = 16.0;
+    const menuPad = 16.0;
+    final wanted =
+        menuPad * 2 + buttonEdge * buttonCount + buttonGap * (buttonCount - 1);
+    final cap = wanted < overlay.size.width - 16
+        ? wanted
+        : overlay.size.width - 16;
+    final maxLeft = overlay.size.width - cap - 8;
+    final left = maxLeft <= 8 ? 8.0 : origin.dx.clamp(8.0, maxLeft);
     var top = origin.dy + box.size.height;
     if (top + menuHeight > overlay.size.height) {
       top = (origin.dy - menuHeight).clamp(
@@ -349,27 +359,31 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               Positioned(
                 left: left,
                 top: top,
-                child: _RowMenu(
-                  routineId: widget.routineId,
-                  slotId: slotId,
-                  boundsFor: _bounds,
-                  onStep: (direction) => _step(slotId, direction),
-                  onSide: (side) => unawaited(_setSide(slotId, side)),
-                  onEdit: movement == null
-                      ? null
-                      : () {
-                          final navigator = Navigator.of(context);
-                          Navigator.of(dialogContext).pop();
-                          navigator.push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => MovementPage(movement: movement),
-                            ),
-                          );
-                        },
-                  onDelete: () {
-                    Navigator.of(dialogContext).pop();
-                    unawaited(_deleteSlot(slotId));
-                  },
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: cap),
+                  child: _RowMenu(
+                    routineId: widget.routineId,
+                    slotId: slotId,
+                    boundsFor: _bounds,
+                    onStep: (direction) => _step(slotId, direction),
+                    onSide: (side) => unawaited(_setSide(slotId, side)),
+                    onEdit: movement == null
+                        ? null
+                        : () {
+                            final navigator = Navigator.of(context);
+                            Navigator.of(dialogContext).pop();
+                            navigator.push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    MovementPage(movement: movement),
+                              ),
+                            );
+                          },
+                    onDelete: () {
+                      Navigator.of(dialogContext).pop();
+                      unawaited(_deleteSlot(slotId));
+                    },
+                  ),
                 ),
               ),
             ],
@@ -1335,84 +1349,93 @@ class _RowMenu extends StatelessWidget {
       elevation: 8,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  bounds?.label ?? '',
-                  key: const Key('slot-duration'),
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                _CircleButton(
+            Text(
+              bounds?.label ?? '',
+              key: const Key('slot-duration'),
+              style: TextStyle(
+                color: ink,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _SlotActions(
+              buttons: [
+                _SlotAction(
                   buttonKey: const Key('slot-duration-remove'),
                   tooltip: 'Less',
                   icon: Icons.remove,
-                  compact: true,
                   onPressed: bounds == null || bounds.value <= bounds.min
                       ? null
                       : () => onStep(-1),
                 ),
-                _CircleButton(
+                _SlotAction(
                   buttonKey: const Key('slot-duration-add'),
                   tooltip: 'More',
                   icon: Icons.add,
-                  compact: true,
                   onPressed: bounds == null || bounds.value >= bounds.max
                       ? null
                       : () => onStep(1),
                 ),
-                _CircleButton(
+                _SlotAction(
                   buttonKey: const Key('slot-delete'),
                   tooltip: 'Delete',
                   icon: Icons.delete_outline,
-                  compact: true,
                   onPressed: onDelete,
                 ),
                 if (onEdit != null)
-                  _CircleButton(
+                  _SlotAction(
                     buttonKey: const Key('slot-edit'),
                     tooltip: 'Edit exercise',
                     icon: Icons.edit_rounded,
-                    compact: true,
                     onPressed: onEdit,
                   ),
               ],
             ),
             if (movement?.sided == true && slot != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final choice in SlotSide.values) ...[
-                    if (choice != SlotSide.both) const SizedBox(width: 8),
-                    OutlinedButton(
-                      key: Key('slot-side-${choice.name}'),
-                      onPressed: () => onSide(choice),
-                      style: _outlineStyle(ink).copyWith(
-                        visualDensity: VisualDensity.compact,
-                        padding: const WidgetStatePropertyAll(
-                          EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        ),
-                        side: WidgetStatePropertyAll(
-                          BorderSide(
-                            color: slot.side == choice
-                                ? context.mending.blue
-                                : ink.withValues(alpha: 0.45),
-                            width: slot.side == choice ? 2 : 1,
+                    if (choice != SlotSide.both) const SizedBox(width: 16),
+                    Expanded(
+                      child: OutlinedButton(
+                        key: Key('slot-side-${choice.name}'),
+                        onPressed: () => onSide(choice),
+                        style: _outlineStyle(ink).copyWith(
+                          minimumSize: const WidgetStatePropertyAll(
+                            Size(0, 64),
+                          ),
+                          padding: const WidgetStatePropertyAll(
+                            EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: const WidgetStatePropertyAll(
+                            TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          side: WidgetStatePropertyAll(
+                            BorderSide(
+                              color: slot.side == choice
+                                  ? context.mending.blue
+                                  : ink.withValues(alpha: 0.45),
+                              width: slot.side == choice ? 2 : 1,
+                            ),
                           ),
                         ),
+                        child: Text(
+                          choice.label,
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
                       ),
-                      child: Text(choice.label),
                     ),
                   ],
                 ],
@@ -1496,6 +1519,56 @@ ButtonStyle _outlineStyle(Color ink) {
   );
 }
 
+class _SlotAction {
+  const _SlotAction({
+    required this.buttonKey,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+}
+
+/// Large circle buttons with a gap, so a tap lands on one of them.
+class _SlotActions extends StatelessWidget {
+  const _SlotActions({required this.buttons});
+
+  final List<_SlotAction> buttons;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 16.0;
+        const target = 64.0;
+        final count = buttons.length;
+        final room = constraints.maxWidth - gap * (count - 1);
+        final fitted = count == 0 ? target : room / count;
+        final edge = fitted.clamp(0.0, target);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < count; i++) ...[
+              if (i > 0) const SizedBox(width: gap),
+              _CircleButton(
+                buttonKey: buttons[i].buttonKey,
+                tooltip: buttons[i].tooltip,
+                icon: buttons[i].icon,
+                onPressed: buttons[i].onPressed,
+                size: edge,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _CircleButton extends StatelessWidget {
   const _CircleButton({
     required this.buttonKey,
@@ -1503,6 +1576,7 @@ class _CircleButton extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     this.compact = false,
+    this.size,
     this.tapShowsTooltip = false,
   });
 
@@ -1511,10 +1585,13 @@ class _CircleButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onPressed;
   final bool compact;
+  final double? size;
   final bool tapShowsTooltip;
 
   @override
   Widget build(BuildContext context) {
+    final edge = size ?? (compact ? 32.0 : 40.0);
+    final iconSize = size == null ? (compact ? 18.0 : 24.0) : edge * 0.5;
     final button = IconButton(
       key: buttonKey,
       tooltip: tapShowsTooltip ? null : tooltip,
@@ -1523,10 +1600,15 @@ class _CircleButton extends StatelessWidget {
         side: BorderSide(color: context.mending.ink.withValues(alpha: 0.45)),
         shape: const CircleBorder(),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: EdgeInsets.all(compact ? 4 : 8),
-        minimumSize: Size.square(compact ? 32 : 40),
+        padding: size == null
+            ? EdgeInsets.all(compact ? 4 : 8)
+            : EdgeInsets.zero,
+        fixedSize: size == null ? null : Size.square(edge),
+        minimumSize: Size.square(edge),
+        maximumSize: size == null ? null : Size.square(edge),
+        iconSize: iconSize,
       ),
-      icon: Icon(icon, size: compact ? 18 : 24),
+      icon: Icon(icon, size: iconSize),
     );
     if (!tapShowsTooltip) return button;
     return Tooltip(

@@ -606,6 +606,23 @@ class AppModel extends ChangeNotifier {
     await _changeRoutine(id, (routine) => routine.copyWith(kind: kind));
   }
 
+  /// Puts [id] at [index] in [kind]'s order and sets that kind. [index] equal
+  /// to the kind's length puts it last. Skips the write when nothing changed.
+  Future<void> moveRoutine(String id, RoutineKind kind, int index) async {
+    final next = placeRoutine(routines, id, kind, index);
+    if (next.length == routines.length) {
+      var same = true;
+      for (var i = 0; i < next.length; i++) {
+        if (next[i].id != routines[i].id || next[i].kind != routines[i].kind) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return;
+    }
+    await _saveRoutines(next);
+  }
+
   Future<void> setRoutineFrequency(
     String id, {
     required int days,

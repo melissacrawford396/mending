@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/data/catalog.dart';
@@ -1379,6 +1380,83 @@ void main() {
     expect(top('Cooldown'), lessThan(top(cooldownName)));
   });
 
+  testWidgets('a long press reorders main routines', (tester) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    Future<void> make() async {
+      await tester.tap(find.byKey(const Key('make-routine')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+
+    await make();
+    await make();
+    final first = model.routines.first;
+    final second = model.routines.last;
+    await tester.tap(find.text('Home'));
+    await tester.pump();
+
+    await _holdDrag(
+      tester,
+      find.byKey(Key('routine-${first.id}')),
+      find.byKey(const Key('home-end-main')),
+    );
+
+    expect(model.routines.map((routine) => routine.id), [second.id, first.id]);
+    expect(
+      model.routines.every((routine) => routine.kind == RoutineKind.main),
+      isTrue,
+    );
+    final home = find.byKey(const Key('home-list'));
+    double top(String text) => tester
+        .getTopLeft(find.descendant(of: home, matching: find.text(text)).first)
+        .dy;
+    expect(top(second.name), lessThan(top(first.name)));
+  });
+
+  testWidgets('dragging a routine to cooldown changes its kind', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final name = model.routines.single.name;
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pump();
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(Key('routine-${model.routines.single.id}'))),
+    );
+    await tester.pump(kLongPressTimeout);
+    await tester.pump();
+    expect(find.text('Cooldown'), findsOneWidget);
+    await gesture.moveTo(
+      tester.getCenter(find.byKey(const Key('home-end-cooldown'))),
+    );
+    await tester.pump();
+    await gesture.moveTo(
+      tester.getCenter(find.byKey(const Key('home-end-cooldown'))),
+    );
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(model.routines.single.kind, RoutineKind.cooldown);
+    final home = find.byKey(const Key('home-list'));
+    double top(String text) => tester
+        .getTopLeft(find.descendant(of: home, matching: find.text(text)).first)
+        .dy;
+    expect(top('Cooldown'), lessThan(top(name)));
+    expect(
+      find.descendant(of: home, matching: find.text('Main')),
+      findsNothing,
+    );
+  });
+
   testWidgets('the add row stays while rounds scroll away', (tester) async {
     await start(tester, size: const Size(390, 700));
     await tester.tap(find.byKey(const Key('make-routine')));
@@ -2340,4 +2418,16 @@ Future<void> revealExercise(WidgetTester tester, String name) async {
   }
   await tester.ensureVisible(target);
   await tester.pump();
+}
+
+Future<void> _holdDrag(WidgetTester tester, Finder from, Finder to) async {
+  final gesture = await tester.startGesture(tester.getCenter(from));
+  await tester.pump(kLongPressTimeout);
+  await tester.pump();
+  await gesture.moveTo(tester.getCenter(to));
+  await tester.pump();
+  await gesture.moveTo(tester.getCenter(to));
+  await tester.pump();
+  await gesture.up();
+  await tester.pumpAndSettle();
 }
