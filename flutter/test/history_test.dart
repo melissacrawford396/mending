@@ -67,6 +67,7 @@ void main() {
     await openHistory(tester);
 
     expect(find.byType(HistoryMark), findsOneWidget);
+    expect(tester.getSize(find.byType(HistoryMark)).width, closeTo(16, 0.5));
     await tester.tap(find.byKey(const ValueKey('history-day-2026-11-25')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -139,7 +140,7 @@ void main() {
     final day = tester.getSize(
       find.byKey(const ValueKey('history-day-2026-11-25')),
     );
-    expect(day.height, greaterThan(day.width));
+    expect(day.height, closeTo(day.width, 1));
     expect(find.byType(HistoryMark), findsNWidgets(2));
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 1600));
     await tester.pump();
@@ -220,14 +221,20 @@ void main() {
     final day = find.byKey(const ValueKey('history-day-2026-11-25'));
     final marks = find.descendant(of: day, matching: find.byType(HistoryMark));
     expect(marks, findsNWidgets(12));
-    var bounds = tester.getRect(marks.at(0));
-    for (var index = 1; index < 12; index++) {
-      bounds = bounds.expandToInclude(tester.getRect(marks.at(index)));
-    }
     final cell = tester.getRect(day);
-    expect(cell.bottom - bounds.bottom, lessThan(6));
-    expect(bounds.left - cell.left, lessThan(6));
-    expect(cell.right - bounds.right, lessThan(6));
+    final first = tester.getRect(marks.at(0));
+    expect(first.width, lessThanOrEqualTo(16.5));
+    expect(first.left - cell.left, lessThan(8));
+    var bounds = first;
+    for (var index = 1; index < 12; index++) {
+      final mark = tester.getRect(marks.at(index));
+      expect(mark.width, lessThanOrEqualTo(16.5));
+      bounds = bounds.expandToInclude(mark);
+    }
+    expect(bounds.left, greaterThanOrEqualTo(cell.left - 1));
+    expect(bounds.right, lessThanOrEqualTo(cell.right + 1));
+    expect(bounds.bottom, lessThanOrEqualTo(cell.bottom + 1));
+    expect(first.top - cell.top, greaterThan(cell.bottom - bounds.bottom));
   });
 
   testWidgets('track saves a feeling for a body part not exercised', (

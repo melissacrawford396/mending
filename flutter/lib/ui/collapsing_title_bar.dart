@@ -24,6 +24,7 @@ class CollapsingTitleDelegate extends SliverPersistentHeaderDelegate {
   CollapsingTitleDelegate({
     required this.text,
     required this.style,
+    required this.textScaler,
     required this.screenWidth,
     required this.topInset,
     required this.background,
@@ -33,11 +34,13 @@ class CollapsingTitleDelegate extends SliverPersistentHeaderDelegate {
   }) : _measure = _TitleMeasure.compute(
          text: text,
          style: style,
+         textScaler: textScaler,
          maxWidth: _titleMaxWidth(screenWidth, trailingWidth),
        );
 
   final String text;
   final TextStyle style;
+  final TextScaler textScaler;
   final double screenWidth;
   final double topInset;
   final Color background;
@@ -137,6 +140,7 @@ class CollapsingTitleDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(CollapsingTitleDelegate oldDelegate) {
     return text != oldDelegate.text ||
         style != oldDelegate.style ||
+        textScaler.scale(1) != oldDelegate.textScaler.scale(1) ||
         screenWidth != oldDelegate.screenWidth ||
         topInset != oldDelegate.topInset ||
         background != oldDelegate.background ||
@@ -154,16 +158,20 @@ class _TitleMeasure {
   static _TitleMeasure compute({
     required String text,
     required TextStyle style,
+    required TextScaler textScaler,
     required double maxWidth,
   }) {
     final sample = text.isEmpty ? 'Name' : text;
     final painter = TextPainter(
       text: TextSpan(text: sample, style: style),
       textDirection: TextDirection.ltr,
+      textScaler: textScaler,
       strutStyle: exerciseTitleStrut(style),
     )..layout(maxWidth: maxWidth);
     final metrics = painter.computeLineMetrics();
-    final fallback = (style.fontSize ?? 20) * (style.height ?? 1);
+    final fallback = textScaler.scale(
+      (style.fontSize ?? 20) * (style.height ?? 1),
+    );
     final first = metrics.isEmpty ? fallback : metrics.first.height;
     final full = metrics.isEmpty
         ? fallback

@@ -705,6 +705,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               delegate: CollapsingTitleDelegate(
                 text: _name.text,
                 style: _routineTitleStyle(context, ink),
+                textScaler: MediaQuery.textScalerOf(context),
                 screenWidth: MediaQuery.sizeOf(context).width,
                 topInset: MediaQuery.paddingOf(context).top,
                 background: context.mending.paper,
@@ -891,71 +892,89 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                         ),
                       ],
                     )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _CircleButton(
-                          buttonKey: const Key('selection-undo'),
-                          tooltip: 'Undo',
-                          icon: Icons.undo,
-                          onPressed: _undo.isEmpty ? null : _undoEdit,
-                        ),
-                        const SizedBox(width: 6),
-                        _CircleButton(
-                          buttonKey: const Key('selection-redo'),
-                          tooltip: 'Redo',
-                          icon: Icons.redo,
-                          onPressed: _redo.isEmpty ? null : _redoEdit,
-                        ),
-                        const SizedBox(width: 16),
-                        _CircleButton(
-                          buttonKey: const Key('selection-up'),
-                          tooltip: hasSelection
-                              ? 'Move up'
-                              : 'Tap the box on a row first.',
-                          icon: Icons.arrow_upward,
-                          tapShowsTooltip: !hasSelection,
-                          onPressed: !hasSelection
-                              ? () {}
-                              : canUp
-                              ? () => _nudge(-1)
-                              : null,
-                        ),
-                        const SizedBox(width: 6),
-                        _CircleButton(
-                          buttonKey: const Key('selection-down'),
-                          tooltip: hasSelection
-                              ? 'Move down'
-                              : 'Tap the box on a row first.',
-                          icon: Icons.arrow_downward,
-                          tapShowsTooltip: !hasSelection,
-                          onPressed: !hasSelection
-                              ? () {}
-                              : canDown
-                              ? () => _nudge(1)
-                              : null,
-                        ),
-                        const SizedBox(width: 16),
-                        _CircleButton(
-                          buttonKey: const Key('selection-delete'),
-                          tooltip: hasSelection
-                              ? 'Delete'
-                              : 'Tap the box on a row first.',
-                          icon: Icons.delete_outline,
-                          tapShowsTooltip: !hasSelection,
-                          onPressed: !hasSelection ? () {} : _deleteSelected,
-                        ),
-                        const SizedBox(width: 20),
-                        _CircleButton(
-                          buttonKey: const Key('selection-copy'),
-                          tooltip: hasSelection
-                              ? 'Copy'
-                              : 'Tap the box on a row first.',
-                          icon: Icons.copy_outlined,
-                          tapShowsTooltip: !hasSelection,
-                          onPressed: !hasSelection ? () {} : _copySelected,
-                        ),
-                      ],
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final scale = MediaQuery.textScalerOf(context).scale(1);
+                        const gapSum = 6.0 + 16 + 6 + 16 + 20;
+                        final fitted = (constraints.maxWidth - gapSum) / 6;
+                        var edge = 48 * scale;
+                        if (edge > fitted) edge = fitted;
+                        if (edge < 32) edge = 32;
+                        return Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _CircleButton(
+                              buttonKey: const Key('selection-undo'),
+                              tooltip: 'Undo',
+                              icon: Icons.undo,
+                              size: edge,
+                              onPressed: _undo.isEmpty ? null : _undoEdit,
+                            ),
+                            const SizedBox(width: 6),
+                            _CircleButton(
+                              buttonKey: const Key('selection-redo'),
+                              tooltip: 'Redo',
+                              icon: Icons.redo,
+                              size: edge,
+                              onPressed: _redo.isEmpty ? null : _redoEdit,
+                            ),
+                            const SizedBox(width: 16),
+                            _CircleButton(
+                              buttonKey: const Key('selection-up'),
+                              tooltip: hasSelection
+                                  ? 'Move up'
+                                  : 'Tap the box on a row first.',
+                              icon: Icons.arrow_upward,
+                              size: edge,
+                              tapShowsTooltip: !hasSelection,
+                              onPressed: !hasSelection
+                                  ? () {}
+                                  : canUp
+                                  ? () => _nudge(-1)
+                                  : null,
+                            ),
+                            const SizedBox(width: 6),
+                            _CircleButton(
+                              buttonKey: const Key('selection-down'),
+                              tooltip: hasSelection
+                                  ? 'Move down'
+                                  : 'Tap the box on a row first.',
+                              icon: Icons.arrow_downward,
+                              size: edge,
+                              tapShowsTooltip: !hasSelection,
+                              onPressed: !hasSelection
+                                  ? () {}
+                                  : canDown
+                                  ? () => _nudge(1)
+                                  : null,
+                            ),
+                            const SizedBox(width: 16),
+                            _CircleButton(
+                              buttonKey: const Key('selection-delete'),
+                              tooltip: hasSelection
+                                  ? 'Delete'
+                                  : 'Tap the box on a row first.',
+                              icon: Icons.delete_outline,
+                              size: edge,
+                              tapShowsTooltip: !hasSelection,
+                              onPressed: !hasSelection
+                                  ? () {}
+                                  : _deleteSelected,
+                            ),
+                            const SizedBox(width: 20),
+                            _CircleButton(
+                              buttonKey: const Key('selection-copy'),
+                              tooltip: hasSelection
+                                  ? 'Copy'
+                                  : 'Tap the box on a row first.',
+                              icon: Icons.copy_outlined,
+                              size: edge,
+                              tapShowsTooltip: !hasSelection,
+                              onPressed: !hasSelection ? () {} : _copySelected,
+                            ),
+                          ],
+                        );
+                      },
                     ),
             ),
           ),
@@ -974,8 +993,10 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   }
 
   Widget _playButton(Routine routine) {
+    final label = MediaQuery.textScalerOf(context).scale(17);
+    final height = label + 28;
     return SizedBox(
-      height: 52,
+      height: height < 52 ? 52 : height,
       width: double.infinity,
       child: FilledButton(
         key: const Key('routine-play'),
@@ -1135,11 +1156,14 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           padding: EdgeInsets.zero,
                           minimumSize: const Size(28, 28),
+                          maximumSize: const Size(28, 28),
+                          iconSize: 24,
                         ),
                         icon: Icon(
                           (_picking ? _playPick : _selected).contains(slot.id)
                               ? Icons.check_box
                               : Icons.check_box_outline_blank,
+                          size: 24,
                           color: ink,
                         ),
                       ),
@@ -1164,6 +1188,8 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                       Expanded(
                         child: Text(
                           title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: ink,
                             fontSize: 20,
@@ -1175,6 +1201,8 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                       if (slot.side != null) ...[
                         Text(
                           slot.side!.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: ink,
                             fontSize: 20,
@@ -1185,6 +1213,8 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                       ],
                       Text(
                         length,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: ink,
                           fontSize: 20,
@@ -1205,9 +1235,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
 
 /// The add buttons. The line under them keeps its own small gap.
 double _addRowHeight(BuildContext context) {
-  final text = MediaQuery.textScalerOf(context).scale(14);
-  final content = text > 20 ? text : 20.0;
-  return content + 16;
+  return MediaQuery.textScalerOf(context).scale(20) + 28;
 }
 
 class _PinnedAddRow extends SliverPersistentHeaderDelegate {
@@ -1238,7 +1266,7 @@ class _PinnedAddRow extends SliverPersistentHeaderDelegate {
       child: SizedBox(
         height: height,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: child,
         ),
       ),
@@ -1269,6 +1297,7 @@ class _AddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context);
     return OutlinedButton(
       key: buttonKey,
       onPressed: onPressed,
@@ -1279,14 +1308,22 @@ class _AddButton extends StatelessWidget {
         minimumSize: WidgetStatePropertyAll(Size(0, _addRowHeight(context))),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 20),
+          Icon(icon, size: scale.scale(22)),
           const SizedBox(width: 4),
           Flexible(
-            child: Text(label, overflow: TextOverflow.fade, softWrap: false),
+            child: Text(
+              label,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -1430,11 +1467,7 @@ class _RowMenu extends StatelessWidget {
                             ),
                           ),
                         ),
-                        child: Text(
-                          choice.label,
-                          maxLines: 1,
-                          softWrap: false,
-                        ),
+                        child: Text(choice.label, maxLines: 1, softWrap: false),
                       ),
                     ),
                   ],

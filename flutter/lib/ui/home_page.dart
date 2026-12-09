@@ -130,6 +130,15 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final labelSize = 12 * scale;
+    var iconSize = 24 * scale;
+    final iconCap = 80 - 32 - labelSize;
+    if (iconSize > iconCap) iconSize = iconCap;
+    if (iconSize < 16) iconSize = 16;
+    final ink = context.mending.ink;
+    final blue = context.mending.blue;
+    Widget tabIcon(IconData icon) => Icon(icon, size: iconSize);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -156,39 +165,52 @@ class _HomePageState extends State<HomePage> {
         ),
         bottomNavigationBar: _hideBar[index]
             ? null
-            : NavigationBar(
-                selectedIndex: index,
-                onDestinationSelected: (value) {
-                  final exercisesDeep =
-                      _navKeys[1].currentState?.canPop() ?? false;
-                  for (final key in _navKeys) {
-                    key.currentState?.popUntil((route) => route.isFirst);
-                  }
-                  if ((index == 1 && value != 1) || exercisesDeep) {
-                    _exerciseRewind.value++;
-                  }
-                  setState(() => index = value);
-                  if (value == 2) {
-                    unawaited(MendingScope.of(context).purgeDeleted());
-                  }
-                },
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'Home',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.accessibility_new_outlined),
-                    selectedIcon: Icon(Icons.accessibility_new_rounded),
-                    label: 'Exercises',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.calendar_month_outlined),
-                    selectedIcon: Icon(Icons.calendar_month),
-                    label: 'History',
-                  ),
-                ],
+            : MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.noScaling),
+                child: NavigationBar(
+                  selectedIndex: index,
+                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                    final selected = states.contains(WidgetState.selected);
+                    return TextStyle(
+                      color: selected ? blue : ink,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      fontSize: labelSize,
+                    );
+                  }),
+                  onDestinationSelected: (value) {
+                    final exercisesDeep =
+                        _navKeys[1].currentState?.canPop() ?? false;
+                    for (final key in _navKeys) {
+                      key.currentState?.popUntil((route) => route.isFirst);
+                    }
+                    if ((index == 1 && value != 1) || exercisesDeep) {
+                      _exerciseRewind.value++;
+                    }
+                    setState(() => index = value);
+                    if (value == 2) {
+                      unawaited(MendingScope.of(context).purgeDeleted());
+                    }
+                  },
+                  destinations: [
+                    NavigationDestination(
+                      icon: tabIcon(Icons.home_outlined),
+                      selectedIcon: tabIcon(Icons.home_rounded),
+                      label: 'Home',
+                    ),
+                    NavigationDestination(
+                      icon: tabIcon(Icons.accessibility_new_outlined),
+                      selectedIcon: tabIcon(Icons.accessibility_new_rounded),
+                      label: 'Exercises',
+                    ),
+                    NavigationDestination(
+                      icon: tabIcon(Icons.calendar_month_outlined),
+                      selectedIcon: tabIcon(Icons.calendar_month),
+                      label: 'History',
+                    ),
+                  ],
+                ),
               ),
       ),
     );
@@ -520,9 +542,10 @@ class _HomeListState extends State<HomeList> {
                 spots: ready,
                 kindIndex: mainKindIndex,
                 checked: (_) => false,
+                tightEnd: waiting.isNotEmpty && _draggingId == null,
               ),
               if (waiting.isNotEmpty) ...[
-                const _SectionTitle('Waiting'),
+                const _SectionTitle('Waiting', compact: true),
                 for (final spot in waiting)
                   _AnimatedRoutine(
                     key: spot.arrival == _Arrival.arriving
@@ -533,19 +556,25 @@ class _HomeListState extends State<HomeList> {
                     checked: true,
                   ),
               ],
-              ..._kindSection(
-                kind: RoutineKind.warmup,
-                title: 'Warmup',
-                spots: warmups,
-                kindIndex: sameIndex,
-                checked: (spot) => !spot.status.ready,
+              ..._divided(
+                _kindSection(
+                  kind: RoutineKind.warmup,
+                  title: 'Warmup',
+                  spots: warmups,
+                  kindIndex: sameIndex,
+                  checked: (spot) => !spot.status.ready,
+                ),
+                ruleKey: const Key('home-rule-warmup'),
               ),
-              ..._kindSection(
-                kind: RoutineKind.cooldown,
-                title: 'Cooldown',
-                spots: cooldowns,
-                kindIndex: sameIndex,
-                checked: (spot) => !spot.status.ready,
+              ..._divided(
+                _kindSection(
+                  kind: RoutineKind.cooldown,
+                  title: 'Cooldown',
+                  spots: cooldowns,
+                  kindIndex: sameIndex,
+                  checked: (spot) => !spot.status.ready,
+                ),
+                ruleKey: const Key('home-rule-cooldown'),
               ),
             ],
           ),
@@ -561,12 +590,18 @@ class _HomeListState extends State<HomeList> {
     );
   }
 
+  List<Widget> _divided(List<Widget> section, {required Key ruleKey}) {
+    if (section.isEmpty) return section;
+    return [_SectionRule(ruleKey: ruleKey), ...section];
+  }
+
   List<Widget> _kindSection({
     required RoutineKind kind,
     required String title,
     required List<_RoutineSpot> spots,
     required int Function(int visible) kindIndex,
     required bool Function(_RoutineSpot spot) checked,
+    bool tightEnd = false,
   }) {
     if (spots.isEmpty && _draggingId == null) return const [];
     return [
@@ -584,6 +619,7 @@ class _HomeListState extends State<HomeList> {
         index: spots.length,
         kindIndex: kindIndex,
         roomy: spots.isEmpty,
+        tight: tightEnd,
       ),
     ];
   }
@@ -645,8 +681,10 @@ class _HomeListState extends State<HomeList> {
     required int index,
     required int Function(int visible) kindIndex,
     required bool roomy,
+    bool tight = false,
   }) {
     final hot = _over?.kind == kind && _over?.index == index;
+    final height = tight ? 4.0 : (roomy ? 48.0 : 36.0);
     return DragTarget<String>(
       onMove: (_) => _hover(kind, index),
       onAcceptWithDetails: (details) {
@@ -655,7 +693,7 @@ class _HomeListState extends State<HomeList> {
       builder: (context, _, _) {
         return SizedBox(
           key: Key('home-end-${kind.name}'),
-          height: roomy ? 48 : 36,
+          height: height,
           child: hot ? const _HomeInsertBar() : const SizedBox.shrink(),
         );
       },
@@ -798,6 +836,7 @@ class _RoutineCard extends StatelessWidget {
           routine: spot.routine,
           onTap: done ? () {} : onTap,
           checked: checked,
+          waiting: spot.status.ready ? null : spot.status.label,
         ),
       ),
     );
@@ -897,22 +936,56 @@ class _HomeInsertBar extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+  const _SectionTitle(this.text, {this.compact = false});
 
   final String text;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+      padding: EdgeInsets.fromLTRB(4, compact ? 2 : 12, 4, compact ? 4 : 8),
       child: Text(
         text,
         style: TextStyle(
           color: context.mending.ink,
-          fontSize: 13,
+          fontSize: 16,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.4,
         ),
+      ),
+    );
+  }
+}
+
+class _SectionRule extends StatelessWidget {
+  const _SectionRule({required this.ruleKey});
+
+  final Key ruleKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.mending.ink.withValues(alpha: 0.28);
+    return Padding(
+      key: ruleKey,
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const dash = 6.0;
+          const gap = 4.0;
+          final count = (constraints.maxWidth / (dash + gap)).floor();
+          return Row(
+            children: [
+              for (var i = 0; i < count; i++)
+                Container(
+                  width: dash,
+                  height: 1,
+                  margin: const EdgeInsets.only(right: gap),
+                  color: color,
+                ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -18,6 +18,7 @@ import 'package:mending/ui/buzz.dart';
 import 'package:mending/ui/body_figure.dart';
 import 'package:mending/ui/movement_visual_view.dart';
 import 'package:mending/ui/movement_page.dart';
+import 'package:mending/ui/routine_marks.dart';
 import 'package:mending/ui/routine_row.dart';
 import 'package:mending/ui/session_page.dart';
 
@@ -1227,6 +1228,15 @@ void main() {
     );
     expect(model.routines.single.playedAt, isNotEmpty);
     await tester.pump(const Duration(milliseconds: 1500));
+
+    final id = model.routines.single.id;
+    final tile = tester.getRect(find.byKey(Key('routine-$id')));
+    final time = tester.getRect(find.byKey(Key('routine-ready-$id')));
+    final marks = tester.getRect(find.byType(RoutineMarks));
+    expect(find.textContaining('Ready in'), findsOneWidget);
+    expect(time.center.dy, closeTo(marks.center.dy, 2));
+    expect(time.right, closeTo(tile.right - 56, 16));
+    expect(time.left, greaterThan(tile.left));
   });
 
   testWidgets('a rest duration changes in the row menu and undo puts it back', (
@@ -1322,6 +1332,27 @@ void main() {
     final play = tester.getSize(find.byKey(const Key('routine-play')));
     final list = tester.getSize(find.byKey(const Key('routine-edit-list')));
     expect(play.width, greaterThan(list.width * 0.8));
+  });
+
+  testWidgets('extra exercises show a count after five marks', (tester) async {
+    final model = await start(tester);
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final id = model.routines.single.id;
+    for (var i = 0; i < 5; i++) {
+      await model.addExerciseSlot(id, 'toe-flex');
+    }
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pump();
+    expect(find.byKey(const Key('routine-marks-more')), findsNothing);
+
+    await model.addExerciseSlot(id, 'toe-flex');
+    await tester.pump();
+    expect(find.text('+1'), findsOneWidget);
+    expect(find.byType(BodyAreaIcon), findsNWidgets(5));
   });
 
   testWidgets('warmup and cooldown sections follow waiting main routines', (

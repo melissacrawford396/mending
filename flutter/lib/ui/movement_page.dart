@@ -196,6 +196,7 @@ class MovementPage extends StatelessWidget {
             delegate: CollapsingTitleDelegate(
               text: movement.name,
               style: titleStyle,
+              textScaler: MediaQuery.textScalerOf(context),
               screenWidth: width,
               topInset: MediaQuery.paddingOf(context).top,
               background: context.mending.paper,

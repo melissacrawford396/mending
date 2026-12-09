@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../domain/completion.dart';
@@ -12,8 +10,6 @@ import 'history_editor.dart';
 import 'theme.dart';
 import 'track_feelings_page.dart';
 
-const _titleHeight = 36.0;
-const _weekdayHeight = 22.0;
 const _pastMonths = 18;
 const _futureMonths = 7;
 const _monthPage = 12;
@@ -639,13 +635,23 @@ class _SlowCalendarPhysics extends BouncingScrollPhysics {
   }
 }
 
-/// Six weeks of this month fill the screen, leaving the next month's title
-/// and one week showing underneath.
-double _monthExtent(double height) {
-  const headers = _titleHeight + _weekdayHeight;
-  final room = height - 2 * headers;
-  if (room <= 7) return headers + 6 * 48;
-  return headers + 6 * (room / 7);
+const _sidePad = 12.0;
+const _monthGap = 12.0;
+const _markBase = 16.0;
+
+double _titleRow(BuildContext context) {
+  return MediaQuery.textScalerOf(context).scale(20) + 16;
+}
+
+double _weekdayRow(BuildContext context) {
+  return MediaQuery.textScalerOf(context).scale(13) + 10;
+}
+
+/// Six square weeks, sized from the width inside the side padding, plus the
+/// gap before the next month.
+double _monthExtent(double width, double titleHeight, double weekdayHeight) {
+  final cell = (width - _sidePad * 2) / 7;
+  return titleHeight + weekdayHeight + 6 * cell + _monthGap;
 }
 
 class _HistoryCalendar extends StatefulWidget {
@@ -720,8 +726,10 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
         if (width < 7 || height < 7) return const SizedBox.shrink();
+        final titleHeight = _titleRow(context);
+        final weekdayHeight = _weekdayRow(context);
         _extent = widget.view == _HistoryView.month
-            ? _monthExtent(height)
+            ? _monthExtent(width, titleHeight, weekdayHeight)
             : height;
         final today = widget.today;
         return CustomScrollView(
@@ -774,6 +782,8 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
       _ => _MonthGrid(
         month: DateTime(today.year, today.month + offset),
         extent: shared.extent,
+        titleHeight: _titleRow(context),
+        weekdayHeight: _weekdayRow(context),
         byDay: shared.byDay,
         onDay: shared.onDay,
       ),
@@ -785,12 +795,16 @@ class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
     required this.month,
     required this.extent,
+    required this.titleHeight,
+    required this.weekdayHeight,
     required this.byDay,
     required this.onDay,
   });
 
   final DateTime month;
   final double extent;
+  final double titleHeight;
+  final double weekdayHeight;
   final Map<String, List<Completion>> byDay;
   final void Function(DateTime day, List<Completion> rows) onDay;
 
@@ -799,16 +813,17 @@ class _MonthGrid extends StatelessWidget {
     final model = MendingScope.of(context);
     final first = DateTime(month.year, month.month, 1);
     final start = _weekStart(first);
+    final cell = (extent - titleHeight - weekdayHeight - _monthGap) / 6;
     return SizedBox(
       height: extent,
-      child: Column(
-        children: [
-          SizedBox(
-            height: _titleHeight,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(_sidePad, 0, _sidePad, _monthGap),
+        child: Column(
+          children: [
+            SizedBox(
+              height: titleHeight,
+              child: Align(
+                alignment: Alignment.centerLeft,
                 child: Text(
                   '${_monthNames[month.month - 1]} ${month.year}',
                   style: const TextStyle(
@@ -819,55 +834,51 @@ class _MonthGrid extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          SizedBox(
-            height: _weekdayHeight,
-            child: Row(
-              children: [
-                for (final label in _weekdays)
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: mendingInk.withValues(alpha: 0.55),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+            SizedBox(
+              height: weekdayHeight,
+              child: Row(
+                children: [
+                  for (final label in _weekdays)
+                    SizedBox(
+                      width: cell,
+                      child: Center(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color: mendingInk.withValues(alpha: 0.55),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: Column(
-              children: [
-                for (var week = 0; week < 6; week++)
-                  Expanded(
-                    child: Row(
-                      children: [
-                        for (var day = 0; day < 7; day++)
-                          Expanded(
-                            child: _DayCell(
-                              day: start.add(Duration(days: week * 7 + day)),
-                              inSpan:
-                                  start
-                                      .add(Duration(days: week * 7 + day))
-                                      .month ==
-                                  month.month,
-                              rowsFor: byDay,
-                              model: model,
-                              onDay: onDay,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+            for (var week = 0; week < 6; week++)
+              SizedBox(
+                height: cell,
+                child: Row(
+                  children: [
+                    for (var day = 0; day < 7; day++)
+                      SizedBox(
+                        width: cell,
+                        height: cell,
+                        child: _DayCell(
+                          day: start.add(Duration(days: week * 7 + day)),
+                          inSpan:
+                              start.add(Duration(days: week * 7 + day)).month ==
+                              month.month,
+                          rowsFor: byDay,
+                          model: model,
+                          onDay: onDay,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -889,46 +900,26 @@ class _WeekGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
-    final end = weekStart.add(const Duration(days: 6));
     return SizedBox(
       height: extent,
-      child: Column(
-        children: [
-          SizedBox(
-            height: _titleHeight,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  _spanTitle(weekStart, end),
-                  style: const TextStyle(
-                    color: mendingInk,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(_sidePad, 4, _sidePad, 4),
+        child: Column(
+          children: [
+            for (var index = 0; index < 7; index++) ...[
+              if (index > 0) const SizedBox(height: 6),
+              Expanded(
+                child: _RoundedDay(
+                  day: weekStart.add(Duration(days: index)),
+                  label: _bandLabel(weekStart.add(Duration(days: index))),
+                  rowsFor: byDay,
+                  model: model,
+                  onDay: onDay,
                 ),
               ),
-            ),
-          ),
-          _weekdayHeader(),
-          Expanded(
-            child: Row(
-              children: [
-                for (var index = 0; index < 7; index++)
-                  Expanded(
-                    child: _DayCell(
-                      day: weekStart.add(Duration(days: index)),
-                      inSpan: true,
-                      rowsFor: byDay,
-                      model: model,
-                      onDay: onDay,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -952,35 +943,15 @@ class _OneDay extends StatelessWidget {
     final model = MendingScope.of(context);
     return SizedBox(
       height: extent,
-      child: Column(
-        children: [
-          SizedBox(
-            height: _titleHeight,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  _fullDay(day),
-                  style: const TextStyle(
-                    color: mendingInk,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: _DayCell(
-              day: day,
-              inSpan: true,
-              rowsFor: byDay,
-              model: model,
-              onDay: onDay,
-            ),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(_sidePad, 4, _sidePad, 4),
+        child: _RoundedDay(
+          day: day,
+          label: _fullDay(day),
+          rowsFor: byDay,
+          model: model,
+          onDay: onDay,
+        ),
       ),
     );
   }
@@ -1001,67 +972,87 @@ class _LastThreeDays extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     final start = DateTime(today.year, today.month, today.day);
-    return Column(
-      children: [
-        for (final offset in const [2, 1, 0])
-          Expanded(
-            child: Column(
-              children: [
-                SizedBox(
-                  height: _titleHeight,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        _fullDay(start.subtract(Duration(days: offset))),
-                        style: const TextStyle(
-                          color: mendingInk,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: _DayCell(
-                    day: start.subtract(Duration(days: offset)),
-                    inSpan: true,
-                    rowsFor: byDay,
-                    model: model,
-                    onDay: onDay,
-                  ),
-                ),
-              ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(_sidePad, 4, _sidePad, 4),
+      child: Column(
+        children: [
+          for (final offset in const [2, 1, 0]) ...[
+            if (offset != 2) const SizedBox(height: 6),
+            Expanded(
+              child: _RoundedDay(
+                day: start.subtract(Duration(days: offset)),
+                label: _fullDay(start.subtract(Duration(days: offset))),
+                rowsFor: byDay,
+                model: model,
+                onDay: onDay,
+              ),
             ),
-          ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }
 
-Widget _weekdayHeader() {
-  return SizedBox(
-    height: _weekdayHeight,
-    child: Row(
-      children: [
-        for (final label in _weekdays)
-          Expanded(
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: mendingInk.withValues(alpha: 0.55),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+class _RoundedDay extends StatelessWidget {
+  const _RoundedDay({
+    required this.day,
+    required this.label,
+    required this.rowsFor,
+    required this.model,
+    required this.onDay,
+  });
+
+  final DateTime day;
+  final String label;
+  final Map<String, List<Completion>> rowsFor;
+  final AppModel model;
+  final void Function(DateTime day, List<Completion> rows) onDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = rowsFor[sessionKeyFor(day)] ?? const <Completion>[];
+    final ink = context.mending.ink;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: ValueKey('history-day-${sessionKeyFor(day)}'),
+        borderRadius: BorderRadius.circular(16),
+        onTap: rows.isEmpty ? null : () => onDay(day, rows),
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: ink.withValues(alpha: 0.22)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
+                if (rows.isNotEmpty)
+                  Expanded(
+                    child: _MarkRow(
+                      rows: rows,
+                      colorFor: (row) => _markColor(model, row),
+                    ),
+                  ),
+              ],
             ),
           ),
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+  }
 }
 
 class _DayCell extends StatelessWidget {
@@ -1140,40 +1131,27 @@ class _MarkRow extends StatelessWidget {
         if (count == 0 || width < 2 || height < 2) {
           return const SizedBox.shrink();
         }
-        var bestCols = 1;
-        var bestSide = 0.0;
-        for (var cols = 1; cols <= count; cols++) {
-          final rowCount = (count + cols - 1) ~/ cols;
-          final sideW = (width - gap * (cols - 1)) / cols;
-          final sideH = (height - gap * (rowCount - 1)) / rowCount;
-          final side = math.min(sideW, sideH);
-          if (side > bestSide) {
-            bestSide = side;
-            bestCols = cols;
-          }
-        }
-        final rowCount = (count + bestCols - 1) ~/ bestCols;
-        final side = math.max(1.0, bestSide);
-        final usedW = bestCols * side + gap * (bestCols - 1);
-        final usedH = rowCount * side + gap * (rowCount - 1);
-        final extraW = math.max(0.0, width - usedW);
-        final extraH = math.max(0.0, height - usedH);
-        final gapX = bestCols == 1 ? 0.0 : gap + extraW / (bestCols - 1);
-        final gapY = rowCount == 1 ? 0.0 : gap + extraH / (rowCount - 1);
-        return Padding(
-          padding: EdgeInsets.only(
-            left: bestCols == 1 ? extraW / 2 : 0,
-            top: rowCount == 1 ? extraH / 2 : 0,
-          ),
+        final side = _markSide(width, height, count, gap);
+        final cols = _markCols(width, side, gap);
+        final rowCount = (count + cols - 1) ~/ cols;
+        return Align(
+          alignment: Alignment.topLeft,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var row = 0; row < rowCount; row++) ...[
-                if (row > 0) SizedBox(height: gapY),
+                if (row > 0) const SizedBox(height: gap),
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (var column = 0; column < bestCols; column++) ...[
-                      if (column > 0) SizedBox(width: gapX),
-                      _markAt(row * bestCols + column, side),
+                    for (
+                      var column = 0;
+                      column < cols && row * cols + column < count;
+                      column++
+                    ) ...[
+                      if (column > 0) const SizedBox(width: gap),
+                      _markAt(row * cols + column, side),
                     ],
                   ],
                 ),
@@ -1219,6 +1197,46 @@ DateTime _weekStart(DateTime day) {
   return date.subtract(Duration(days: date.weekday % 7));
 }
 
+String _bandLabel(DateTime day) {
+  final name = _weekdayNames[day.weekday % 7];
+  return '${name.substring(0, 3)} ${day.day}';
+}
+
+int _markCols(double width, double side, double gap) {
+  final cols = ((width + gap) / (side + gap)).floor();
+  return cols < 1 ? 1 : cols;
+}
+
+bool _marksFit(
+  double side,
+  double width,
+  double height,
+  int count,
+  double gap,
+) {
+  if (side > width + 0.1) return false;
+  final cols = _markCols(width, side, gap);
+  final rowCount = (count + cols - 1) ~/ cols;
+  final usedH = rowCount * side + gap * (rowCount - 1);
+  return usedH <= height + 0.5;
+}
+
+/// Base size when the cell has room. Shrink only when that many marks do not fit.
+double _markSide(double width, double height, int count, double gap) {
+  if (_marksFit(_markBase, width, height, count, gap)) return _markBase;
+  var lo = 1.0;
+  var hi = _markBase;
+  for (var i = 0; i < 12; i++) {
+    final mid = (lo + hi) / 2;
+    if (_marksFit(mid, width, height, count, gap)) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
 String _dayTitle(DateTime day) {
   return '${_shortMonths[day.month - 1]} ${day.day}';
 }
@@ -1252,13 +1270,6 @@ const _weekdayNames = [
 
 String _fullDay(DateTime day) {
   return '${_weekdayNames[day.weekday % 7]}, ${_dayTitle(day)}';
-}
-
-String _spanTitle(DateTime start, DateTime end) {
-  if (start.month == end.month) {
-    return '${_monthNames[start.month - 1]} ${start.day}–${end.day}';
-  }
-  return '${_dayTitle(start)} – ${_dayTitle(end)}';
 }
 
 Map<String, List<Completion>> _byDay(List<Completion> rows) {
