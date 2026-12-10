@@ -745,33 +745,30 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       opacity: _picking ? 0.4 : 1,
       child: IgnorePointer(
         ignoring: _picking,
-        child: FloatingPill(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: _AddButton(
-                    buttonKey: const Key('add-routine-slot'),
-                    onPressed: _addExercise,
-                    icon: Icons.add,
-                    label: 'Add exercise',
-                    ink: ink,
-                  ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: _AddButton(
+                  buttonKey: const Key('add-routine-slot'),
+                  onPressed: _addExercise,
+                  icon: Icons.add,
+                  label: 'Add exercise',
+                  ink: ink,
                 ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: _AddButton(
-                    buttonKey: const Key('add-routine-rest'),
-                    onPressed: _addRest,
-                    icon: Icons.bedtime_rounded,
-                    label: 'Add rest',
-                    ink: ink,
-                  ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _AddButton(
+                  buttonKey: const Key('add-routine-rest'),
+                  onPressed: _addRest,
+                  icon: Icons.bedtime_rounded,
+                  label: 'Add rest',
+                  ink: ink,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -955,7 +952,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                 pinned: true,
                 delegate: _PinnedAddRow(
                   height: _addRowHeight(context) + 16,
-                  child: Center(child: _addRow(ink)),
+                  child: _addRow(ink),
                 ),
               ),
             SliverPadding(
@@ -1438,6 +1435,7 @@ class _AddButton extends StatelessWidget {
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 8),
         ),
+        backgroundColor: WidgetStatePropertyAll(context.mending.paper),
         minimumSize: WidgetStatePropertyAll(Size(0, height)),
         maximumSize: WidgetStatePropertyAll(Size(double.infinity, height)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

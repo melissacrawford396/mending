@@ -147,9 +147,10 @@ double heightShare(
 /// A stadium that floats over a list. The fill is mostly the page color, so
 /// the rows show through a little, and the list stays visible on both sides.
 class FloatingPill extends StatelessWidget {
-  const FloatingPill({super.key, required this.child});
+  const FloatingPill({super.key, required this.child, this.outline = true});
 
   final Widget child;
+  final bool outline;
 
   @override
   Widget build(BuildContext context) {
@@ -159,10 +160,12 @@ class FloatingPill extends StatelessWidget {
         maxWidth: MediaQuery.sizeOf(context).width * 0.86,
       ),
       child: Material(
-        color: colors.paper.withValues(alpha: 0.86),
+        color: colors.paper.withValues(alpha: 0.94),
         clipBehavior: Clip.antiAlias,
         shape: StadiumBorder(
-          side: BorderSide(color: colors.ink.withValues(alpha: 0.45)),
+          side: outline
+              ? BorderSide(color: colors.ink.withValues(alpha: 0.45))
+              : BorderSide.none,
         ),
         child: child,
       ),
