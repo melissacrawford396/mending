@@ -133,7 +133,15 @@ class _HomePageState extends State<HomePage> {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final labelSize = 12 * scale;
     var iconSize = 24 * scale;
-    const barHeight = 64.0;
+    final strip = heightShare(
+      context,
+      phoneShare: 0.08,
+      wideShare: 0.04,
+      min: 56,
+      max: 80,
+    );
+    final inset = MediaQuery.paddingOf(context).bottom;
+    final barHeight = (strip - inset).clamp(36.0, strip);
     final iconCap = barHeight - labelSize - 12;
     if (iconSize > iconCap) iconSize = iconCap;
     if (iconSize < 16) iconSize = 16;
@@ -995,8 +1003,17 @@ class _MakeRoutineButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 4),
+    final height = heightShare(
+      context,
+      phoneShare: 0.06,
+      wideShare: 0.03,
+      min: 44,
+      max: 64,
+    );
+    final disc = height * 0.72;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return SizedBox(
+      height: height,
       child: InkWell(
         key: const Key('make-routine'),
         onTap: () async {
@@ -1010,37 +1027,37 @@ class _MakeRoutineButton extends StatelessWidget {
           );
         },
         customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: context.mending.blue,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    Icons.add,
-                    color: context.mending.isDark ? mendingInk : Colors.white,
-                  ),
+        child: Row(
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.mending.blue,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox(
+                width: disc,
+                height: disc,
+                child: Icon(
+                  Icons.add,
+                  size: disc * 0.55,
+                  color: context.mending.isDark ? mendingInk : Colors.white,
                 ),
               ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'Make new routine',
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Make new routine',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: context.mending.ink,
+                  fontSize: (height * 0.30 / scale).clamp(13.0, 22.0),
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

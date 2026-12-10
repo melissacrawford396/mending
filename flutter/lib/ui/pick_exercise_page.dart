@@ -320,7 +320,15 @@ class _PickExercisePageState extends State<PickExercisePage> {
                       onPressed: () =>
                           Navigator.of(context).pop(List<String>.of(_picked)),
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
+                        minimumSize: Size.fromHeight(
+                          heightShare(
+                            context,
+                            phoneShare: 0.06,
+                            wideShare: 0.03,
+                            min: 44,
+                            max: 64,
+                          ),
+                        ),
                         textStyle: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -332,7 +340,15 @@ class _PickExercisePageState extends State<PickExercisePage> {
                       key: const Key('make-routine-from-selection'),
                       onPressed: _makeRoutine,
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
+                        minimumSize: Size.fromHeight(
+                          heightShare(
+                            context,
+                            phoneShare: 0.06,
+                            wideShare: 0.03,
+                            min: 44,
+                            max: 64,
+                          ),
+                        ),
                         textStyle: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -381,8 +397,17 @@ class _AddCustomExerciseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 4),
+    final height = heightShare(
+      context,
+      phoneShare: 0.06,
+      wideShare: 0.03,
+      min: 44,
+      max: 64,
+    );
+    final disc = height * 0.72;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return SizedBox(
+      height: height,
       child: InkWell(
         key: const Key('add-custom-exercise'),
         onTap: () async {
@@ -392,37 +417,37 @@ class _AddCustomExerciseButton extends StatelessWidget {
           if (id != null) onCreated?.call(id);
         },
         customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: context.mending.blue,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    Icons.add,
-                    color: context.mending.isDark ? mendingInk : Colors.white,
-                  ),
+        child: Row(
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.mending.blue,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox(
+                width: disc,
+                height: disc,
+                child: Icon(
+                  Icons.add,
+                  size: disc * 0.55,
+                  color: context.mending.isDark ? mendingInk : Colors.white,
                 ),
               ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'Add Exercise',
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Add Exercise',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: context.mending.ink,
+                  fontSize: (height * 0.30 / scale).clamp(13.0, 22.0),
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

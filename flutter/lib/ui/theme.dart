@@ -123,6 +123,22 @@ ThemeData mendingTheme(MendingColors colors) {
   );
 }
 
+/// A vertical band as a share of the screen height.
+///
+/// Under 600 wide, the band is [phoneShare] of the height. At 600 and wider
+/// it is [wideShare], clamped so a short or tall window stays a control size.
+double heightShare(
+  BuildContext context, {
+  required double phoneShare,
+  required double wideShare,
+  double min = 44,
+  double max = 80,
+}) {
+  final size = MediaQuery.sizeOf(context);
+  if (size.width < 600) return size.height * phoneShare;
+  return (size.height * wideShare).clamp(min, max);
+}
+
 const _months = [
   'Jan',
   'Feb',

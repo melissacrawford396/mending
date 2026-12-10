@@ -1366,7 +1366,13 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
 
 /// The add buttons. The line and the gap above it stay pinned with them.
 double _addRowHeight(BuildContext context) {
-  return MediaQuery.textScalerOf(context).scale(20) + 28;
+  return heightShare(
+    context,
+    phoneShare: 0.06,
+    wideShare: 0.03,
+    min: 44,
+    max: 64,
+  );
 }
 
 class _PinnedAddRow extends SliverPersistentHeaderDelegate {
@@ -1428,7 +1434,9 @@ class _AddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scale = MediaQuery.textScalerOf(context);
+    final height = _addRowHeight(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final font = (height * 0.30 / scale).clamp(13.0, 22.0);
     return OutlinedButton(
       key: buttonKey,
       onPressed: onPressed,
@@ -1436,24 +1444,24 @@ class _AddButton extends StatelessWidget {
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 8),
         ),
-        minimumSize: WidgetStatePropertyAll(Size(0, _addRowHeight(context))),
+        fixedSize: WidgetStatePropertyAll(Size.fromHeight(height)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        textStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: font, fontWeight: FontWeight.w700),
         ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: scale.scale(22)),
+          Icon(icon, size: (height * 0.36).clamp(16.0, 28.0)),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
               label,
               overflow: TextOverflow.fade,
               softWrap: false,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: font, fontWeight: FontWeight.w700),
             ),
           ),
         ],
