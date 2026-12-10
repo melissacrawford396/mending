@@ -450,51 +450,54 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       routeSettings: const RouteSettings(name: slotMenuRouteName),
       backgroundColor: context.mending.paper,
       builder: (sheetContext) {
-        final height = MediaQuery.sizeOf(sheetContext).height * 0.85;
-        return SizedBox(
-          height: height,
-          child: _SlotSheet(
-            routineId: widget.routineId,
-            slotId: slotId,
-            boundsFor: _bounds,
-            onStep: (direction) => _step(slotId, direction),
-            onType: () => _typeValue(slotId),
-            onSide: (side) => unawaited(_setSide(slotId, side)),
-            onTimed: (timed) => unawaited(_setTimed(slotId, timed)),
-            onInfo: (movement) {
-              Navigator.of(sheetContext).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => MovementPage(movement: movement),
-                ),
-              );
-            },
-            onDelete: () async {
-              final model = MendingScope.of(context);
-              final routine = model.findRoutine(widget.routineId);
-              RoutineSlot? slot;
-              if (routine != null) {
-                for (final item in routine.slots) {
-                  if (item.id == slotId) slot = item;
-                }
-              }
-              if (slot == null) return;
-              final message = slot.isRest
-                  ? 'Delete this rest?'
-                  : 'Delete this exercise?';
-              if (!await _askDelete(message: message)) return;
-              if (!sheetContext.mounted || !mounted) return;
-              Navigator.of(sheetContext).pop();
-              setState(() => _selected.remove(slotId));
-              final current = MendingScope.of(
-                context,
-              ).findRoutine(widget.routineId);
-              if (current == null) return;
-              await _commit([
-                for (final item in current.slots)
-                  if (item.id != slotId) item,
-              ]);
-            },
-          ),
+        return LayoutBuilder(
+          builder: (_, constraints) {
+            return SizedBox(
+              height: constraints.maxHeight * 0.60,
+              child: _SlotSheet(
+                routineId: widget.routineId,
+                slotId: slotId,
+                boundsFor: _bounds,
+                onStep: (direction) => _step(slotId, direction),
+                onType: () => _typeValue(slotId),
+                onSide: (side) => unawaited(_setSide(slotId, side)),
+                onTimed: (timed) => unawaited(_setTimed(slotId, timed)),
+                onInfo: (movement) {
+                  Navigator.of(sheetContext).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MovementPage(movement: movement),
+                    ),
+                  );
+                },
+                onDelete: () async {
+                  final model = MendingScope.of(context);
+                  final routine = model.findRoutine(widget.routineId);
+                  RoutineSlot? slot;
+                  if (routine != null) {
+                    for (final item in routine.slots) {
+                      if (item.id == slotId) slot = item;
+                    }
+                  }
+                  if (slot == null) return;
+                  final message = slot.isRest
+                      ? 'Delete this rest?'
+                      : 'Delete this exercise?';
+                  if (!await _askDelete(message: message)) return;
+                  if (!sheetContext.mounted || !mounted) return;
+                  Navigator.of(sheetContext).pop();
+                  setState(() => _selected.remove(slotId));
+                  final current = MendingScope.of(
+                    context,
+                  ).findRoutine(widget.routineId);
+                  if (current == null) return;
+                  await _commit([
+                    for (final item in current.slots)
+                      if (item.id != slotId) item,
+                  ]);
+                },
+              ),
+            );
+          },
         );
       },
     );
@@ -1553,12 +1556,22 @@ class _SlotSheet extends StatelessWidget {
                   onPressed: () => onInfo(movement),
                   style: IconButton.styleFrom(
                     foregroundColor: ink,
-                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
-                    shape: const CircleBorder(),
-                    fixedSize: const Size.square(48),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  icon: const Icon(Icons.info_outline),
+                  icon: const Icon(Icons.info_outline, size: 36),
                 ),
+              IconButton(
+                key: const Key('slot-close'),
+                tooltip: 'Close',
+                onPressed: () => Navigator.of(context).pop(),
+                style: IconButton.styleFrom(
+                  foregroundColor: ink,
+                  side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                  shape: const CircleBorder(),
+                  fixedSize: const Size.square(48),
+                ),
+                icon: const Icon(Icons.close),
+              ),
             ],
           ),
           if (movement != null) ...[

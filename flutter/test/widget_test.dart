@@ -1065,6 +1065,11 @@ void main() {
 
     await tester.tap(find.text('Ankle stretch'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('slot-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('slot-duration')), findsNothing);
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-duration-add')));
     await tester.pump();
     await tester.tapAt(const Offset(8, 8));
@@ -1407,6 +1412,174 @@ void main() {
       find.descendant(of: home, matching: find.text('Main')),
       findsNothing,
     );
+  });
+
+  Future<void> addNamed(AppModel model, List<String> names) async {
+    for (final name in names) {
+      final routine = await model.createRoutine();
+      await model.renameRoutine(routine.id, name);
+    }
+  }
+
+  void expectMoreOnFold(WidgetTester tester, String routineId) {
+    final list = tester.getRect(find.byKey(const Key('home-list')));
+    final row = tester.getRect(find.byKey(Key('routine-$routineId')));
+    final band = tester.getRect(find.byKey(const Key('home-main-peek')));
+    final more = tester.getCenter(find.byKey(const Key('home-main-more')));
+    expect(band.width, closeTo(row.width - 32, 1));
+    expect((more.dx - band.center.dx).abs(), lessThan(2));
+    expect((more.dy - band.bottom).abs(), lessThan(2));
+    expect((more.dx - list.center.dx).abs(), lessThan(24));
+  }
+
+  void expectLessUnderMore(WidgetTester tester) {
+    final list = tester.getRect(find.byKey(const Key('home-list')));
+    final more = tester.getRect(find.byKey(const Key('home-main-more')));
+    final less = tester.getRect(find.byKey(const Key('home-main-less')));
+    expect(less.top, greaterThan(more.bottom - 1));
+    expect(less.left, lessThan(more.left));
+    expect(less.left, lessThan(list.center.dx));
+  }
+
+  testWidgets('main shows five routines and see more reveals the next five', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 2200));
+    await addNamed(model, [for (var i = 1; i <= 6; i++) 'Main $i']);
+    await tester.pump();
+
+    expect(find.text('Main 5'), findsOneWidget);
+    expect(find.text('Main 6'), findsNothing);
+    expect(find.byKey(const Key('home-main-less')), findsNothing);
+    expect(find.byKey(const Key('home-main-peek')), findsOneWidget);
+    expectMoreOnFold(tester, model.routines.first.id);
+
+    await tester.tap(find.byKey(const Key('home-main-more')));
+    await tester.pump();
+    expect(find.text('Main 6'), findsOneWidget);
+    expect(find.byKey(const Key('home-main-peek')), findsNothing);
+    expect(find.byKey(const Key('home-main-more')), findsNothing);
+    expect(find.byKey(const Key('home-main-less')), findsOneWidget);
+    expect(
+      tester.widget(find.byKey(const Key('home-main-less'))),
+      isA<TextButton>(),
+    );
+
+    await tester.tap(find.byKey(const Key('home-main-less')));
+    await tester.pump();
+    expect(find.text('Main 6'), findsNothing);
+    expect(find.byKey(const Key('home-main-peek')), findsOneWidget);
+    expect(find.byKey(const Key('home-main-more')), findsOneWidget);
+    expect(find.byKey(const Key('home-main-less')), findsNothing);
+  });
+
+  testWidgets('each see more reveals the next five main routines', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 2800));
+    await addNamed(model, [for (var i = 1; i <= 11; i++) 'Main $i']);
+    await tester.pump();
+    expect(find.text('Main 5'), findsOneWidget);
+    expect(find.text('Main 6'), findsNothing);
+    expect(find.text('Main 11'), findsNothing);
+    expect(find.byKey(const Key('home-main-peek')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('home-main-more')));
+    await tester.pump();
+    expect(find.text('Main 10'), findsOneWidget);
+    expect(find.text('Main 11'), findsNothing);
+    expect(find.byKey(const Key('home-main-peek')), findsOneWidget);
+    expect(find.byKey(const Key('home-main-more')), findsOneWidget);
+    expect(find.byKey(const Key('home-main-less')), findsOneWidget);
+    expectMoreOnFold(tester, model.routines.first.id);
+    expectLessUnderMore(tester);
+
+    await tester.tap(find.byKey(const Key('home-main-more')));
+    await tester.pump();
+    expect(find.text('Main 11'), findsOneWidget);
+    expect(find.byKey(const Key('home-main-peek')), findsNothing);
+    expect(find.byKey(const Key('home-main-more')), findsNothing);
+    expect(find.byKey(const Key('home-main-less')), findsOneWidget);
+  });
+
+  testWidgets('search hides routines that do not match in every group', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 2200));
+    await addNamed(model, [
+      'Cedar main',
+      'Other main',
+      'Quiet set',
+      'Cedar wait',
+      'Other wait',
+      'Cedar warm',
+      'Other warm',
+      'Cedar cool',
+      'Other cool',
+    ]);
+    final quiet = model.routines.firstWhere(
+      (routine) => routine.name == 'Quiet set',
+    );
+    await model.addExerciseSlot(quiet.id, 'ankle-stretch');
+    for (final name in ['Cedar wait', 'Other wait']) {
+      final routine = model.routines.firstWhere((item) => item.name == name);
+      await model.recordRoutinePlay(routine.id);
+    }
+    for (final entry in {
+      'Cedar warm': RoutineKind.warmup,
+      'Other warm': RoutineKind.warmup,
+      'Cedar cool': RoutineKind.cooldown,
+      'Other cool': RoutineKind.cooldown,
+    }.entries) {
+      final routine = model.routines.firstWhere(
+        (item) => item.name == entry.key,
+      );
+      await model.setRoutineKind(routine.id, entry.value);
+    }
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('home-search')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('home-routine-search')),
+      'cedar',
+    );
+    await tester.pump();
+
+    expect(find.text('Cedar main'), findsOneWidget);
+    expect(find.text('Cedar wait'), findsOneWidget);
+    expect(find.text('Cedar warm'), findsOneWidget);
+    expect(find.text('Cedar cool'), findsOneWidget);
+    expect(find.text('Other main'), findsNothing);
+    expect(find.text('Other wait'), findsNothing);
+    expect(find.text('Other warm'), findsNothing);
+    expect(find.text('Other cool'), findsNothing);
+    expect(find.text('Quiet set'), findsNothing);
+    expect(find.text('Waiting'), findsOneWidget);
+    expect(find.text('Warmup'), findsOneWidget);
+    expect(find.text('Cooldown'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('home-routine-search')),
+      'ankle',
+    );
+    await tester.pump();
+    expect(find.text('Quiet set'), findsOneWidget);
+    expect(find.text('Cedar main'), findsNothing);
+    expect(find.text('Waiting'), findsNothing);
+    expect(find.text('Warmup'), findsNothing);
+    expect(find.text('Cooldown'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('home-routine-search')), '');
+    await tester.pump();
+    expect(find.text('Other main'), findsOneWidget);
+    expect(find.text('Other wait'), findsOneWidget);
+    expect(find.text('Other warm'), findsOneWidget);
+    expect(find.text('Other cool'), findsOneWidget);
+    expect(find.text('Quiet set'), findsOneWidget);
+    expect(find.text('Waiting'), findsOneWidget);
+    expect(find.text('Warmup'), findsOneWidget);
+    expect(find.text('Cooldown'), findsOneWidget);
   });
 
   testWidgets('the add row stays while rounds scroll away', (tester) async {

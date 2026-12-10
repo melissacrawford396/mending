@@ -317,6 +317,9 @@ class _HomeListState extends State<HomeList> {
   _RoutineDrop? _over;
   Offset? _dragGlobal;
   Timer? _edgeScroll;
+  var _mainShown = 5;
+  var _searchOpen = false;
+  final _query = TextEditingController();
 
   @override
   void didChangeDependencies() {
@@ -380,7 +383,15 @@ class _HomeListState extends State<HomeList> {
     }
     _edgeScroll?.cancel();
     _scroll.dispose();
+    _query.dispose();
     super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searchOpen = !_searchOpen;
+      if (!_searchOpen) _query.clear();
+    });
   }
 
   void _trackDrag(Offset global) {
@@ -509,19 +520,107 @@ class _HomeListState extends State<HomeList> {
         ready.add(spot.withArrival(_notice ? _Arrival.notice : _Arrival.grey));
       }
     }
-    int mainKindIndex(int visible) {
-      final mains = [
-        for (final routine in model.routines)
-          if (routine.kind == RoutineKind.main) routine,
-      ];
-      if (visible >= ready.length) return mains.length;
-      final at = mains.indexWhere(
-        (routine) => routine.id == ready[visible].routine.id,
-      );
-      return at < 0 ? mains.length : at;
+    bool matches(Routine routine) {
+      final needle = _query.text.trim().toLowerCase();
+      if (needle.isEmpty) return true;
+      if (routine.name.toLowerCase().contains(needle)) return true;
+      for (final slot in routine.slots) {
+        final id = slot.movementId;
+        if (id == null) continue;
+        final name = model.catalog.find(id)?.name.toLowerCase();
+        if (name != null && name.contains(needle)) return true;
+      }
+      return false;
     }
 
-    int sameIndex(int visible) => visible;
+    final matchedReady = [
+      for (final spot in ready)
+        if (matches(spot.routine)) spot,
+    ];
+    final matchedWaiting = [
+      for (final spot in waiting)
+        if (matches(spot.routine)) spot,
+    ];
+    final matchedWarmups = [
+      for (final spot in warmups)
+        if (matches(spot.routine)) spot,
+    ];
+    final matchedCooldowns = [
+      for (final spot in cooldowns)
+        if (matches(spot.routine)) spot,
+    ];
+    final mainVisible = matchedReady.take(_mainShown).toList();
+    if (_arrivingId != null) {
+      for (final spot in ready) {
+        if (spot.routine.id != _arrivingId) continue;
+        if (mainVisible.any((row) => row.routine.id == spot.routine.id)) {
+          break;
+        }
+        mainVisible.add(spot);
+        break;
+      }
+    }
+
+    int dropIndex({
+      required RoutineKind kind,
+      required List<_RoutineSpot> shown,
+      required List<_RoutineSpot> source,
+      required bool cap,
+      required int visible,
+    }) {
+      final group = [
+        for (final routine in model.routines)
+          if (routine.kind == kind) routine,
+      ];
+      int atId(String id) {
+        final at = group.indexWhere((routine) => routine.id == id);
+        return at < 0 ? group.length : at;
+      }
+
+      if (visible < shown.length) return atId(shown[visible].routine.id);
+      if (cap) {
+        for (final spot in source) {
+          if (!shown.any((row) => row.routine.id == spot.routine.id)) {
+            return atId(spot.routine.id);
+          }
+        }
+        return group.length;
+      }
+      if (shown.isEmpty) return group.length;
+      final at = atId(shown.last.routine.id);
+      return at >= group.length ? group.length : at + 1;
+    }
+
+    int mainKindIndex(int visible) {
+      return dropIndex(
+        kind: RoutineKind.main,
+        shown: mainVisible,
+        source: matchedReady,
+        cap: true,
+        visible: visible,
+      );
+    }
+
+    int warmupIndex(int visible) {
+      return dropIndex(
+        kind: RoutineKind.warmup,
+        shown: matchedWarmups,
+        source: matchedWarmups,
+        cap: false,
+        visible: visible,
+      );
+    }
+
+    int cooldownIndex(int visible) {
+      return dropIndex(
+        kind: RoutineKind.cooldown,
+        shown: matchedCooldowns,
+        source: matchedCooldowns,
+        cap: false,
+        visible: visible,
+      );
+    }
+
     return Stack(
       children: [
         ListView(
@@ -529,14 +628,69 @@ class _HomeListState extends State<HomeList> {
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           children: [
-            Text(
-              'Routines',
-              style: TextStyle(
-                color: ink,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Routines',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('home-search'),
+                  tooltip: 'Search',
+                  onPressed: _toggleSearch,
+                  style: IconButton.styleFrom(
+                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                    shape: const CircleBorder(),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.all(8),
+                    minimumSize: const Size.square(40),
+                  ),
+                  icon: Icon(Icons.search, color: ink, size: 24),
+                ),
+              ],
             ),
+            if (_searchOpen)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.mending.paper,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: ink.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Icon(Icons.search, size: 20, color: ink),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('home-routine-search'),
+                          controller: _query,
+                          autofocus: true,
+                          textInputAction: TextInputAction.search,
+                          onChanged: (_) => setState(() {}),
+                          style: TextStyle(color: ink, fontSize: 16),
+                          decoration: const InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            hintText: 'Search',
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(vertical: 10),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (model.routines.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
@@ -552,13 +706,21 @@ class _HomeListState extends State<HomeList> {
             ..._kindSection(
               kind: RoutineKind.main,
               title: 'Main',
-              spots: ready,
+              spots: mainVisible,
               kindIndex: mainKindIndex,
               checked: (_) => false,
+              footer: _mainFold(
+                onMore: matchedReady.length > _mainShown
+                    ? () => setState(() => _mainShown += 5)
+                    : null,
+                onLess: _mainShown > 5 && matchedReady.length > 5
+                    ? () => setState(() => _mainShown -= 5)
+                    : null,
+              ),
             ),
-            if (waiting.isNotEmpty) ...[
+            if (matchedWaiting.isNotEmpty) ...[
               const _SectionTitle('Waiting', compact: true),
-              for (final spot in waiting)
+              for (final spot in matchedWaiting)
                 _AnimatedRoutine(
                   key: spot.arrival == _Arrival.arriving ? _arrivingKey : null,
                   spot: spot,
@@ -570,8 +732,8 @@ class _HomeListState extends State<HomeList> {
               _kindSection(
                 kind: RoutineKind.warmup,
                 title: 'Warmup',
-                spots: warmups,
-                kindIndex: sameIndex,
+                spots: matchedWarmups,
+                kindIndex: warmupIndex,
                 checked: (spot) => !spot.status.ready,
               ),
               ruleKey: const Key('home-rule-warmup'),
@@ -580,8 +742,8 @@ class _HomeListState extends State<HomeList> {
               _kindSection(
                 kind: RoutineKind.cooldown,
                 title: 'Cooldown',
-                spots: cooldowns,
-                kindIndex: sameIndex,
+                spots: matchedCooldowns,
+                kindIndex: cooldownIndex,
                 checked: (spot) => !spot.status.ready,
               ),
               ruleKey: const Key('home-rule-cooldown'),
@@ -598,6 +760,14 @@ class _HomeListState extends State<HomeList> {
     );
   }
 
+  Widget? _mainFold({
+    required VoidCallback? onMore,
+    required VoidCallback? onLess,
+  }) {
+    if (onMore == null && onLess == null) return null;
+    return _MainFold(onMore: onMore, onLess: onLess);
+  }
+
   List<Widget> _divided(List<Widget> section, {required Key ruleKey}) {
     if (section.isEmpty) return section;
     return [_SectionRule(ruleKey: ruleKey), ...section];
@@ -609,6 +779,7 @@ class _HomeListState extends State<HomeList> {
     required List<_RoutineSpot> spots,
     required int Function(int visible) kindIndex,
     required bool Function(_RoutineSpot spot) checked,
+    Widget? footer,
   }) {
     if (spots.isEmpty && _draggingId == null) return const [];
     return [
@@ -627,6 +798,7 @@ class _HomeListState extends State<HomeList> {
         kindIndex: kindIndex,
         roomy: spots.isEmpty,
       ),
+      if (footer != null) footer,
     ];
   }
 
@@ -936,6 +1108,108 @@ class _HomeInsertBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(2),
         ),
         child: const SizedBox(height: 3),
+      ),
+    );
+  }
+}
+
+class _MainFold extends StatelessWidget {
+  const _MainFold({required this.onMore, required this.onLess});
+
+  final VoidCallback? onMore;
+  final VoidCallback? onLess;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (onMore != null) _GreyFold(onPressed: onMore!),
+        if (onLess != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: TextButton(
+                key: const Key('home-main-less'),
+                onPressed: onLess,
+                style: TextButton.styleFrom(
+                  foregroundColor: ink,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 8,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('See less'),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A grey lip under Main. See more sits on the middle of its bottom edge.
+class _GreyFold extends StatelessWidget {
+  const _GreyFold({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  static const _bandHeight = 48.0;
+  static const _buttonHeight = 40.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SizedBox(
+        height: _bandHeight + _buttonHeight / 2,
+        child: Stack(
+          children: [
+            SizedBox(
+              key: const Key('home-main-peek'),
+              height: _bandHeight,
+              width: double.infinity,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: ink.withValues(alpha: 0.14),
+                  borderRadius: const BorderRadius.only(
+                    bottomLeft: Radius.circular(12),
+                    bottomRight: Radius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: _bandHeight - _buttonHeight / 2,
+              height: _buttonHeight,
+              child: Center(
+                child: SizedBox(
+                  height: _buttonHeight,
+                  child: OutlinedButton(
+                    key: const Key('home-main-more'),
+                    onPressed: onPressed,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ink,
+                      backgroundColor: context.mending.paper,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text('See more'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
