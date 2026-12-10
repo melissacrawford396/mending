@@ -59,6 +59,40 @@ List<MovementType> _matchingNames(List<MovementType> movements, String query) {
   ];
 }
 
+List<Widget> _groupedTiles(
+  BuildContext context,
+  List<MovementType> movements, {
+  required bool active,
+  VoidCallback? onTap,
+}) {
+  final model = MendingScope.of(context);
+  final starred = <MovementType>[];
+  final rest = <MovementType>[];
+  for (final movement in movements) {
+    final exercise = model.findExercise(movement.id);
+    final hidden = exercise?.hidden ?? false;
+    if ((exercise?.starred ?? false) && !hidden) {
+      starred.add(movement);
+    } else {
+      rest.add(movement);
+    }
+  }
+  final tiles = <Widget>[];
+  void addGroup(String title, List<MovementType> rows) {
+    if (rows.isEmpty) return;
+    if (tiles.isNotEmpty) tiles.add(const SizedBox(height: 16));
+    tiles.add(_ListHeading(title));
+    for (var i = 0; i < rows.length; i++) {
+      if (i > 0) tiles.add(const Divider(height: 1));
+      tiles.add(MovementTile(movement: rows[i], active: active, onTap: onTap));
+    }
+  }
+
+  addGroup('Starred Exercises', starred);
+  addGroup('Exercises', rest);
+  return tiles;
+}
+
 List<Widget> _movementSlivers(
   BuildContext context,
   List<MovementType> movements, {
@@ -69,17 +103,34 @@ List<Widget> _movementSlivers(
     if (movements.isEmpty)
       SliverToBoxAdapter(child: _EmptyCopy(empty))
     else
-      SliverList.separated(
-        itemCount: movements.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (context, index) => MovementTile(
-          movement: movements[index],
-          active: true,
-          onTap: onTap,
+      SliverList(
+        delegate: SliverChildListDelegate(
+          _groupedTiles(context, movements, active: true, onTap: onTap),
         ),
       ),
     const SliverPadding(padding: EdgeInsets.only(bottom: 16)),
   ];
+}
+
+class _ListHeading extends StatelessWidget {
+  const _ListHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: context.mending.ink,
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
 }
 
 class _EmptyCopy extends StatelessWidget {
@@ -306,12 +357,11 @@ class _AllMovementsState extends State<_AllMovements> {
                       ? 'No movements yet.'
                       : 'No movements match.',
                 )
-              : ListView.separated(
+              : ListView(
                   padding: const EdgeInsets.only(bottom: 8),
-                  itemCount: movements.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) => MovementTile(
-                    movement: movements[index],
+                  children: _groupedTiles(
+                    context,
+                    movements,
                     active: widget.active,
                   ),
                 ),
@@ -571,12 +621,9 @@ class _AreaList extends StatelessWidget {
               ),
             ),
           )
-        : ListView.separated(
+        : ListView(
             padding: const EdgeInsets.only(bottom: 8),
-            itemCount: movements.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) =>
-                MovementTile(movement: movements[index], active: active),
+            children: _groupedTiles(context, movements, active: active),
           );
 
     return Column(

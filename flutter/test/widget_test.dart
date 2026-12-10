@@ -1071,7 +1071,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.routines.single.slots.single.count, 35);
     expect(find.text('35 s'), findsOneWidget);
-    expect(find.text('Total 35 s'), findsOneWidget);
+    expect(find.text('Time: 35 s'), findsOneWidget);
 
     final name = model.routines.single.name;
     await tester.pageBack();
@@ -1156,8 +1156,7 @@ void main() {
     final time = tester.getRect(find.byKey(Key('routine-ready-$id')));
     final marks = tester.getRect(find.byType(RoutineMarks));
     expect(find.textContaining('Ready in'), findsOneWidget);
-    expect(time.center.dy, closeTo(marks.center.dy, 2));
-    expect(time.right, closeTo(tile.right - 56, 16));
+    expect(time.top, greaterThan(marks.bottom));
     expect(time.left, greaterThan(tile.left));
   });
 
@@ -2332,7 +2331,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('change-body-part')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('body-area-shoulders')));
+    await tester.tap(find.bySemanticsLabel('Shoulders').first);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('body-part-apply')));
     await tester.pumpAndSettle();
     expect(model.findExercise('arch-roll')!.areaOverride, BodyArea.shoulders);
     expect(find.text('Shoulders'), findsWidgets);

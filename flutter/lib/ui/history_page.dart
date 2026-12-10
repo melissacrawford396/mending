@@ -89,29 +89,7 @@ class _HistoryPageState extends State<HistoryPage> {
     setState(() => _showToday = away);
   }
 
-  Future<void> _pickView() async {
-    final choice = await showModalBottomSheet<_HistoryView>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: mendingPaper,
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final view in _HistoryView.values)
-                _choiceTile(
-                  key: Key('history-view-${view.name}'),
-                  title: _viewLabels[view]!,
-                  selected: _view == view,
-                  onTap: () => Navigator.of(context).pop(view),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-    if (choice == null || !mounted) return;
+  void _setView(_HistoryView choice) {
     setState(() {
       _view = choice;
       _showToday = false;
@@ -126,6 +104,11 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     final byDay = _byDay(model.completions);
+    final width = MediaQuery.sizeOf(context).width;
+    final control = width < 600
+        ? (width * 0.05).clamp(20.0, 28.0)
+        : (width * 0.024).clamp(20.0, 28.0);
+    final icon = MediaQuery.textScalerOf(context).scale(control);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -133,13 +116,41 @@ class _HistoryPageState extends State<HistoryPage> {
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
           child: Row(
             children: [
-              TextButton.icon(
+              PopupMenuButton<_HistoryView>(
                 key: const Key('history-mode'),
-                onPressed: _pickView,
-                icon: const Icon(Icons.arrow_drop_down),
-                label: Text(_viewLabels[_view]!),
+                position: PopupMenuPosition.under,
+                initialValue: _view,
+                onSelected: _setView,
+                itemBuilder: (context) => [
+                  for (final view in _HistoryView.values)
+                    PopupMenuItem(
+                      key: Key('history-view-${view.name}'),
+                      value: view,
+                      child: Text(
+                        _viewLabels[view]!,
+                        style: TextStyle(
+                          fontSize: control,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _viewLabels[_view]!,
+                      style: TextStyle(
+                        color: mendingInk,
+                        fontSize: control,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Icon(Icons.arrow_drop_down, color: mendingInk, size: icon),
+                  ],
+                ),
               ),
-              if (_view != _HistoryView.last3 && _showToday)
+              if (_showToday)
                 OutlinedButton(
                   key: const Key('history-today'),
                   onPressed: () {
@@ -153,7 +164,10 @@ class _HistoryPageState extends State<HistoryPage> {
                     foregroundColor: mendingInk,
                     side: BorderSide(color: mendingInk.withValues(alpha: 0.45)),
                     shape: const StadiumBorder(),
-                    visualDensity: VisualDensity.compact,
+                    textStyle: TextStyle(
+                      fontSize: control,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   child: const Text('Today'),
                 ),
@@ -161,20 +175,14 @@ class _HistoryPageState extends State<HistoryPage> {
           ),
         ),
         Expanded(
-          child: _view == _HistoryView.last3
-              ? _LastThreeDays(
-                  today: model.now(),
-                  byDay: byDay,
-                  onDay: _openDay,
-                )
-              : _HistoryCalendar(
-                  key: ValueKey(_view),
-                  view: _view,
-                  today: model.now(),
-                  byDay: byDay,
-                  scroll: _scroll,
-                  onDay: _openDay,
-                ),
+          child: _HistoryCalendar(
+            key: ValueKey(_view),
+            view: _view,
+            today: model.now(),
+            byDay: byDay,
+            scroll: _scroll,
+            onDay: _openDay,
+          ),
         ),
       ],
     );
@@ -186,20 +194,6 @@ class _HistoryPageState extends State<HistoryPage> {
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => HistoryDayPage(day: day)));
   }
-}
-
-Widget _choiceTile({
-  required Key key,
-  required String title,
-  required bool selected,
-  required VoidCallback onTap,
-}) {
-  return ListTile(
-    key: key,
-    title: Text(title),
-    trailing: selected ? const Icon(Icons.check, color: mendingBlue) : null,
-    onTap: onTap,
-  );
 }
 
 /// The sessions on [day]. Each row can be checked, then moved or deleted.
@@ -214,6 +208,7 @@ class HistoryDayPage extends StatefulWidget {
 
 class _HistoryDayPageState extends State<HistoryDayPage> {
   final _selected = <String>{};
+  final _open = <String>{};
   final _undo = <List<Completion>>[];
   final _redo = <List<Completion>>[];
 
@@ -246,10 +241,37 @@ class _HistoryDayPageState extends State<HistoryDayPage> {
     await model.setDayCompletions(_dayKey, next);
   }
 
-  void _toggle(String id) {
+  void _toggleOpen(String movementId) {
     setState(() {
-      if (!_selected.remove(id)) _selected.add(id);
+      if (!_open.remove(movementId)) _open.add(movementId);
     });
+  }
+
+  void _toggleGroup(List<Completion> group) {
+    setState(() {
+      final ids = group.map((row) => row.id).toSet();
+      final all = ids.every(_selected.contains);
+      if (all) {
+        _selected.removeAll(ids);
+      } else {
+        _selected.addAll(ids);
+      }
+    });
+  }
+
+  Future<void> _changeSet(Completion row, int index, int delta) async {
+    final model = MendingScope.of(context);
+    final movement = model.catalog.find(row.movementId);
+    final timed =
+        movement != null &&
+        effectiveTimed(movement, model.findExercise(row.movementId));
+    final step = timed ? holdStepSeconds : 1;
+    final min = timed ? minHoldSeconds : 1;
+    final max = timed ? maxHoldSeconds : maxReps;
+    final next = List<int>.of(row.setReps);
+    if (index < 0 || index >= next.length) return;
+    next[index] = (next[index] + delta * step).clamp(min, max);
+    await model.updateCompletion(row.copyWith(reps: next.first, setReps: next));
   }
 
   Future<void> _deleteSelected(List<Completion> rows) async {
@@ -449,6 +471,18 @@ class _HistoryDayPageState extends State<HistoryDayPage> {
             ],
           ),
           const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+            child: Text(
+              _daySummary(model, rows),
+              key: const Key('history-day-summary'),
+              style: TextStyle(
+                color: ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
           if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
@@ -458,12 +492,15 @@ class _HistoryDayPageState extends State<HistoryDayPage> {
               ),
             )
           else
-            for (final row in rows) ...[
-              _DayCard(
-                row: row,
-                checked: _selected.contains(row.id),
-                onChecked: () => _toggle(row.id),
-                onOpen: () => showHistoryEditor(context, row),
+            for (final group in _exerciseGroups(rows)) ...[
+              _ExerciseGroupTile(
+                rows: group,
+                open: _open.contains(group.first.movementId),
+                checked: group.every((row) => _selected.contains(row.id)),
+                onChecked: () => _toggleGroup(group),
+                onToggle: () => _toggleOpen(group.first.movementId),
+                onChangeSet: _changeSet,
+                onOpen: (row) => showHistoryEditor(context, row),
               ),
               const SizedBox(height: 8),
             ],
@@ -473,25 +510,35 @@ class _HistoryDayPageState extends State<HistoryDayPage> {
   }
 }
 
-class _DayCard extends StatelessWidget {
-  const _DayCard({
-    required this.row,
+class _ExerciseGroupTile extends StatelessWidget {
+  const _ExerciseGroupTile({
+    required this.rows,
+    required this.open,
     required this.checked,
     required this.onChecked,
+    required this.onToggle,
+    required this.onChangeSet,
     required this.onOpen,
   });
 
-  final Completion row;
+  final List<Completion> rows;
+  final bool open;
   final bool checked;
   final VoidCallback onChecked;
-  final VoidCallback onOpen;
+  final VoidCallback onToggle;
+  final void Function(Completion row, int index, int delta) onChangeSet;
+  final ValueChanged<Completion> onOpen;
 
   @override
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     final ink = context.mending.ink;
-    final local = row.completedAt.toLocal();
-    final movement = model.catalog.find(row.movementId);
+    final movementId = rows.first.movementId;
+    final movement = model.catalog.find(movementId);
+    final timed =
+        movement != null &&
+        effectiveTimed(movement, model.findExercise(movementId));
+    final counts = [for (final row in rows) ...row.setReps];
     return Material(
       color: context.mending.surface,
       clipBehavior: Clip.antiAlias,
@@ -499,64 +546,173 @@ class _DayCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: ink.withValues(alpha: 0.35)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Checkbox(
-            key: Key('history-select-${row.id}'),
-            value: checked,
-            onChanged: (_) => onChecked(),
-          ),
-          Expanded(
-            child: InkWell(
-              onTap: onOpen,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
-                child: Row(
+          Row(
+            children: [
+              Checkbox(
+                key: Key('history-select-$movementId'),
+                value: checked,
+                onChanged: (_) => onChecked(),
+              ),
+              HistoryMark(area: _markArea(model, rows.first), size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    HistoryMark(area: _markArea(model, row), size: 22),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _movementName(model, row.movementId),
-                            style: TextStyle(
-                              color: ink,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            _clock(local.hour, local.minute),
-                            style: TextStyle(color: ink, fontSize: 16),
-                          ),
-                          Text(
-                            setsRepsLabel(
-                              row.setReps,
-                              seconds: movement == null
-                                  ? false
-                                  : effectiveTimed(
-                                      movement,
-                                      model.findExercise(row.movementId),
-                                    ),
-                            ),
-                            style: TextStyle(
-                              color: ink.withValues(alpha: 0.72),
-                            ),
-                          ),
-                        ],
+                    Text(
+                      _movementName(model, movementId),
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
                       ),
+                    ),
+                    Text(
+                      setsRepsLabel(counts, seconds: timed),
+                      style: TextStyle(color: ink.withValues(alpha: 0.72)),
                     ),
                   ],
                 ),
               ),
+              IconButton(
+                key: Key('history-expand-$movementId'),
+                tooltip: open ? 'Hide sets' : 'Show sets',
+                onPressed: onToggle,
+                style: IconButton.styleFrom(
+                  side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                  shape: const CircleBorder(),
+                ),
+                icon: Icon(open ? Icons.expand_less : Icons.expand_more),
+              ),
+            ],
+          ),
+          if (open)
+            for (final row in rows)
+              for (var index = 0; index < row.setReps.length; index++)
+                _SetLine(
+                  row: row,
+                  index: index,
+                  timed: timed,
+                  ink: ink,
+                  onChange: (delta) => onChangeSet(row, index, delta),
+                  onOpen: () => onOpen(row),
+                ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SetLine extends StatelessWidget {
+  const _SetLine({
+    required this.row,
+    required this.index,
+    required this.timed,
+    required this.ink,
+    required this.onChange,
+    required this.onOpen,
+  });
+
+  final Completion row;
+  final int index;
+  final bool timed;
+  final Color ink;
+  final ValueChanged<int> onChange;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final local = row.completedAt.toLocal();
+    final count = row.setReps[index];
+    final label = timed ? restLabel(count) : '$count';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 8, 8),
+      child: Row(
+        children: [
+          InkWell(
+            key: Key('history-set-${row.id}-$index'),
+            onTap: onOpen,
+            child: Text(
+              index == 0
+                  ? _clock(local.hour, local.minute)
+                  : 'Set ${index + 1}',
+              style: TextStyle(color: ink, fontSize: 16),
             ),
+          ),
+          const Spacer(),
+          IconButton(
+            key: Key('history-set-remove-${row.id}-$index'),
+            tooltip: 'Less',
+            onPressed: () => onChange(-1),
+            style: IconButton.styleFrom(
+              side: BorderSide(color: ink.withValues(alpha: 0.45)),
+              shape: const CircleBorder(),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: const Icon(Icons.remove),
+          ),
+          SizedBox(
+            width: 64,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          IconButton(
+            key: Key('history-set-add-${row.id}-$index'),
+            tooltip: 'More',
+            onPressed: () => onChange(1),
+            style: IconButton.styleFrom(
+              side: BorderSide(color: ink.withValues(alpha: 0.45)),
+              shape: const CircleBorder(),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: const Icon(Icons.add),
           ),
         ],
       ),
     );
   }
+}
+
+List<List<Completion>> _exerciseGroups(List<Completion> rows) {
+  final order = <String>[];
+  final byId = <String, List<Completion>>{};
+  for (final row in rows) {
+    byId
+        .putIfAbsent(row.movementId, () {
+          order.add(row.movementId);
+          return [];
+        })
+        .add(row);
+  }
+  return [for (final id in order) byId[id]!];
+}
+
+String _daySummary(AppModel model, List<Completion> rows) {
+  var seconds = 0;
+  final ids = <String>{};
+  for (final row in rows) {
+    ids.add(row.movementId);
+    final movement = model.catalog.find(row.movementId);
+    final timed =
+        movement != null &&
+        effectiveTimed(movement, model.findExercise(row.movementId));
+    if (!timed) continue;
+    for (final count in row.setReps) {
+      seconds += count;
+    }
+  }
+  final exercises = ids.length == 1 ? '1 exercise' : '${ids.length} exercises';
+  return '${restLabel(seconds)} · $exercises';
 }
 
 List<Completion> _placeRows(
@@ -633,16 +789,26 @@ class _CircleButton extends StatelessWidget {
   }
 }
 
+/// Shared snap sizes. The scroll view keeps one physics object and reads this.
+class _SnapPlan {
+  double box = 1;
+  double weekGap = 0;
+  int anchorWeekday = DateTime.monday;
+}
+
 /// A finger move and a fling both cover less ground than the default.
+/// Letting go settles on a whole period.
 class _SlowCalendarPhysics extends BouncingScrollPhysics {
-  const _SlowCalendarPhysics({super.parent});
+  _SlowCalendarPhysics(this.plan, {super.parent});
+
+  final _SnapPlan plan;
 
   static const _dragScale = 0.6;
   static const _flingScale = 0.35;
 
   @override
   _SlowCalendarPhysics applyTo(ScrollPhysics? ancestor) {
-    return _SlowCalendarPhysics(parent: buildParent(ancestor));
+    return _SlowCalendarPhysics(plan, parent: buildParent(ancestor));
   }
 
   @override
@@ -650,12 +816,68 @@ class _SlowCalendarPhysics extends BouncingScrollPhysics {
     return super.applyPhysicsToUserOffset(position, offset * _dragScale);
   }
 
+  double _slot(int weekday) =>
+      plan.box + (weekday == DateTime.saturday ? plan.weekGap : 0);
+
+  int _nextWeekday(int weekday) =>
+      weekday == DateTime.sunday ? DateTime.monday : weekday + 1;
+
+  int _prevWeekday(int weekday) =>
+      weekday == DateTime.monday ? DateTime.sunday : weekday - 1;
+
+  /// Scroll offset of the day [delta] days after the anchor.
+  double _top(int delta) {
+    if (delta == 0) return 0;
+    if (delta > 0) {
+      var sum = 0.0;
+      var weekday = plan.anchorWeekday;
+      for (var i = 0; i < delta; i++) {
+        sum += _slot(weekday);
+        weekday = _nextWeekday(weekday);
+      }
+      return sum;
+    }
+    var sum = 0.0;
+    var weekday = plan.anchorWeekday;
+    for (var i = 0; i > delta; i--) {
+      weekday = _prevWeekday(weekday);
+      sum -= _slot(weekday);
+    }
+    return sum;
+  }
+
+  double _nearest(double pixels) {
+    final average = plan.box + plan.weekGap / 7;
+    if (average <= 0) return pixels;
+    var delta = (pixels / average).round();
+    var best = _top(delta);
+    for (var step = -4; step <= 4; step++) {
+      final top = _top(delta + step);
+      if ((top - pixels).abs() < (best - pixels).abs()) best = top;
+    }
+    return best;
+  }
+
   @override
   Simulation? createBallisticSimulation(
     ScrollMetrics position,
     double velocity,
   ) {
-    return super.createBallisticSimulation(position, velocity * _flingScale);
+    final slowed = velocity * _flingScale;
+    final projected = position.pixels + slowed * 0.18;
+    final target = _nearest(projected);
+    final tolerance = toleranceFor(position);
+    if ((target - position.pixels).abs() < tolerance.distance &&
+        slowed.abs() < tolerance.velocity) {
+      return null;
+    }
+    return ScrollSpringSimulation(
+      spring,
+      position.pixels,
+      target,
+      slowed,
+      tolerance: tolerance,
+    );
   }
 
   @override
@@ -665,8 +887,7 @@ class _SlowCalendarPhysics extends BouncingScrollPhysics {
 }
 
 const _sidePad = 12.0;
-const _monthGap = 12.0;
-const _markBase = 16.0;
+const _bandMarkBase = 32.0;
 
 double _titleRow(BuildContext context) {
   return MediaQuery.textScalerOf(context).scale(20) + 16;
@@ -674,13 +895,6 @@ double _titleRow(BuildContext context) {
 
 double _weekdayRow(BuildContext context) {
   return MediaQuery.textScalerOf(context).scale(13) + 10;
-}
-
-/// Six square weeks, sized from the width inside the side padding, plus the
-/// gap before the next month.
-double _monthExtent(double width, double titleHeight, double weekdayHeight) {
-  final cell = (width - _sidePad * 2) / 7;
-  return titleHeight + weekdayHeight + 6 * cell + _monthGap;
 }
 
 class _HistoryCalendar extends StatefulWidget {
@@ -706,18 +920,22 @@ class _HistoryCalendar extends StatefulWidget {
 class _HistoryCalendarState extends State<_HistoryCalendar> {
   static const _nowKey = Key('history-now');
   late var _past = switch (widget.view) {
-    _HistoryView.week => 26,
+    _HistoryView.week => 26 * 7,
+    _HistoryView.last3 => 90,
     _HistoryView.day => 45,
     _ => _pastMonths,
   };
   late var _future = switch (widget.view) {
-    _HistoryView.week => 8,
+    _HistoryView.week => 8 * 7,
+    _HistoryView.last3 => 30,
     _HistoryView.day => 14,
     _ => _futureMonths,
   };
   var _extent = 0.0;
   var _ready = false;
   var _growing = false;
+  final _snap = _SnapPlan();
+  late final _physics = _SlowCalendarPhysics(_snap);
 
   ScrollController get _controller => widget.scroll;
 
@@ -758,15 +976,28 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
         if (width < 7 || height < 7) return const SizedBox.shrink();
-        final titleHeight = _titleRow(context);
-        final weekdayHeight = _weekdayRow(context);
-        _extent = widget.view == _HistoryView.month
-            ? _monthExtent(width, titleHeight, weekdayHeight)
-            : height;
+        final dayBox = height * 0.22;
+        final weekGap = height * 0.05;
+        final anchor = DateTime(
+          widget.today.year,
+          widget.today.month,
+          widget.today.day,
+        );
+        _extent = switch (widget.view) {
+          _HistoryView.week => dayBox,
+          _HistoryView.last3 => height / 3,
+          _ => height,
+        };
+        _snap
+          ..box = _extent
+          ..weekGap = widget.view == _HistoryView.week ? weekGap : 0
+          ..anchorWeekday = widget.view == _HistoryView.last3
+              ? anchor.subtract(const Duration(days: 2)).weekday
+              : anchor.weekday;
         final today = widget.today;
         return CustomScrollView(
           controller: _controller,
-          physics: const _SlowCalendarPhysics(),
+          physics: _physics,
           center: _nowKey,
           slivers: [
             SliverList(
@@ -787,33 +1018,53 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
   }
 
   int get _page => switch (widget.view) {
-    _HistoryView.week => 16,
+    _HistoryView.week => 16 * 7,
+    _HistoryView.last3 => 30,
     _HistoryView.day => 30,
     _ => _monthPage,
   };
 
   Widget _period(DateTime today, int offset) {
-    final shared = (extent: _extent, byDay: widget.byDay, onDay: widget.onDay);
+    final anchor = DateTime(today.year, today.month, today.day);
+    final shared = (byDay: widget.byDay, onDay: widget.onDay, today: today);
     return switch (widget.view) {
-      _HistoryView.week => _WeekGrid(
-        weekStart: _weekStart(today).add(Duration(days: 7 * offset)),
-        extent: shared.extent,
+      _HistoryView.week => _DayBand(
+        day: anchor.add(Duration(days: offset)),
+        today: shared.today,
+        box: _extent,
+        gapAfter:
+            anchor.add(Duration(days: offset)).weekday == DateTime.saturday
+            ? _snap.weekGap
+            : 0,
+        label: _bandLabel(anchor.add(Duration(days: offset))),
+        markBase: _bandMarkBase,
         byDay: shared.byDay,
         onDay: shared.onDay,
       ),
-      _HistoryView.day => _OneDay(
-        day: DateTime(
-          today.year,
-          today.month,
-          today.day,
-        ).add(Duration(days: offset)),
-        extent: shared.extent,
+      _HistoryView.last3 => _DayBand(
+        day: anchor.add(Duration(days: offset - 2)),
+        today: shared.today,
+        box: _extent,
+        gapAfter: 0,
+        label: _fullDay(anchor.add(Duration(days: offset - 2))),
+        markBase: _bandMarkBase,
+        byDay: shared.byDay,
+        onDay: shared.onDay,
+      ),
+      _HistoryView.day => _DayBand(
+        day: anchor.add(Duration(days: offset)),
+        today: shared.today,
+        box: _extent,
+        gapAfter: 0,
+        label: _fullDay(anchor.add(Duration(days: offset))),
+        markBase: _bandMarkBase,
         byDay: shared.byDay,
         onDay: shared.onDay,
       ),
       _ => _MonthGrid(
         month: DateTime(today.year, today.month + offset),
-        extent: shared.extent,
+        today: today,
+        extent: _extent,
         titleHeight: _titleRow(context),
         weekdayHeight: _weekdayRow(context),
         byDay: shared.byDay,
@@ -826,6 +1077,7 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
 class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
     required this.month,
+    required this.today,
     required this.extent,
     required this.titleHeight,
     required this.weekdayHeight,
@@ -834,6 +1086,7 @@ class _MonthGrid extends StatelessWidget {
   });
 
   final DateTime month;
+  final DateTime today;
   final double extent;
   final double titleHeight;
   final double weekdayHeight;
@@ -842,14 +1095,13 @@ class _MonthGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final model = MendingScope.of(context);
     final first = DateTime(month.year, month.month, 1);
     final start = _weekStart(first);
-    final cell = (extent - titleHeight - weekdayHeight - _monthGap) / 6;
+    final dayHeight = (extent - titleHeight - weekdayHeight) / 6;
     return SizedBox(
       height: extent,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(_sidePad, 0, _sidePad, _monthGap),
+        padding: const EdgeInsets.fromLTRB(_sidePad, 0, _sidePad, 0),
         child: Column(
           children: [
             SizedBox(
@@ -871,8 +1123,7 @@ class _MonthGrid extends StatelessWidget {
               child: Row(
                 children: [
                   for (final label in _weekdays)
-                    SizedBox(
-                      width: cell,
+                    Expanded(
                       child: Center(
                         child: Text(
                           label,
@@ -889,20 +1140,18 @@ class _MonthGrid extends StatelessWidget {
             ),
             for (var week = 0; week < 6; week++)
               SizedBox(
-                height: cell,
+                height: dayHeight,
                 child: Row(
                   children: [
                     for (var day = 0; day < 7; day++)
-                      SizedBox(
-                        width: cell,
-                        height: cell,
+                      Expanded(
                         child: _DayCell(
                           day: start.add(Duration(days: week * 7 + day)),
+                          today: today,
                           inSpan:
                               start.add(Duration(days: week * 7 + day)).month ==
                               month.month,
                           rowsFor: byDay,
-                          model: model,
                           onDay: onDay,
                         ),
                       ),
@@ -916,57 +1165,24 @@ class _MonthGrid extends StatelessWidget {
   }
 }
 
-class _WeekGrid extends StatelessWidget {
-  const _WeekGrid({
-    required this.weekStart,
-    required this.extent,
-    required this.byDay,
-    required this.onDay,
-  });
-
-  final DateTime weekStart;
-  final double extent;
-  final Map<String, List<Completion>> byDay;
-  final void Function(DateTime day, List<Completion> rows) onDay;
-
-  @override
-  Widget build(BuildContext context) {
-    final model = MendingScope.of(context);
-    return SizedBox(
-      height: extent,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(_sidePad, 4, _sidePad, 4),
-        child: Column(
-          children: [
-            for (var index = 0; index < 7; index++) ...[
-              if (index > 0) const SizedBox(height: 6),
-              Expanded(
-                child: _RoundedDay(
-                  day: weekStart.add(Duration(days: index)),
-                  label: _bandLabel(weekStart.add(Duration(days: index))),
-                  rowsFor: byDay,
-                  model: model,
-                  onDay: onDay,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OneDay extends StatelessWidget {
-  const _OneDay({
+class _DayBand extends StatelessWidget {
+  const _DayBand({
     required this.day,
-    required this.extent,
+    required this.today,
+    required this.box,
+    required this.gapAfter,
+    required this.label,
+    required this.markBase,
     required this.byDay,
     required this.onDay,
   });
 
   final DateTime day;
-  final double extent;
+  final DateTime today;
+  final double box;
+  final double gapAfter;
+  final String label;
+  final double markBase;
   final Map<String, List<Completion>> byDay;
   final void Function(DateTime day, List<Completion> rows) onDay;
 
@@ -974,52 +1190,39 @@ class _OneDay extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     return SizedBox(
-      height: extent,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(_sidePad, 4, _sidePad, 4),
-        child: _RoundedDay(
-          day: day,
-          label: _fullDay(day),
-          rowsFor: byDay,
-          model: model,
-          onDay: onDay,
-        ),
-      ),
-    );
-  }
-}
-
-class _LastThreeDays extends StatelessWidget {
-  const _LastThreeDays({
-    required this.today,
-    required this.byDay,
-    required this.onDay,
-  });
-
-  final DateTime today;
-  final Map<String, List<Completion>> byDay;
-  final void Function(DateTime day, List<Completion> rows) onDay;
-
-  @override
-  Widget build(BuildContext context) {
-    final model = MendingScope.of(context);
-    final start = DateTime(today.year, today.month, today.day);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(_sidePad, 4, _sidePad, 4),
+      height: box + gapAfter,
+      width: double.infinity,
       child: Column(
         children: [
-          for (final offset in const [2, 1, 0]) ...[
-            if (offset != 2) const SizedBox(height: 6),
-            Expanded(
+          SizedBox(
+            height: box,
+            width: double.infinity,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(_sidePad, 3, _sidePad, 3),
               child: _RoundedDay(
-                day: start.subtract(Duration(days: offset)),
-                label: _fullDay(start.subtract(Duration(days: offset))),
+                day: day,
+                today: today,
+                label: label,
+                markBase: markBase,
                 rowsFor: byDay,
                 model: model,
                 onDay: onDay,
               ),
             ),
-          ],
+          ),
+          if (gapAfter > 0)
+            SizedBox(
+              height: gapAfter,
+              width: double.infinity,
+              child: Align(
+                alignment: Alignment.center,
+                child: Container(
+                  height: 2,
+                  width: double.infinity,
+                  color: mendingInk.withValues(alpha: 0.45),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -1029,14 +1232,18 @@ class _LastThreeDays extends StatelessWidget {
 class _RoundedDay extends StatelessWidget {
   const _RoundedDay({
     required this.day,
+    required this.today,
     required this.label,
+    required this.markBase,
     required this.rowsFor,
     required this.model,
     required this.onDay,
   });
 
   final DateTime day;
+  final DateTime today;
   final String label;
+  final double markBase;
   final Map<String, List<Completion>> rowsFor;
   final AppModel model;
   final void Function(DateTime day, List<Completion> rows) onDay;
@@ -1045,40 +1252,49 @@ class _RoundedDay extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = rowsFor[sessionKeyFor(day)] ?? const <Completion>[];
     final ink = context.mending.ink;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: ValueKey('history-day-${sessionKeyFor(day)}'),
-        borderRadius: BorderRadius.circular(16),
-        onTap: rows.isEmpty ? null : () => onDay(day, rows),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: ink.withValues(alpha: 0.22)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (rows.isNotEmpty)
-                  Expanded(
-                    child: _MarkRow(
-                      rows: rows,
-                      areaFor: (row) => _markArea(model, row),
+    final current = _sameDay(day, today);
+    return SizedBox.expand(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: ValueKey('history-day-${sessionKeyFor(day)}'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: rows.isEmpty ? null : () => onDay(day, rows),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: current ? mendingBlue.withValues(alpha: 0.12) : null,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: current ? mendingBlue : ink.withValues(alpha: 0.22),
+                width: current ? 2 : 1,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-              ],
+                  Expanded(
+                    child: rows.isEmpty
+                        ? const SizedBox.shrink()
+                        : _MarkRow(
+                            rows: rows,
+                            markBase: markBase,
+                            areaFor: (row) => _markArea(model, row),
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1090,16 +1306,16 @@ class _RoundedDay extends StatelessWidget {
 class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.day,
+    required this.today,
     required this.inSpan,
     required this.rowsFor,
-    required this.model,
     required this.onDay,
   });
 
   final DateTime day;
+  final DateTime today;
   final bool inSpan;
   final Map<String, List<Completion>> rowsFor;
-  final AppModel model;
   final void Function(DateTime day, List<Completion> rows) onDay;
 
   @override
@@ -1107,6 +1323,7 @@ class _DayCell extends StatelessWidget {
     final rows = inSpan
         ? (rowsFor[sessionKeyFor(day)] ?? const <Completion>[])
         : const <Completion>[];
+    final current = inSpan && _sameDay(day, today);
     final body = Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Column(
@@ -1114,18 +1331,22 @@ class _DayCell extends StatelessWidget {
           Text(
             '${day.day}',
             style: TextStyle(
-              color: inSpan ? mendingInk : mendingInk.withValues(alpha: 0.28),
+              color: current
+                  ? mendingBlue
+                  : inSpan
+                  ? mendingInk
+                  : mendingInk.withValues(alpha: 0.28),
               fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontWeight: current ? FontWeight.w800 : FontWeight.w600,
             ),
           ),
           if (inSpan)
             Expanded(
               child: rows.isEmpty
                   ? const SizedBox.shrink()
-                  : _MarkRow(
-                      rows: rows,
-                      areaFor: (row) => _markArea(model, row),
+                  : _DayCount(
+                      count: _uniqueExercises(rows),
+                      dayKey: sessionKeyFor(day),
                     ),
             ),
         ],
@@ -1133,7 +1354,11 @@ class _DayCell extends StatelessWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border.all(color: mendingInk.withValues(alpha: 0.08)),
+        color: current ? mendingBlue.withValues(alpha: 0.12) : null,
+        border: Border.all(
+          color: current ? mendingBlue : mendingInk.withValues(alpha: 0.08),
+          width: current ? 1.5 : 1,
+        ),
       ),
       child: inSpan
           ? InkWell(
@@ -1147,9 +1372,14 @@ class _DayCell extends StatelessWidget {
 }
 
 class _MarkRow extends StatelessWidget {
-  const _MarkRow({required this.rows, required this.areaFor});
+  const _MarkRow({
+    required this.rows,
+    required this.markBase,
+    required this.areaFor,
+  });
 
   final List<Completion> rows;
+  final double markBase;
   final BodyArea? Function(Completion row) areaFor;
 
   @override
@@ -1163,7 +1393,7 @@ class _MarkRow extends StatelessWidget {
         if (count == 0 || width < 2 || height < 2) {
           return const SizedBox.shrink();
         }
-        final side = _markSide(width, height, count, gap);
+        final side = _markSide(width, height, count, gap, markBase);
         final cols = _markCols(width, side, gap);
         final rowCount = (count + cols - 1) ~/ cols;
         return Align(
@@ -1206,6 +1436,59 @@ class _MarkRow extends StatelessWidget {
   }
 }
 
+class _DayCount extends StatelessWidget {
+  const _DayCount({required this.count, required this.dayKey});
+
+  final int count;
+  final String dayKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final room = constraints.maxWidth < constraints.maxHeight
+            ? constraints.maxWidth
+            : constraints.maxHeight;
+        final size = room < 36 ? room : 36.0;
+        if (size < 8) return const SizedBox.shrink();
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox.square(
+            key: ValueKey('history-count-$dayKey'),
+            dimension: size,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Theme.of(context).colorScheme.surface,
+                border: Border.all(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    color: mendingInk,
+                    fontSize: size * 0.46,
+                    fontWeight: FontWeight.w800,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+int _uniqueExercises(List<Completion> rows) {
+  return rows.map((row) => row.movementId).toSet().length;
+}
+
 class HistoryMark extends StatelessWidget {
   const HistoryMark({super.key, required this.area, required this.size});
 
@@ -1245,7 +1528,13 @@ DateTime _weekStart(DateTime day) {
 
 String _bandLabel(DateTime day) {
   final name = _weekdayNames[day.weekday % 7];
-  return '${name.substring(0, 3)} ${day.day}';
+  return '${name.substring(0, 3)} ${_dayTitle(day)}';
+}
+
+bool _sameDay(DateTime day, DateTime today) {
+  return day.year == today.year &&
+      day.month == today.month &&
+      day.day == today.day;
 }
 
 int _markCols(double width, double side, double gap) {
@@ -1264,17 +1553,25 @@ bool _marksFit(
   final cols = _markCols(width, side, gap);
   final rowCount = (count + cols - 1) ~/ cols;
   final usedH = rowCount * side + gap * (rowCount - 1);
-  return usedH <= height + 0.5;
+  return usedH <= height;
 }
 
 /// Base size when the cell has room. Shrink only when that many marks do not fit.
-double _markSide(double width, double height, int count, double gap) {
-  if (_marksFit(_markBase, width, height, count, gap)) return _markBase;
+double _markSide(
+  double width,
+  double height,
+  int count,
+  double gap,
+  double base,
+) {
+  final room = height - 1;
+  if (room < 1) return 1;
+  if (_marksFit(base, width, room, count, gap)) return base;
   var lo = 1.0;
-  var hi = _markBase;
+  var hi = base;
   for (var i = 0; i < 12; i++) {
     final mid = (lo + hi) / 2;
-    if (_marksFit(mid, width, height, count, gap)) {
+    if (_marksFit(mid, width, room, count, gap)) {
       lo = mid;
     } else {
       hi = mid;

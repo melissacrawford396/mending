@@ -780,6 +780,14 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       return const Scaffold(body: SizedBox.shrink());
     }
     final ink = context.mending.ink;
+    final total = restLabel(
+      routineDurationSeconds(
+        slots: routine.slots,
+        rounds: routine.sets,
+        movementFor: model.catalog.find,
+        exerciseFor: (movement) => model.findExercise(movement.id),
+      ),
+    );
     final hasExercise = routine.slots.any((slot) => !slot.isRest);
     final picked = [
       for (var i = 0; i < routine.slots.length; i++)
@@ -941,30 +949,47 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                 pinned: true,
                 delegate: _PinnedAddRow(
                   background: context.mending.paper,
-                  height: _addRowHeight(context),
-                  child: _addRow(ink),
+                  height: _addRowHeight(context) + 16,
+                  child: Column(
+                    children: [
+                      _addRow(ink),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: Divider(height: 16, thickness: 1),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  const Divider(height: 16, thickness: 1),
+                  if (_picking) const Divider(height: 16, thickness: 1),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 8),
+                    child: Text.rich(
+                      TextSpan(
+                        text: 'Time: ',
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w400,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: total,
+                            style: TextStyle(color: context.mending.blue),
+                          ),
+                        ],
+                      ),
+                      key: const Key('routine-total'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                   for (var index = 0; index < routine.slots.length; index++)
                     _dragRow(routine, index),
                   _endTarget(routine),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12, bottom: 8),
-                    child: Text(
-                      'Total ${restLabel(routineDurationSeconds(slots: routine.slots, rounds: routine.sets, movementFor: model.catalog.find, exerciseFor: (movement) => model.findExercise(movement.id)))}',
-                      key: const Key('routine-total'),
-                      style: TextStyle(
-                        color: ink,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
                 ]),
               ),
             ),
@@ -1339,7 +1364,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   }
 }
 
-/// The add buttons. The line under them keeps its own small gap.
+/// The add buttons. The line and the gap above it stay pinned with them.
 double _addRowHeight(BuildContext context) {
   return MediaQuery.textScalerOf(context).scale(20) + 28;
 }

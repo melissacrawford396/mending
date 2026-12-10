@@ -1013,7 +1013,7 @@ class _SessionPageState extends State<SessionPage>
     );
   }
 
-  /// Minus and plus sit on the lower sides of the timer, close to the circle.
+  /// Minus and plus sit on the lower sides of the timer, clear of the ring.
   Widget _timerWithNudges({
     required Duration elapsed,
     required double progress,
@@ -1027,31 +1027,45 @@ class _SessionPageState extends State<SessionPage>
         final widthCap = span < 600
             ? span * 0.42
             : (span * 0.16).clamp(120.0, 180.0);
+        // The ring is a 10px stroke centered on the circle edge.
+        const ringOutside = 5.0;
+        const ringGap = 8.0;
 
         double buttonFor(double diameter) {
           final wanted = diameter * 0.5;
           return wanted < 56 ? 56 : wanted;
         }
 
-        // A little of each button tucks under the circle. The rest sticks out.
-        double widthFor(double diameter) =>
-            diameter + buttonFor(diameter) * 0.72 * 2;
+        double sideFor(double diameter) =>
+            ringOutside + ringGap + buttonFor(diameter);
 
-        double heightFor(double diameter) =>
-            diameter + buttonFor(diameter) * 0.35;
+        double widthFor(double diameter) => diameter + sideFor(diameter) * 2;
+
+        double heightFor(double diameter) {
+          final button = buttonFor(diameter);
+          final bottom = diameter * 0.62 + button;
+          final wanted = diameter + button * 0.35;
+          return bottom > wanted ? bottom : wanted;
+        }
 
         var diameter = widthCap;
         if (span > 0 && widthFor(diameter) > span) {
-          final scaled = span / 1.72;
-          final floored = span - 56 * 0.72 * 2;
+          final scaled = (span - (ringOutside + ringGap) * 2) / 2;
+          final floored = span - (ringOutside + ringGap + 56) * 2;
           diameter = buttonFor(scaled) > 56 ? scaled : floored;
         }
         if (heightCap.isFinite &&
             heightCap > 0 &&
             heightFor(diameter) > heightCap) {
-          final scaled = heightCap / 1.175;
-          final floored = heightCap - 56 * 0.35;
-          diameter = buttonFor(scaled) > 56 ? scaled : floored;
+          final half = (heightCap / 1.175);
+          final floored = heightCap - 56;
+          diameter = buttonFor(half) > 56 ? half : floored;
+          if (span > 0 && widthFor(diameter) > span) {
+            final scaled = (span - (ringOutside + ringGap) * 2) / 2;
+            final wideFloor = span - (ringOutside + ringGap + 56) * 2;
+            final fitted = buttonFor(scaled) > 56 ? scaled : wideFloor;
+            if (fitted < diameter) diameter = fitted;
+          }
         }
         if (diameter < 48) diameter = 48;
         final button = buttonFor(diameter);
@@ -1067,7 +1081,7 @@ class _SessionPageState extends State<SessionPage>
               children: [
                 Positioned(
                   top: 0,
-                  left: (width - diameter) / 2,
+                  left: sideFor(diameter),
                   width: diameter,
                   height: diameter,
                   child: _timerCircle(

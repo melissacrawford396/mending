@@ -133,7 +133,8 @@ class _HomePageState extends State<HomePage> {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final labelSize = 12 * scale;
     var iconSize = 24 * scale;
-    final iconCap = 80 - 32 - labelSize;
+    const barHeight = 64.0;
+    final iconCap = barHeight - labelSize - 12;
     if (iconSize > iconCap) iconSize = iconCap;
     if (iconSize < 16) iconSize = 16;
     final ink = context.mending.ink;
@@ -170,6 +171,7 @@ class _HomePageState extends State<HomePage> {
                   context,
                 ).copyWith(textScaler: TextScaler.noScaling),
                 child: NavigationBar(
+                  height: barHeight,
                   selectedIndex: index,
                   labelTextStyle: WidgetStateProperty.resolveWith((states) {
                     final selected = states.contains(WidgetState.selected);
@@ -542,7 +544,6 @@ class _HomeListState extends State<HomeList> {
                 spots: ready,
                 kindIndex: mainKindIndex,
                 checked: (_) => false,
-                tightEnd: waiting.isNotEmpty && _draggingId == null,
               ),
               if (waiting.isNotEmpty) ...[
                 const _SectionTitle('Waiting', compact: true),
@@ -601,7 +602,6 @@ class _HomeListState extends State<HomeList> {
     required List<_RoutineSpot> spots,
     required int Function(int visible) kindIndex,
     required bool Function(_RoutineSpot spot) checked,
-    bool tightEnd = false,
   }) {
     if (spots.isEmpty && _draggingId == null) return const [];
     return [
@@ -619,7 +619,6 @@ class _HomeListState extends State<HomeList> {
         index: spots.length,
         kindIndex: kindIndex,
         roomy: spots.isEmpty,
-        tight: tightEnd,
       ),
     ];
   }
@@ -681,10 +680,10 @@ class _HomeListState extends State<HomeList> {
     required int index,
     required int Function(int visible) kindIndex,
     required bool roomy,
-    bool tight = false,
   }) {
     final hot = _over?.kind == kind && _over?.index == index;
-    final height = tight ? 4.0 : (roomy ? 48.0 : 36.0);
+    // The extra space is only a drop target while a row is moving.
+    final height = _draggingId == null ? 0.0 : (roomy ? 48.0 : 36.0);
     return DragTarget<String>(
       onMove: (_) => _hover(kind, index),
       onAcceptWithDetails: (details) {

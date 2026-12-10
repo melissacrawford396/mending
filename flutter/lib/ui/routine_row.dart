@@ -65,10 +65,7 @@ class RoutineRow extends StatelessWidget {
   }
 }
 
-/// Exercise marks on the left, and the time until ready on the right.
-///
-/// The time can sit on top of the marks. Its background matches the card, so
-/// the words stay readable where they overlap.
+/// Exercise marks, with the time until ready on the line under them.
 class _MarksLine extends StatelessWidget {
   const _MarksLine({
     required this.slots,
@@ -84,39 +81,23 @@ class _MarksLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final marks = RoutineMarks(slots: slots);
     if (waiting == null) return marks;
-    final card = Material.maybeOf(context)?.color ?? context.mending.surface;
-    return SizedBox(
-      width: double.infinity,
-      height: 32,
-      child: Stack(
-        alignment: Alignment.centerLeft,
-        children: [
-          marks,
-          Align(
-            alignment: Alignment.centerRight,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: card,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                child: Text(
-                  waiting!,
-                  key: Key('routine-ready-$waitingId'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: context.mending.ink.withValues(alpha: 0.72),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        marks,
+        const SizedBox(height: 4),
+        Text(
+          waiting!,
+          key: Key('routine-ready-$waitingId'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: context.mending.ink.withValues(alpha: 0.72),
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

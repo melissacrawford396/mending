@@ -9,7 +9,6 @@ import 'package:mending/domain/review_prompt.dart';
 import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
-import 'package:mending/ui/body_area_icon.dart';
 import 'package:mending/ui/history_page.dart';
 
 import 'test_catalog.dart';
@@ -67,14 +66,23 @@ void main() {
     );
     await openHistory(tester);
 
-    expect(find.byType(HistoryMark), findsOneWidget);
-    expect(find.byType(BodyAreaIcon), findsWidgets);
-    expect(tester.getSize(find.byType(HistoryMark)).width, closeTo(16, 0.5));
+    expect(
+      find.byKey(const ValueKey('history-count-2026-11-25')),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('history-day-2026-11-25')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('history-day-zoom')), findsOneWidget);
-    await tester.tap(find.text('Toe flex'));
+    expect(find.text('10 s · 1 exercise'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-expand-toe-flex')));
+    await tester.pump();
+    expect(find.text('1 set · 10 s'), findsOneWidget);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pump();
+    expect(find.text('1 set · 15 s'), findsOneWidget);
+    expect(find.text('15 s · 1 exercise'), findsOneWidget);
+    await tester.tap(find.text('08:00'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Save'), findsOneWidget);
@@ -123,7 +131,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(model.completions, hasLength(1));
     expect(model.deleted, isEmpty);
-    expect(find.byType(HistoryMark), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('history-count-2026-11-25')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('several circles on a day open that day', (tester) async {
@@ -137,13 +148,19 @@ void main() {
     await openHistory(tester);
 
     expect(find.text('November 2026'), findsOneWidget);
-    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('December 2026'), findsNothing);
     expect(find.text('January 2027'), findsNothing);
     final day = tester.getSize(
       find.byKey(const ValueKey('history-day-2026-11-25')),
     );
-    expect(day.height, closeTo(day.width, 1));
-    expect(find.byType(HistoryMark), findsNWidgets(2));
+    expect(day.height, greaterThan(day.width));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('history-count-2026-11-25')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 1600));
     await tester.pump();
     expect(find.text('October 2026'), findsOneWidget);
@@ -189,6 +206,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('history-day-zoom')), findsOneWidget);
     expect(find.text('Nov 25'), findsOneWidget);
+    expect(find.text('20 s · 2 exercises'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-expand-toe-flex')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('history-expand-arch-roll')));
+    await tester.pump();
     expect(find.text('08:00'), findsOneWidget);
     expect(find.text('09:00'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
@@ -221,22 +243,20 @@ void main() {
     );
     await openHistory(tester);
     final day = find.byKey(const ValueKey('history-day-2026-11-25'));
-    final marks = find.descendant(of: day, matching: find.byType(HistoryMark));
-    expect(marks, findsNWidgets(12));
+    final badge = find.descendant(
+      of: day,
+      matching: find.byKey(const ValueKey('history-count-2026-11-25')),
+    );
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('1')),
+      findsOneWidget,
+    );
     final cell = tester.getRect(day);
-    final first = tester.getRect(marks.at(0));
-    expect(first.width, lessThanOrEqualTo(16.5));
-    expect(first.left - cell.left, lessThan(8));
-    var bounds = first;
-    for (var index = 1; index < 12; index++) {
-      final mark = tester.getRect(marks.at(index));
-      expect(mark.width, lessThanOrEqualTo(16.5));
-      bounds = bounds.expandToInclude(mark);
-    }
-    expect(bounds.left, greaterThanOrEqualTo(cell.left - 1));
-    expect(bounds.right, lessThanOrEqualTo(cell.right + 1));
-    expect(bounds.bottom, lessThanOrEqualTo(cell.bottom + 1));
-    expect(first.top - cell.top, greaterThan(cell.bottom - bounds.bottom));
+    final mark = tester.getRect(badge);
+    expect(mark.center.dx, closeTo(cell.center.dx, 8));
+    expect(mark.top, greaterThan(cell.top));
+    expect(mark.bottom, lessThan(cell.bottom));
   });
 
   testWidgets('track saves a feeling for a body part not exercised', (
@@ -278,7 +298,7 @@ void main() {
     await openHistory(tester);
     expect(find.byKey(const Key('history-today')), findsNothing);
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -1600));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('history-today')), findsOneWidget);

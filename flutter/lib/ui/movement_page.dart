@@ -10,7 +10,9 @@ import '../domain/routine.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
+import 'body_figure.dart';
 import 'collapsing_title_bar.dart';
+import 'figure_layout.dart';
 import 'movement_visual_view.dart';
 import 'note.dart';
 import 'routine_edit_page.dart';
@@ -52,26 +54,20 @@ Future<void> _pickBodyPart(
   final current = effectiveArea(movement, exercise);
   final picked = await showDialog<BodyArea>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Body part'),
-      content: SizedBox(
-        width: double.maxFinite,
-        height: MediaQuery.sizeOf(dialogContext).height * 0.5,
-        child: ListView(
-          children: [
-            for (final area in BodyArea.values)
-              ListTile(
-                key: Key('body-area-${area.name}'),
-                title: Text(area.label),
-                trailing: area == current ? const Icon(Icons.check) : null,
-                onTap: () => Navigator.of(dialogContext).pop(area),
-              ),
-          ],
+    builder: (dialogContext) {
+      final size = MediaQuery.sizeOf(dialogContext);
+      return Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        backgroundColor: dialogContext.mending.paper,
+        child: SizedBox(
+          width: size.width,
+          height: size.height * 0.85,
+          child: _BodyPartDialog(initial: current),
         ),
-      ),
-    ),
+      );
+    },
   );
-  if (picked == null) return;
+  if (picked == null || !context.mounted) return;
   await model.setArea(movement, picked);
 }
 
@@ -233,18 +229,23 @@ class MovementPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    BodyAreaIcon(area: area, size: 28),
-                    const SizedBox(width: 8),
-                    Text(
-                      area.label,
-                      style: TextStyle(
-                        color: context.mending.blue,
-                        fontWeight: FontWeight.w800,
+                InkWell(
+                  key: const Key('exercise-area'),
+                  onTap: () =>
+                      _pickBodyPart(context, model, movement, exercise),
+                  child: Row(
+                    children: [
+                      BodyAreaIcon(area: area, size: 28),
+                      const SizedBox(width: 8),
+                      Text(
+                        area.label,
+                        style: TextStyle(
+                          color: context.mending.blue,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 20),
                 Text(
@@ -314,6 +315,126 @@ class MovementPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BodyPartDialog extends StatefulWidget {
+  const _BodyPartDialog({required this.initial});
+
+  final BodyArea initial;
+
+  @override
+  State<_BodyPartDialog> createState() => _BodyPartDialogState();
+}
+
+class _BodyPartDialogState extends State<_BodyPartDialog> {
+  late var _side = _sideFor(widget.initial);
+  BodyArea? _hovered;
+  late var _selected = widget.initial;
+
+  static FigureSide _sideFor(BodyArea area) {
+    if (area == BodyArea.upperBack || area == BodyArea.lowerBack) {
+      return FigureSide.back;
+    }
+    return FigureSide.front;
+  }
+
+  void _choose(BodyArea area) {
+    setState(() => _selected = area);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Body part',
+            style: TextStyle(
+              color: ink,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: BodyFigure(
+              side: _side,
+              hovered: _hovered,
+              selected: _selected,
+              onHover: (area) {
+                if (_hovered == area) return;
+                setState(() => _hovered = area);
+              },
+              onSelected: _choose,
+              besideHeadLeft: _control(BodyArea.wholeBody),
+              besideHeadRight: _control(BodyArea.other),
+              besideFeet: SegmentedButton<FigureSide>(
+                direction: Axis.vertical,
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: FigureSide.front, label: Text('Front')),
+                  ButtonSegment(value: FigureSide.back, label: Text('Back')),
+                ],
+                selected: {_side},
+                onSelectionChanged: (value) {
+                  setState(() {
+                    _side = value.first;
+                    _hovered = null;
+                  });
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: const Key('body-part-cancel'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: ink,
+                    minimumSize: const Size.fromHeight(48),
+                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  key: const Key('body-part-apply'),
+                  onPressed: () => Navigator.of(context).pop(_selected),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Text('Apply'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _control(BodyArea area) {
+    return AreaControl(
+      label: area.label,
+      selected: _selected == area,
+      onHover: (on) => setState(() => _hovered = on ? area : null),
+      onTap: () => _choose(area),
     );
   }
 }
