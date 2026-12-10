@@ -1432,13 +1432,23 @@ void main() {
     expect((more.dx - list.center.dx).abs(), lessThan(24));
   }
 
-  void expectLessUnderMore(WidgetTester tester) {
+  void expectLessOnBand(WidgetTester tester) {
     final list = tester.getRect(find.byKey(const Key('home-list')));
+    final band = tester.getRect(find.byKey(const Key('home-main-peek')));
     final more = tester.getRect(find.byKey(const Key('home-main-more')));
     final less = tester.getRect(find.byKey(const Key('home-main-less')));
-    expect(less.top, greaterThan(more.bottom - 1));
+    expect(less.overlaps(band), isTrue);
     expect(less.left, lessThan(more.left));
+    expect(less.right, lessThanOrEqualTo(more.left + 1));
     expect(less.left, lessThan(list.center.dx));
+  }
+
+  void expectBatchBreak(WidgetTester tester, String routineId, Key key) {
+    final row = tester.getRect(find.byKey(Key('routine-$routineId')));
+    final mark = tester.getRect(find.byKey(key));
+    expect(mark.width, closeTo(row.width * 0.25, 2));
+    expect(mark.height, closeTo(row.height * 0.2, 4));
+    expect((mark.center.dx - row.center.dx).abs(), lessThan(2));
   }
 
   testWidgets('main shows five routines and see more reveals the next five', (
@@ -1459,15 +1469,17 @@ void main() {
     expect(find.text('Main 6'), findsOneWidget);
     expect(find.byKey(const Key('home-main-peek')), findsNothing);
     expect(find.byKey(const Key('home-main-more')), findsNothing);
-    expect(find.byKey(const Key('home-main-less')), findsOneWidget);
-    expect(
-      tester.widget(find.byKey(const Key('home-main-less'))),
-      isA<TextButton>(),
+    expect(find.text('See less'), findsOneWidget);
+    expectBatchBreak(
+      tester,
+      model.routines[4].id,
+      const Key('home-main-break-5'),
     );
 
     await tester.tap(find.byKey(const Key('home-main-less')));
     await tester.pump();
     expect(find.text('Main 6'), findsNothing);
+    expect(find.byKey(const Key('home-main-break-5')), findsNothing);
     expect(find.byKey(const Key('home-main-peek')), findsOneWidget);
     expect(find.byKey(const Key('home-main-more')), findsOneWidget);
     expect(find.byKey(const Key('home-main-less')), findsNothing);
@@ -1491,8 +1503,14 @@ void main() {
     expect(find.byKey(const Key('home-main-peek')), findsOneWidget);
     expect(find.byKey(const Key('home-main-more')), findsOneWidget);
     expect(find.byKey(const Key('home-main-less')), findsOneWidget);
+    expect(find.byKey(const Key('home-main-break-10')), findsNothing);
     expectMoreOnFold(tester, model.routines.first.id);
-    expectLessUnderMore(tester);
+    expectLessOnBand(tester);
+    expectBatchBreak(
+      tester,
+      model.routines[4].id,
+      const Key('home-main-break-5'),
+    );
 
     await tester.tap(find.byKey(const Key('home-main-more')));
     await tester.pump();
@@ -1500,6 +1518,17 @@ void main() {
     expect(find.byKey(const Key('home-main-peek')), findsNothing);
     expect(find.byKey(const Key('home-main-more')), findsNothing);
     expect(find.byKey(const Key('home-main-less')), findsOneWidget);
+    expectBatchBreak(
+      tester,
+      model.routines[9].id,
+      const Key('home-main-break-10'),
+    );
+
+    await tester.tap(find.byKey(const Key('home-main-less')));
+    await tester.pump();
+    expect(find.text('Main 11'), findsNothing);
+    expect(find.byKey(const Key('home-main-break-10')), findsNothing);
+    expect(find.byKey(const Key('home-main-break-5')), findsOneWidget);
   });
 
   testWidgets('search hides routines that do not match in every group', (

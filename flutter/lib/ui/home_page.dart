@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../domain/effective.dart';
@@ -709,6 +710,7 @@ class _HomeListState extends State<HomeList> {
               spots: mainVisible,
               kindIndex: mainKindIndex,
               checked: (_) => false,
+              batchBreaks: true,
               footer: _mainFold(
                 onMore: matchedReady.length > _mainShown
                     ? () => setState(() => _mainShown += 5)
@@ -780,18 +782,31 @@ class _HomeListState extends State<HomeList> {
     required int Function(int visible) kindIndex,
     required bool Function(_RoutineSpot spot) checked,
     Widget? footer,
+    bool batchBreaks = false,
   }) {
     if (spots.isEmpty && _draggingId == null) return const [];
     return [
       _SectionTitle(title),
       for (var i = 0; i < spots.length; i++)
-        _dragRow(
-          spot: spots[i],
-          kind: kind,
-          index: i,
-          kindIndex: kindIndex,
-          checked: checked(spots[i]),
-        ),
+        if (batchBreaks && (i + 1) % 5 == 0 && i + 1 < spots.length)
+          _OpenedBreak(
+            row: _dragRow(
+              spot: spots[i],
+              kind: kind,
+              index: i,
+              kindIndex: kindIndex,
+              checked: checked(spots[i]),
+            ),
+            mark: _BatchMark(key: Key('home-main-break-${i + 1}')),
+          )
+        else
+          _dragRow(
+            spot: spots[i],
+            kind: kind,
+            index: i,
+            kindIndex: kindIndex,
+            checked: checked(spots[i]),
+          ),
       _endTarget(
         kind: kind,
         index: spots.length,
@@ -1121,30 +1136,17 @@ class _MainFold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.mending.ink;
+    final less = onLess == null ? null : _SeeLessTriangle(onPressed: onLess!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (onMore != null) _GreyFold(onPressed: onMore!),
-        if (onLess != null)
+        if (onMore != null) _GreyFold(onPressed: onMore!, less: less),
+        if (onMore == null && less != null)
           Align(
             alignment: Alignment.centerLeft,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: TextButton(
-                key: const Key('home-main-less'),
-                onPressed: onLess,
-                style: TextButton.styleFrom(
-                  foregroundColor: ink,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 8,
-                  ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text('See less'),
-              ),
+              padding: const EdgeInsets.only(left: 16, bottom: 10),
+              child: less,
             ),
           ),
       ],
@@ -1154,11 +1156,12 @@ class _MainFold extends StatelessWidget {
 
 /// A grey lip under Main. See more sits on the middle of its bottom edge.
 class _GreyFold extends StatelessWidget {
-  const _GreyFold({required this.onPressed});
+  const _GreyFold({required this.onPressed, this.less});
 
   final VoidCallback onPressed;
+  final Widget? less;
 
-  static const _bandHeight = 48.0;
+  static const _bandHeight = 32.0;
   static const _buttonHeight = 40.0;
 
   @override
@@ -1169,6 +1172,7 @@ class _GreyFold extends StatelessWidget {
       child: SizedBox(
         height: _bandHeight + _buttonHeight / 2,
         child: Stack(
+          clipBehavior: Clip.none,
           children: [
             SizedBox(
               key: const Key('home-main-peek'),
@@ -1208,11 +1212,172 @@ class _GreyFold extends StatelessWidget {
                 ),
               ),
             ),
+            if (less != null) Positioned(left: 0, top: -4, child: less!),
           ],
         ),
       ),
     );
   }
+}
+
+/// An upward triangle. See less sits along the base.
+class _SeeLessTriangle extends StatelessWidget {
+  const _SeeLessTriangle({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  static const width = 72.0;
+  static const height = 34.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return GestureDetector(
+      key: const Key('home-main-less'),
+      onTap: onPressed,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: CustomPaint(
+          painter: _UpTrianglePainter(ink.withValues(alpha: 0.14)),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 1),
+              child: Text(
+                'See less',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UpTrianglePainter extends CustomPainter {
+  const _UpTrianglePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(size.width / 2, 0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_UpTrianglePainter oldDelegate) {
+    return oldDelegate.color != color;
+  }
+}
+
+/// Puts a short dotted mark under [row]. The mark is a quarter of the row
+/// wide and about a fifth of the row tall.
+class _OpenedBreak extends MultiChildRenderObjectWidget {
+  _OpenedBreak({required Widget row, required Widget mark})
+    : super(children: [row, mark]);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderOpenedBreak();
+  }
+}
+
+class _BreakParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderOpenedBreak extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _BreakParentData> {
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _BreakParentData) {
+      child.parentData = _BreakParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final row = firstChild!;
+    final mark = childAfter(row)!;
+    row.layout(constraints, parentUsesSize: true);
+    final markSize = Size(row.size.width * 0.25, row.size.height * 0.2);
+    mark.layout(BoxConstraints.tight(markSize), parentUsesSize: true);
+    size = constraints.constrain(
+      Size(row.size.width, row.size.height + mark.size.height),
+    );
+    (row.parentData! as _BreakParentData).offset = Offset.zero;
+    (mark.parentData! as _BreakParentData).offset = Offset(
+      (size.width - mark.size.width) / 2,
+      row.size.height,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    var child = firstChild;
+    while (child != null) {
+      final parentData = child.parentData! as _BreakParentData;
+      context.paintChild(child, offset + parentData.offset);
+      child = parentData.nextSibling;
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    var child = lastChild;
+    while (child != null) {
+      final parentData = child.parentData! as _BreakParentData;
+      final transformed = position - parentData.offset;
+      if (child.hitTest(result, position: transformed)) return true;
+      child = parentData.previousSibling;
+    }
+    return false;
+  }
+}
+
+class _BatchMark extends StatelessWidget {
+  const _BatchMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashPainter(context.mending.ink.withValues(alpha: 0.28)),
+    );
+  }
+}
+
+class _DashPainter extends CustomPainter {
+  const _DashPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    const dash = 6.0;
+    const gap = 4.0;
+    final y = size.height / 2;
+    var x = 0.0;
+    while (x < size.width) {
+      final remaining = size.width - x;
+      final width = remaining < dash ? remaining : dash;
+      canvas.drawRect(Rect.fromLTWH(x, y, width, 1), paint);
+      x += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _SectionTitle extends StatelessWidget {

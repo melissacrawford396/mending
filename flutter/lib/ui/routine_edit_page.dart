@@ -1487,7 +1487,7 @@ class _SlotBounds {
   final String label;
 }
 
-/// A short card whose top starts at the tapped row, kept on screen.
+/// A card half the area above the tabs, whose top starts at the tapped row.
 class _AnchoredSlotEditor extends StatelessWidget {
   const _AnchoredSlotEditor({required this.anchorTop, required this.child});
 
@@ -1508,7 +1508,7 @@ class _AnchoredSlotEditor extends StatelessWidget {
         final topLimit = 8.0;
         final bottomLimit = fullHeight - 8;
         final room = bottomLimit - topLimit;
-        final panelHeight = fullHeight * 0.25;
+        final panelHeight = fullHeight * 0.50;
         final height = panelHeight < room ? panelHeight : room;
         var top = anchorTop;
         if (top + height > bottomLimit) top = bottomLimit - height;
@@ -1609,7 +1609,7 @@ class _SlotSheet extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: ink,
-                    fontSize: 16,
+                    fontSize: 20,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1624,7 +1624,7 @@ class _SlotSheet extends StatelessWidget {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
                   ),
-                  icon: const Icon(Icons.info_outline, size: 24),
+                  icon: const Icon(Icons.info_outline, size: 28),
                 ),
               IconButton(
                 key: const Key('slot-close'),
@@ -1634,23 +1634,23 @@ class _SlotSheet extends StatelessWidget {
                   foregroundColor: ink,
                   side: BorderSide(color: ink.withValues(alpha: 0.45)),
                   shape: const CircleBorder(),
-                  fixedSize: const Size.square(32),
+                  fixedSize: const Size.square(36),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: EdgeInsets.zero,
                 ),
-                icon: const Icon(Icons.close, size: 18),
+                icon: const Icon(Icons.close, size: 20),
               ),
             ],
           ),
           if (movement != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Text(
                   'Duration Type:',
                   style: TextStyle(
                     color: ink,
-                    fontSize: 14,
+                    fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1676,16 +1676,16 @@ class _SlotSheet extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Text(
               timed ? 'Hold for a set time' : 'Count each rep',
               style: TextStyle(
                 color: ink.withValues(alpha: 0.72),
-                fontSize: 16,
+                fontSize: 18,
               ),
             ),
           ],
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           GestureDetector(
             key: const Key('slot-duration'),
             onTap: bounds == null ? null : onType,
@@ -1693,12 +1693,12 @@ class _SlotSheet extends StatelessWidget {
               lengthLine,
               style: TextStyle(
                 color: ink,
-                fontSize: 16,
+                fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1722,7 +1722,7 @@ class _SlotSheet extends StatelessWidget {
             ],
           ),
           if (movement?.sided == true && slot != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Row(
               children: [
                 for (final choice in SlotSide.values) ...[
@@ -1732,14 +1732,14 @@ class _SlotSheet extends StatelessWidget {
                       key: Key('slot-side-${choice.name}'),
                       onPressed: () => onSide(choice),
                       style: _outlineStyle(ink).copyWith(
-                        minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+                        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
                         padding: const WidgetStatePropertyAll(
                           EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                         ),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         visualDensity: VisualDensity.compact,
                         textStyle: const WidgetStatePropertyAll(
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                         ),
                         side: WidgetStatePropertyAll(
                           BorderSide(
@@ -1757,22 +1757,22 @@ class _SlotSheet extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             key: const Key('slot-delete'),
             onPressed: onDelete,
             style: _outlineStyle(ink).copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size.fromHeight(36)),
+              minimumSize: const WidgetStatePropertyAll(Size.fromHeight(44)),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
               padding: const WidgetStatePropertyAll(
                 EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               ),
               textStyle: const WidgetStatePropertyAll(
-                TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
-            icon: const Icon(Icons.delete_outline, size: 18),
+            icon: const Icon(Icons.delete_outline, size: 22),
             label: const Text('Delete'),
           ),
         ],
@@ -1811,14 +1811,14 @@ class _DurationTypeButton extends StatelessWidget {
       key: buttonKey,
       onPressed: onPressed,
       style: _outlineStyle(ink).copyWith(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
         textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         side: WidgetStatePropertyAll(
           BorderSide(
@@ -1900,8 +1900,8 @@ class _HoldStepState extends State<_HoldStep> {
         onPointerCancel: (_) => _stop(),
         child: Container(
           key: widget.buttonKey,
-          width: 36,
-          height: 36,
+          width: 48,
+          height: 48,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -1911,7 +1911,7 @@ class _HoldStepState extends State<_HoldStep> {
           ),
           child: Icon(
             widget.icon,
-            size: 18,
+            size: 24,
             color: enabled ? ink : ink.withValues(alpha: 0.3),
           ),
         ),
