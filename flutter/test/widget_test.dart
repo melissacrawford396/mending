@@ -397,7 +397,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('slot-timed')));
+    await tester.tap(find.byKey(const Key('slot-type-reps')));
     await tester.pumpAndSettle();
     expect(find.text('10 reps'), findsWidgets);
 

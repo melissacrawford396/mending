@@ -441,63 +441,59 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     ]);
   }
 
-  Future<void> _openRow(String slotId) async {
-    await showModalBottomSheet<void>(
+  Future<void> _openRow(String slotId, Rect anchor) async {
+    await showGeneralDialog<void>(
       context: context,
       useRootNavigator: false,
-      isScrollControlled: true,
-      showDragHandle: true,
+      barrierDismissible: true,
+      barrierLabel: 'Close',
+      barrierColor: const Color(0x42000000),
       routeSettings: const RouteSettings(name: slotMenuRouteName),
-      backgroundColor: context.mending.paper,
-      builder: (sheetContext) {
-        return LayoutBuilder(
-          builder: (_, constraints) {
-            return SizedBox(
-              height: constraints.maxHeight * 0.60,
-              child: _SlotSheet(
-                routineId: widget.routineId,
-                slotId: slotId,
-                boundsFor: _bounds,
-                onStep: (direction) => _step(slotId, direction),
-                onType: () => _typeValue(slotId),
-                onSide: (side) => unawaited(_setSide(slotId, side)),
-                onTimed: (timed) => unawaited(_setTimed(slotId, timed)),
-                onInfo: (movement) {
-                  Navigator.of(sheetContext).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => MovementPage(movement: movement),
-                    ),
-                  );
-                },
-                onDelete: () async {
-                  final model = MendingScope.of(context);
-                  final routine = model.findRoutine(widget.routineId);
-                  RoutineSlot? slot;
-                  if (routine != null) {
-                    for (final item in routine.slots) {
-                      if (item.id == slotId) slot = item;
-                    }
-                  }
-                  if (slot == null) return;
-                  final message = slot.isRest
-                      ? 'Delete this rest?'
-                      : 'Delete this exercise?';
-                  if (!await _askDelete(message: message)) return;
-                  if (!sheetContext.mounted || !mounted) return;
-                  Navigator.of(sheetContext).pop();
-                  setState(() => _selected.remove(slotId));
-                  final current = MendingScope.of(
-                    context,
-                  ).findRoutine(widget.routineId);
-                  if (current == null) return;
-                  await _commit([
-                    for (final item in current.slots)
-                      if (item.id != slotId) item,
-                  ]);
-                },
-              ),
-            );
-          },
+      pageBuilder: (sheetContext, _, _) {
+        return _AnchoredSlotEditor(
+          anchorTop: anchor.top,
+          child: _SlotSheet(
+            routineId: widget.routineId,
+            slotId: slotId,
+            boundsFor: _bounds,
+            onStep: (direction) => _step(slotId, direction),
+            onType: () => _typeValue(slotId),
+            onSide: (side) => unawaited(_setSide(slotId, side)),
+            onTimed: (timed) => unawaited(_setTimed(slotId, timed)),
+            onInfo: (movement) {
+              Navigator.of(sheetContext).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MovementPage(movement: movement),
+                ),
+              );
+            },
+            onDelete: () async {
+              final model = MendingScope.of(context);
+              final routine = model.findRoutine(widget.routineId);
+              RoutineSlot? slot;
+              if (routine != null) {
+                for (final item in routine.slots) {
+                  if (item.id == slotId) slot = item;
+                }
+              }
+              if (slot == null) return;
+              final message = slot.isRest
+                  ? 'Delete this rest?'
+                  : 'Delete this exercise?';
+              if (!await _askDelete(message: message)) return;
+              if (!sheetContext.mounted || !mounted) return;
+              Navigator.of(sheetContext).pop();
+              setState(() => _selected.remove(slotId));
+              final current = MendingScope.of(
+                context,
+              ).findRoutine(widget.routineId);
+              if (current == null) return;
+              await _commit([
+                for (final item in current.slots)
+                  if (item.id != slotId) item,
+              ]);
+            },
+          ),
         );
       },
     );
@@ -1248,7 +1244,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
           type: MaterialType.transparency,
           borderRadius: BorderRadius.circular(16),
           child: Builder(
-            builder: (_) {
+            builder: (rowContext) {
               return InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: () {
@@ -1256,7 +1252,14 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                     _togglePlayPick(slot.id);
                     return;
                   }
-                  _openRow(slot.id);
+                  final rowBox = rowContext.findRenderObject() as RenderBox;
+                  final navBox =
+                      Navigator.of(rowContext).context.findRenderObject()
+                          as RenderBox;
+                  final origin = navBox.globalToLocal(
+                    rowBox.localToGlobal(Offset.zero),
+                  );
+                  _openRow(slot.id, origin & rowBox.size);
                 },
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 10, 20, 10),
@@ -1484,6 +1487,58 @@ class _SlotBounds {
   final String label;
 }
 
+/// A short card whose top starts at the tapped row, kept on screen.
+class _AnchoredSlotEditor extends StatelessWidget {
+  const _AnchoredSlotEditor({required this.anchorTop, required this.child});
+
+  final double anchorTop;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final media = MediaQuery.sizeOf(context);
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : media.width;
+        final fullHeight = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : media.height;
+        final topLimit = 8.0;
+        final bottomLimit = fullHeight - 8;
+        final room = bottomLimit - topLimit;
+        final panelHeight = fullHeight * 0.25;
+        final height = panelHeight < room ? panelHeight : room;
+        var top = anchorTop;
+        if (top + height > bottomLimit) top = bottomLimit - height;
+        if (top < topLimit) top = topLimit;
+        return SizedBox(
+          width: width,
+          height: fullHeight,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 16,
+                right: 16,
+                top: top,
+                height: height,
+                child: Material(
+                  color: context.mending.paper,
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: child,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _SlotSheet extends StatelessWidget {
   const _SlotSheet({
     required this.routineId,
@@ -1533,18 +1588,28 @@ class _SlotSheet extends StatelessWidget {
         : slot.isRest
         ? 'Rest'
         : movement?.name ?? 'Exercise';
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+    final seconds = bounds?.value;
+    final counting = movement != null && !timed;
+    final lengthLine = seconds == null
+        ? ''
+        : counting
+        ? 'Reps: $seconds reps'
+        : 'Duration: ${_minutesAndSeconds(seconds)}';
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Expanded(
                 child: Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: ink,
-                    fontSize: 28,
+                    fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1557,8 +1622,9 @@ class _SlotSheet extends StatelessWidget {
                   style: IconButton.styleFrom(
                     foregroundColor: ink,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
                   ),
-                  icon: const Icon(Icons.info_outline, size: 36),
+                  icon: const Icon(Icons.info_outline, size: 24),
                 ),
               IconButton(
                 key: const Key('slot-close'),
@@ -1568,49 +1634,71 @@ class _SlotSheet extends StatelessWidget {
                   foregroundColor: ink,
                   side: BorderSide(color: ink.withValues(alpha: 0.45)),
                   shape: const CircleBorder(),
-                  fixedSize: const Size.square(48),
+                  fixedSize: const Size.square(32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: EdgeInsets.zero,
                 ),
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close, size: 18),
               ),
             ],
           ),
           if (movement != null) ...[
-            const SizedBox(height: 16),
-            SwitchListTile(
-              key: const Key('slot-timed'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                'Time',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Text(
+                  'Duration Type:',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _DurationTypeButton(
+                    buttonKey: const Key('slot-type-time'),
+                    label: 'Time',
+                    selected: timed,
+                    ink: ink,
+                    onPressed: () => onTimed(true),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _DurationTypeButton(
+                    buttonKey: const Key('slot-type-reps'),
+                    label: 'Reps',
+                    selected: !timed,
+                    ink: ink,
+                    onPressed: () => onTimed(false),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              timed ? 'Hold for a set time' : 'Count each rep',
+              style: TextStyle(
+                color: ink.withValues(alpha: 0.72),
+                fontSize: 16,
               ),
-              subtitle: Text(
-                timed ? 'Hold for a set time' : 'Count each rep',
-                style: TextStyle(color: ink.withValues(alpha: 0.72)),
-              ),
-              value: timed,
-              onChanged: onTimed,
             ),
           ],
-          const SizedBox(height: 12),
-          Center(
-            child: GestureDetector(
-              key: const Key('slot-duration'),
-              onTap: bounds == null ? null : onType,
-              child: Text(
-                bounds?.label ?? '',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 40,
-                  fontWeight: FontWeight.w800,
-                ),
+          const SizedBox(height: 4),
+          GestureDetector(
+            key: const Key('slot-duration'),
+            onTap: bounds == null ? null : onType,
+            child: Text(
+              lengthLine,
+              style: TextStyle(
+                color: ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1622,7 +1710,7 @@ class _SlotSheet extends StatelessWidget {
                     ? null
                     : () => onStep(-1),
               ),
-              const SizedBox(width: 28),
+              const SizedBox(width: 16),
               _HoldStep(
                 buttonKey: const Key('slot-duration-add'),
                 tooltip: 'More',
@@ -1634,23 +1722,24 @@ class _SlotSheet extends StatelessWidget {
             ],
           ),
           if (movement?.sided == true && slot != null) ...[
-            const SizedBox(height: 28),
+            const SizedBox(height: 6),
             Row(
               children: [
                 for (final choice in SlotSide.values) ...[
-                  if (choice != SlotSide.both) const SizedBox(width: 16),
+                  if (choice != SlotSide.both) const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
                       key: Key('slot-side-${choice.name}'),
                       onPressed: () => onSide(choice),
                       style: _outlineStyle(ink).copyWith(
-                        minimumSize: const WidgetStatePropertyAll(Size(0, 64)),
+                        minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                         padding: const WidgetStatePropertyAll(
-                          EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+                          EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                         ),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
                         textStyle: const WidgetStatePropertyAll(
-                          TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                         ),
                         side: WidgetStatePropertyAll(
                           BorderSide(
@@ -1668,18 +1757,79 @@ class _SlotSheet extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: 32),
+          const SizedBox(height: 6),
           OutlinedButton.icon(
             key: const Key('slot-delete'),
             onPressed: onDelete,
             style: _outlineStyle(ink).copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size.fromHeight(52)),
+              minimumSize: const WidgetStatePropertyAll(Size.fromHeight(36)),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ),
+              textStyle: const WidgetStatePropertyAll(
+                TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
             ),
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(Icons.delete_outline, size: 18),
             label: const Text('Delete'),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "0 mins, 45 secs" or "1 min, 30 secs".
+String _minutesAndSeconds(int seconds) {
+  final minutes = seconds ~/ 60;
+  final rest = seconds % 60;
+  final minLabel = minutes == 1 ? '1 min' : '$minutes mins';
+  final secLabel = rest == 1 ? '1 sec' : '$rest secs';
+  return '$minLabel, $secLabel';
+}
+
+class _DurationTypeButton extends StatelessWidget {
+  const _DurationTypeButton({
+    required this.buttonKey,
+    required this.label,
+    required this.selected,
+    required this.ink,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final bool selected;
+  final Color ink;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      key: buttonKey,
+      onPressed: onPressed,
+      style: _outlineStyle(ink).copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        ),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        side: WidgetStatePropertyAll(
+          BorderSide(
+            color: selected
+                ? context.mending.blue
+                : ink.withValues(alpha: 0.45),
+            width: selected ? 2 : 1,
+          ),
+        ),
+      ),
+      child: Text(label, maxLines: 1, softWrap: false),
     );
   }
 }
@@ -1750,8 +1900,8 @@ class _HoldStepState extends State<_HoldStep> {
         onPointerCancel: (_) => _stop(),
         child: Container(
           key: widget.buttonKey,
-          width: 64,
-          height: 64,
+          width: 36,
+          height: 36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -1761,7 +1911,7 @@ class _HoldStepState extends State<_HoldStep> {
           ),
           child: Icon(
             widget.icon,
-            size: 32,
+            size: 18,
             color: enabled ? ink : ink.withValues(alpha: 0.3),
           ),
         ),
