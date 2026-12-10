@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../domain/effective.dart';
+import '../domain/tab_icon_size.dart';
 import '../domain/readiness.dart';
 import '../domain/routine.dart';
 import '../state/mending_scope.dart';
@@ -130,21 +131,22 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    final labelSize = 12 * scale;
-    var iconSize = 24 * scale;
-    final strip = heightShare(
+    final model = MendingScope.of(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final labelSize = 12 * textScale;
+    final iconSize = tabIconBase * tabIconScales[model.tabIconSize];
+    final systemGap = MediaQuery.viewPaddingOf(context).bottom;
+    final gap = systemGap > matchedBottomGap ? systemGap : matchedBottomGap;
+    final share = heightShare(
       context,
-      phoneShare: 0.08,
-      wideShare: 0.04,
+      phoneShare: 0.10,
+      wideShare: 0.05,
       min: 56,
       max: 80,
     );
-    final inset = MediaQuery.paddingOf(context).bottom;
-    final barHeight = (strip - inset).clamp(36.0, strip);
-    final iconCap = barHeight - labelSize - 12;
-    if (iconSize > iconCap) iconSize = iconCap;
-    if (iconSize < 16) iconSize = 16;
+    final group = iconSize + labelSize + 8;
+    var barHeight = share > group ? share : group;
+    if (barHeight < gap) barHeight = gap;
     final ink = context.mending.ink;
     final blue = context.mending.blue;
     Widget tabIcon(IconData icon) => Icon(icon, size: iconSize);
@@ -175,9 +177,12 @@ class _HomePageState extends State<HomePage> {
         bottomNavigationBar: _hideBar[index]
             ? null
             : MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: TextScaler.noScaling),
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.noScaling,
+                  padding: MediaQuery.paddingOf(
+                    context,
+                  ).copyWith(top: 0, bottom: 0),
+                ),
                 child: NavigationBar(
                   height: barHeight,
                   selectedIndex: index,
@@ -517,83 +522,77 @@ class _HomeListState extends State<HomeList> {
     }
 
     int sameIndex(int visible) => visible;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Stack(
       children: [
-        Expanded(
-          child: ListView(
-            key: const Key('home-list'),
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-            children: [
-              Text(
-                'Routines',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
+        ListView(
+          key: const Key('home-list'),
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          children: [
+            Text(
+              'Routines',
+              style: TextStyle(
+                color: ink,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
               ),
-              if (model.routines.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-                  child: Text(
-                    'No routines yet.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: ink.withValues(alpha: 0.7),
-                      fontSize: 16,
-                    ),
+            ),
+            if (model.routines.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+                child: Text(
+                  'No routines yet.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: ink.withValues(alpha: 0.7),
+                    fontSize: 16,
                   ),
                 ),
-              ..._kindSection(
-                kind: RoutineKind.main,
-                title: 'Main',
-                spots: ready,
-                kindIndex: mainKindIndex,
-                checked: (_) => false,
               ),
-              if (waiting.isNotEmpty) ...[
-                const _SectionTitle('Waiting', compact: true),
-                for (final spot in waiting)
-                  _AnimatedRoutine(
-                    key: spot.arrival == _Arrival.arriving
-                        ? _arrivingKey
-                        : null,
-                    spot: spot,
-                    onTap: () => _open(spot.routine),
-                    checked: true,
-                  ),
-              ],
-              ..._divided(
-                _kindSection(
-                  kind: RoutineKind.warmup,
-                  title: 'Warmup',
-                  spots: warmups,
-                  kindIndex: sameIndex,
-                  checked: (spot) => !spot.status.ready,
+            ..._kindSection(
+              kind: RoutineKind.main,
+              title: 'Main',
+              spots: ready,
+              kindIndex: mainKindIndex,
+              checked: (_) => false,
+            ),
+            if (waiting.isNotEmpty) ...[
+              const _SectionTitle('Waiting', compact: true),
+              for (final spot in waiting)
+                _AnimatedRoutine(
+                  key: spot.arrival == _Arrival.arriving ? _arrivingKey : null,
+                  spot: spot,
+                  onTap: () => _open(spot.routine),
+                  checked: true,
                 ),
-                ruleKey: const Key('home-rule-warmup'),
-              ),
-              ..._divided(
-                _kindSection(
-                  kind: RoutineKind.cooldown,
-                  title: 'Cooldown',
-                  spots: cooldowns,
-                  kindIndex: sameIndex,
-                  checked: (spot) => !spot.status.ready,
-                ),
-                ruleKey: const Key('home-rule-cooldown'),
-              ),
             ],
-          ),
+            ..._divided(
+              _kindSection(
+                kind: RoutineKind.warmup,
+                title: 'Warmup',
+                spots: warmups,
+                kindIndex: sameIndex,
+                checked: (spot) => !spot.status.ready,
+              ),
+              ruleKey: const Key('home-rule-warmup'),
+            ),
+            ..._divided(
+              _kindSection(
+                kind: RoutineKind.cooldown,
+                title: 'Cooldown',
+                spots: cooldowns,
+                kindIndex: sameIndex,
+                checked: (spot) => !spot.status.ready,
+              ),
+              ruleKey: const Key('home-rule-cooldown'),
+            ),
+          ],
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(8, 4, 16, 8),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: _MakeRoutineButton(),
-          ),
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 8,
+          child: Center(child: _MakeRoutineButton()),
         ),
       ],
     );
@@ -1014,50 +1013,56 @@ class _MakeRoutineButton extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return SizedBox(
       height: height,
-      child: InkWell(
-        key: const Key('make-routine'),
-        onTap: () async {
-          final model = MendingScope.of(context);
-          final routine = await model.createRoutine();
-          if (!context.mounted) return;
-          await Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => RoutineEditPage(routineId: routine.id),
-            ),
-          );
-        },
-        customBorder: const StadiumBorder(),
-        child: Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: context.mending.blue,
-                shape: BoxShape.circle,
+      child: FloatingPill(
+        child: InkWell(
+          key: const Key('make-routine'),
+          onTap: () async {
+            final model = MendingScope.of(context);
+            final routine = await model.createRoutine();
+            if (!context.mounted) return;
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => RoutineEditPage(routineId: routine.id),
               ),
-              child: SizedBox(
-                width: disc,
-                height: disc,
-                child: Icon(
-                  Icons.add,
-                  size: disc * 0.55,
-                  color: context.mending.isDark ? mendingInk : Colors.white,
+            );
+          },
+          customBorder: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.mending.blue,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox(
+                    width: disc,
+                    height: disc,
+                    child: Icon(
+                      Icons.add,
+                      size: disc * 0.55,
+                      color: context.mending.isDark ? mendingInk : Colors.white,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'Make new routine',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: context.mending.ink,
-                  fontSize: (height * 0.30 / scale).clamp(13.0, 22.0),
-                  fontWeight: FontWeight.w700,
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Make new routine',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: context.mending.ink,
+                      fontSize: (height * 0.30 / scale).clamp(13.0, 22.0),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

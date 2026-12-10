@@ -15,6 +15,7 @@ import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart' as prompt;
 import '../domain/review_row.dart';
 import '../domain/routine.dart';
+import '../domain/tab_icon_size.dart';
 import '../domain/text_size.dart';
 
 class AppModel extends ChangeNotifier {
@@ -48,6 +49,7 @@ class AppModel extends ChangeNotifier {
   var use24Hour = true;
   var darkMode = false;
   var textSize = defaultTextSize;
+  var tabIconSize = defaultTabIconSize;
   var alert = AlertMode.vibrate;
   var alertSound = '';
   var alertSoundTitle = 'Default';
@@ -83,6 +85,7 @@ class AppModel extends ChangeNotifier {
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
     textSize = data.textSize;
+    tabIconSize = data.tabIconSize;
     alert = data.alert;
     alertSound = data.alertSound;
     alertSoundTitle = data.alertSoundTitle;
@@ -207,6 +210,9 @@ class AppModel extends ChangeNotifier {
   Future<void> setTextSize(int value) =>
       _saveSettings(textSize: clampTextSize(value));
 
+  Future<void> setTabIconSize(int value) =>
+      _saveSettings(tabIconSize: clampTabIconSize(value));
+
   Future<void> setAlert(AlertMode value) => _saveSettings(alert: value);
 
   Future<void> cycleAlert() => setAlert(alert.next);
@@ -253,6 +259,7 @@ class AppModel extends ChangeNotifier {
     bool? use24Hour,
     bool? darkMode,
     int? textSize,
+    int? tabIconSize,
     AlertMode? alert,
     String? alertSound,
     String? alertSoundTitle,
@@ -264,6 +271,7 @@ class AppModel extends ChangeNotifier {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
     this.textSize = textSize ?? this.textSize;
+    this.tabIconSize = tabIconSize ?? this.tabIconSize;
     this.alert = alert ?? this.alert;
     this.alertSound = alertSound ?? this.alertSound;
     this.alertSoundTitle = alertSoundTitle ?? this.alertSoundTitle;
@@ -275,6 +283,7 @@ class AppModel extends ChangeNotifier {
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
       textSize: this.textSize,
+      tabIconSize: this.tabIconSize,
       alert: this.alert,
       alertSound: this.alertSound,
       alertSoundTitle: this.alertSoundTitle,

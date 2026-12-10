@@ -745,28 +745,34 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       opacity: _picking ? 0.4 : 1,
       child: IgnorePointer(
         ignoring: _picking,
-        child: Row(
-          children: [
-            Expanded(
-              child: _AddButton(
-                buttonKey: const Key('add-routine-slot'),
-                onPressed: _addExercise,
-                icon: Icons.add,
-                label: 'Add exercise',
-                ink: ink,
-              ),
+        child: FloatingPill(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: _AddButton(
+                    buttonKey: const Key('add-routine-slot'),
+                    onPressed: _addExercise,
+                    icon: Icons.add,
+                    label: 'Add exercise',
+                    ink: ink,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: _AddButton(
+                    buttonKey: const Key('add-routine-rest'),
+                    onPressed: _addRest,
+                    icon: Icons.bedtime_rounded,
+                    label: 'Add rest',
+                    ink: ink,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _AddButton(
-                buttonKey: const Key('add-routine-rest'),
-                onPressed: _addRest,
-                icon: Icons.bedtime_rounded,
-                label: 'Add rest',
-                ink: ink,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -948,17 +954,8 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _PinnedAddRow(
-                  background: context.mending.paper,
                   height: _addRowHeight(context) + 16,
-                  child: Column(
-                    children: [
-                      _addRow(ink),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8),
-                        child: Divider(height: 16, thickness: 1),
-                      ),
-                    ],
-                  ),
+                  child: Center(child: _addRow(ink)),
                 ),
               ),
             SliverPadding(
@@ -1364,7 +1361,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   }
 }
 
-/// The add buttons. The line and the gap above it stay pinned with them.
+/// Height of the add buttons inside the floating pill.
 double _addRowHeight(BuildContext context) {
   return heightShare(
     context,
@@ -1376,13 +1373,10 @@ double _addRowHeight(BuildContext context) {
 }
 
 class _PinnedAddRow extends SliverPersistentHeaderDelegate {
-  _PinnedAddRow({
-    required this.background,
-    required this.height,
-    required this.child,
-  });
+  _PinnedAddRow({this.background, required this.height, required this.child});
 
-  final Color background;
+  /// Painted across the row. Null leaves the list visible beside the child.
+  final Color? background;
   final double height;
   final Widget child;
 
@@ -1398,16 +1392,16 @@ class _PinnedAddRow extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return ColoredBox(
-      color: background,
-      child: SizedBox(
-        height: height,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: child,
-        ),
+    final body = SizedBox(
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: child,
       ),
     );
+    final color = background;
+    if (color == null) return body;
+    return ColoredBox(color: color, child: body);
   }
 
   @override
@@ -1444,7 +1438,8 @@ class _AddButton extends StatelessWidget {
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 8),
         ),
-        fixedSize: WidgetStatePropertyAll(Size.fromHeight(height)),
+        minimumSize: WidgetStatePropertyAll(Size(0, height)),
+        maximumSize: WidgetStatePropertyAll(Size(double.infinity, height)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
         textStyle: WidgetStatePropertyAll(
@@ -1452,6 +1447,7 @@ class _AddButton extends StatelessWidget {
         ),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, size: (height * 0.36).clamp(16.0, 28.0)),
@@ -1459,7 +1455,8 @@ class _AddButton extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              overflow: TextOverflow.fade,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               softWrap: false,
               style: TextStyle(fontSize: font, fontWeight: FontWeight.w700),
             ),

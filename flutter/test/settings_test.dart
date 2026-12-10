@@ -4,6 +4,7 @@ import 'package:mending/data/store.dart';
 import 'package:mending/domain/alert_mode.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/data_export.dart';
+import 'package:mending/domain/tab_icon_size.dart';
 import 'package:mending/domain/text_size.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/main.dart';
@@ -120,6 +121,7 @@ void main() {
       expect(fresh.use24Hour, isTrue);
       expect(fresh.darkMode, isFalse);
       expect(fresh.textSize, defaultTextSize);
+      expect(fresh.tabIconSize, defaultTabIconSize);
       expect(fresh.alert, AlertMode.vibrate);
       expect(fresh.alertSound, isEmpty);
       expect(
@@ -146,6 +148,7 @@ void main() {
       await model.setUse24Hour(false);
       await model.setDarkMode(true);
       await model.setTextSize(textSizeScales.length - 1);
+      await model.setTabIconSize(tabIconScales.length - 1);
       await model.setAlert(AlertMode.off);
       await model.setExerciseTimer(false);
       await model.setTimerLockScreen(false);
@@ -160,6 +163,7 @@ void main() {
       expect(again.use24Hour, isFalse);
       expect(again.darkMode, isTrue);
       expect(again.textSize, textSizeScales.length - 1);
+      expect(again.tabIconSize, tabIconScales.length - 1);
       expect(again.alert, AlertMode.off);
       expect(again.exerciseTimer, isFalse);
       expect(again.timerLockScreen, isFalse);
@@ -279,6 +283,7 @@ void main() {
     await tester.tap(find.byKey(const Key('text-size-smaller')));
     await tester.pumpAndSettle();
     expect(sizeLabel(), 'Default');
+    expect(find.text('Tab icons'), findsNothing);
 
     await tester.tap(find.byKey(const Key('menu-notifications')));
     await tester.pumpAndSettle();
