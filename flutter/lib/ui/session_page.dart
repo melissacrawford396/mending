@@ -145,7 +145,7 @@ List<SessionPlanStep> routinePlaySteps({
       final movement = movementFor(slot.movementId!);
       if (movement == null) continue;
       final exercise = exerciseFor(movement);
-      final timed = effectiveTimed(movement, exercise);
+      final timed = slot.timed ?? effectiveTimed(movement, exercise);
       final raw = slot.count ?? effectiveReps(movement, exercise);
       final reps = timed
           ? raw.clamp(minHoldSeconds, maxHoldSeconds)
@@ -168,6 +168,32 @@ List<SessionPlanStep> routinePlaySteps({
     }
   }
   return steps;
+}
+
+/// Seconds a full play takes. Rests and holds count. Reps do not.
+/// Both sides count twice. [rounds] multiplies the whole list.
+int routineDurationSeconds({
+  required List<RoutineSlot> slots,
+  required int rounds,
+  required MovementType? Function(String id) movementFor,
+  required MyExercise? Function(MovementType movement) exerciseFor,
+}) {
+  var seconds = 0;
+  for (final slot in slots) {
+    if (slot.isRest) {
+      seconds += slot.restSeconds;
+      continue;
+    }
+    final movement = movementFor(slot.movementId!);
+    if (movement == null) continue;
+    final exercise = exerciseFor(movement);
+    if (!(slot.timed ?? effectiveTimed(movement, exercise))) continue;
+    final raw = slot.count ?? effectiveReps(movement, exercise);
+    final hold = raw.clamp(minHoldSeconds, maxHoldSeconds);
+    seconds += hold * slotPages(movement, slot.side).length;
+  }
+  final count = rounds < 1 ? 1 : rounds;
+  return seconds * count;
 }
 
 /// Walks exercise and rest steps. Previous and Next keep each step's clock.
@@ -885,18 +911,15 @@ class _SessionPageState extends State<SessionPage>
           const SizedBox(height: 8),
           Flexible(
             flex: 4,
-            child: _timerCircle(
+            child: _timerWithNudges(
               elapsed: elapsed,
               progress: progress,
-              clockKey: const Key('set-elapsed'),
-              phoneShare: 0.42,
-              wideShare: 0.16,
-              wideMin: 120,
-              wideMax: 180,
+              canRemove: step.reps > 0,
+              canAdd: step.reps < _countMax,
             ),
           ),
-          const SizedBox(height: 16),
-          _targetRow(step),
+          const SizedBox(height: 12),
+          _targetLabel(step),
           const SizedBox(height: 16),
           Expanded(
             flex: 5,
@@ -975,39 +998,110 @@ class _SessionPageState extends State<SessionPage>
     );
   }
 
-  Widget _targetRow(_LiveStep step) {
+  Widget _targetLabel(_LiveStep step) {
     final aim = step.timed ? _clock(step.reps) : '${step.reps}';
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              'Target $aim',
-              key: const Key('session-target'),
-              style: TextStyle(
-                color: context.mending.ink,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+    return Text(
+      'Target $aim',
+      key: const Key('session-target'),
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: context.mending.ink,
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
+
+  /// Minus and plus sit on the lower sides of the timer, close to the circle.
+  Widget _timerWithNudges({
+    required Duration elapsed,
+    required double progress,
+    required bool canRemove,
+    required bool canAdd,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final span = constraints.maxWidth;
+        final heightCap = constraints.maxHeight;
+        final widthCap = span < 600
+            ? span * 0.42
+            : (span * 0.16).clamp(120.0, 180.0);
+
+        double buttonFor(double diameter) {
+          final wanted = diameter * 0.5;
+          return wanted < 56 ? 56 : wanted;
+        }
+
+        // A little of each button tucks under the circle. The rest sticks out.
+        double widthFor(double diameter) =>
+            diameter + buttonFor(diameter) * 0.72 * 2;
+
+        double heightFor(double diameter) =>
+            diameter + buttonFor(diameter) * 0.35;
+
+        var diameter = widthCap;
+        if (span > 0 && widthFor(diameter) > span) {
+          final scaled = span / 1.72;
+          final floored = span - 56 * 0.72 * 2;
+          diameter = buttonFor(scaled) > 56 ? scaled : floored;
+        }
+        if (heightCap.isFinite &&
+            heightCap > 0 &&
+            heightFor(diameter) > heightCap) {
+          final scaled = heightCap / 1.175;
+          final floored = heightCap - 56 * 0.35;
+          diameter = buttonFor(scaled) > 56 ? scaled : floored;
+        }
+        if (diameter < 48) diameter = 48;
+        final button = buttonFor(diameter);
+        final width = widthFor(diameter);
+        final nudgeTop = diameter * 0.62;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: width,
+            height: heightFor(diameter),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  top: 0,
+                  left: (width - diameter) / 2,
+                  width: diameter,
+                  height: diameter,
+                  child: _timerCircle(
+                    elapsed: elapsed,
+                    progress: progress,
+                    clockKey: const Key('set-elapsed'),
+                    forced: diameter,
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  top: nudgeTop,
+                  child: _RoundIcon(
+                    buttonKey: const Key('session-reps-remove'),
+                    icon: Icons.remove,
+                    size: button,
+                    onPressed: canRemove ? () => _changeCount(-1) : null,
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  top: nudgeTop,
+                  child: _RoundIcon(
+                    buttonKey: const Key('session-reps-add'),
+                    icon: Icons.add,
+                    size: button,
+                    onPressed: canAdd ? () => _changeCount(1) : null,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        _RoundIcon(
-          buttonKey: const Key('session-reps-remove'),
-          icon: Icons.remove,
-          onPressed: step.reps > 0 ? () => _changeCount(-1) : null,
-        ),
-        const SizedBox(width: 6),
-        _RoundIcon(
-          buttonKey: const Key('session-reps-add'),
-          icon: Icons.add,
-          onPressed: step.reps < _countMax ? () => _changeCount(1) : null,
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -1015,6 +1109,7 @@ class _SessionPageState extends State<SessionPage>
     required Duration elapsed,
     required double progress,
     required Key clockKey,
+    double? forced,
     double phoneShare = 0.55,
     double wideShare = 0.28,
     double wideMin = 180,
@@ -1024,10 +1119,12 @@ class _SessionPageState extends State<SessionPage>
     return LayoutBuilder(
       builder: (context, constraints) {
         final span = constraints.maxWidth;
-        final widthCap = span < 600
-            ? span * phoneShare
-            : (span * wideShare).clamp(wideMin, wideMax);
-        final heightCap = constraints.maxHeight;
+        final widthCap =
+            forced ??
+            (span < 600
+                ? span * phoneShare
+                : (span * wideShare).clamp(wideMin, wideMax));
+        final heightCap = forced ?? constraints.maxHeight;
         final diameter = heightCap.isFinite && heightCap < widthCap
             ? heightCap
             : widthCap;
@@ -1531,14 +1628,17 @@ class _RoundIcon extends StatelessWidget {
     required this.buttonKey,
     required this.icon,
     required this.onPressed,
+    this.size = 32,
   });
 
   final Key buttonKey;
   final IconData icon;
   final VoidCallback? onPressed;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
+    final iconSize = size * 0.46;
     return IconButton(
       key: buttonKey,
       onPressed: onPressed,
@@ -1547,10 +1647,13 @@ class _RoundIcon extends StatelessWidget {
         side: BorderSide(color: context.mending.ink.withValues(alpha: 0.45)),
         shape: const CircleBorder(),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: const EdgeInsets.all(4),
-        minimumSize: const Size.square(32),
+        padding: EdgeInsets.zero,
+        fixedSize: Size.square(size),
+        minimumSize: Size.square(size),
+        maximumSize: Size.square(size),
+        iconSize: iconSize,
       ),
-      icon: Icon(icon, size: 18),
+      icon: Icon(icon, size: iconSize),
     );
   }
 }

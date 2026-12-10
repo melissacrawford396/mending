@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/effective.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
+import 'body_area_icon.dart';
 import 'history_editor.dart';
 import 'theme.dart';
 import 'track_feelings_page.dart';
@@ -46,28 +48,6 @@ const _shortMonths = [
   'Dec',
 ];
 
-/// One color per [BodyArea], in enum order.
-const _areaColors = <Color>[
-  Color(0xFF2F6FED),
-  Color(0xFF6D28D9),
-  Color(0xFF0F766E),
-  Color(0xFFC2410C),
-  Color(0xFF9A3412),
-  Color(0xFF1D4ED8),
-  Color(0xFFBE185D),
-  Color(0xFF047857),
-  Color(0xFF7C3AED),
-  Color(0xFFB45309),
-  Color(0xFF0E7490),
-  Color(0xFF9F1239),
-  Color(0xFF3F6212),
-  Color(0xFF1E40AF),
-  Color(0xFFA21CAF),
-  Color(0xFF155E75),
-  Color(0xFFA16207),
-  Color(0xFF4C1D95),
-];
-
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
 
@@ -86,6 +66,28 @@ const _viewLabels = {
 
 class _HistoryPageState extends State<HistoryPage> {
   var _view = _HistoryView.month;
+  final _scroll = ScrollController();
+  var _showToday = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onCalendarScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onCalendarScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onCalendarScroll() {
+    if (!_scroll.hasClients) return;
+    final away = _scroll.offset.abs() > 24;
+    if (away == _showToday) return;
+    setState(() => _showToday = away);
+  }
 
   Future<void> _pickView() async {
     final choice = await showModalBottomSheet<_HistoryView>(
@@ -110,7 +112,14 @@ class _HistoryPageState extends State<HistoryPage> {
       },
     );
     if (choice == null || !mounted) return;
-    setState(() => _view = choice);
+    setState(() {
+      _view = choice;
+      _showToday = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo(0);
+    });
   }
 
   @override
@@ -122,14 +131,33 @@ class _HistoryPageState extends State<HistoryPage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const Key('history-mode'),
-              onPressed: _pickView,
-              icon: const Icon(Icons.arrow_drop_down),
-              label: Text(_viewLabels[_view]!),
-            ),
+          child: Row(
+            children: [
+              TextButton.icon(
+                key: const Key('history-mode'),
+                onPressed: _pickView,
+                icon: const Icon(Icons.arrow_drop_down),
+                label: Text(_viewLabels[_view]!),
+              ),
+              if (_view != _HistoryView.last3 && _showToday)
+                OutlinedButton(
+                  key: const Key('history-today'),
+                  onPressed: () {
+                    _scroll.animateTo(
+                      0,
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOut,
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: mendingInk,
+                    side: BorderSide(color: mendingInk.withValues(alpha: 0.45)),
+                    shape: const StadiumBorder(),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text('Today'),
+                ),
+            ],
           ),
         ),
         Expanded(
@@ -144,6 +172,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   view: _view,
                   today: model.now(),
                   byDay: byDay,
+                  scroll: _scroll,
                   onDay: _openDay,
                 ),
         ),
@@ -484,7 +513,7 @@ class _DayCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
                 child: Row(
                   children: [
-                    HistoryMark(color: _markColor(model, row), size: 22),
+                    HistoryMark(area: _markArea(model, row), size: 22),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -660,12 +689,14 @@ class _HistoryCalendar extends StatefulWidget {
     required this.view,
     required this.today,
     required this.byDay,
+    required this.scroll,
     required this.onDay,
   });
 
   final _HistoryView view;
   final DateTime today;
   final Map<String, List<Completion>> byDay;
+  final ScrollController scroll;
   final void Function(DateTime day, List<Completion> rows) onDay;
 
   @override
@@ -673,7 +704,6 @@ class _HistoryCalendar extends StatefulWidget {
 }
 
 class _HistoryCalendarState extends State<_HistoryCalendar> {
-  final _controller = ScrollController();
   static const _nowKey = Key('history-now');
   late var _past = switch (widget.view) {
     _HistoryView.week => 26,
@@ -689,6 +719,8 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
   var _ready = false;
   var _growing = false;
 
+  ScrollController get _controller => widget.scroll;
+
   @override
   void initState() {
     super.initState();
@@ -700,7 +732,7 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller.removeListener(_onScroll);
     super.dispose();
   }
 
@@ -1043,7 +1075,7 @@ class _RoundedDay extends StatelessWidget {
                   Expanded(
                     child: _MarkRow(
                       rows: rows,
-                      colorFor: (row) => _markColor(model, row),
+                      areaFor: (row) => _markArea(model, row),
                     ),
                   ),
               ],
@@ -1093,7 +1125,7 @@ class _DayCell extends StatelessWidget {
                   ? const SizedBox.shrink()
                   : _MarkRow(
                       rows: rows,
-                      colorFor: (row) => _markColor(model, row),
+                      areaFor: (row) => _markArea(model, row),
                     ),
             ),
         ],
@@ -1115,10 +1147,10 @@ class _DayCell extends StatelessWidget {
 }
 
 class _MarkRow extends StatelessWidget {
-  const _MarkRow({required this.rows, required this.colorFor});
+  const _MarkRow({required this.rows, required this.areaFor});
 
   final List<Completion> rows;
-  final Color Function(Completion row) colorFor;
+  final BodyArea? Function(Completion row) areaFor;
 
   @override
   Widget build(BuildContext context) {
@@ -1168,16 +1200,16 @@ class _MarkRow extends StatelessWidget {
     final row = rows[index];
     return HistoryMark(
       key: ValueKey('history-mark-${row.id}'),
-      color: colorFor(row),
+      area: areaFor(row),
       size: side,
     );
   }
 }
 
 class HistoryMark extends StatelessWidget {
-  const HistoryMark({super.key, required this.color, required this.size});
+  const HistoryMark({super.key, required this.area, required this.size});
 
-  final Color color;
+  final BodyArea? area;
   final double size;
 
   @override
@@ -1185,7 +1217,21 @@ class HistoryMark extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.2),
+          ),
+        ),
+        child: area == null
+            ? null
+            : Padding(
+                padding: EdgeInsets.all(size * 0.12),
+                child: BodyAreaIcon(area: area!, size: size * 0.76),
+              ),
       ),
     );
   }
@@ -1251,11 +1297,10 @@ String _movementName(AppModel model, String movementId) {
   return model.catalog.find(movementId)?.name ?? movementId;
 }
 
-Color _markColor(AppModel model, Completion row) {
+BodyArea? _markArea(AppModel model, Completion row) {
   final movement = model.catalog.find(row.movementId);
-  if (movement == null) return mendingBlue;
-  final area = effectiveArea(movement, model.findExercise(row.movementId));
-  return _areaColors[area.index % _areaColors.length];
+  if (movement == null) return null;
+  return effectiveArea(movement, model.findExercise(row.movementId));
 }
 
 const _weekdayNames = [

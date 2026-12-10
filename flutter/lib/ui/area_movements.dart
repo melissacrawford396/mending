@@ -673,9 +673,7 @@ class MovementTile extends StatelessWidget {
     final passed = exercise?.passed ?? false;
     final hidden = exercise?.hidden ?? false;
     final muted = passed || hidden;
-    final sets = effectiveSets(movement, exercise);
-    final reps = effectiveReps(movement, exercise);
-    final cooldown = effectiveFrequency(movement, exercise);
+    final area = effectiveArea(movement, exercise);
     final ink = muted
         ? context.mending.ink.withValues(alpha: 0.45)
         : context.mending.ink;
@@ -694,12 +692,7 @@ class MovementTile extends StatelessWidget {
         style: TextStyle(color: ink, fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
-        prescription(
-          sets,
-          reps,
-          cooldown,
-          seconds: effectiveTimed(movement, exercise),
-        ),
+        area.label,
         style: TextStyle(color: ink.withValues(alpha: 0.72)),
       ),
       trailing: Row(

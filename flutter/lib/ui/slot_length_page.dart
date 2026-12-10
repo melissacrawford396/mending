@@ -17,7 +17,7 @@ String routineSlotLength(
   if (slot.isRest) return '${slot.restSeconds}s';
   if (movement == null) return '';
   final count = slot.count ?? effectiveReps(movement, exercise);
-  if (effectiveTimed(movement, exercise)) return restLabel(count);
+  if (slot.timed ?? effectiveTimed(movement, exercise)) return restLabel(count);
   return count == 1 ? '1 rep' : '$count reps';
 }
 
@@ -32,7 +32,8 @@ Future<void> openSlotLength(
       ? null
       : model.catalog.find(slot.movementId!);
   final exercise = movement == null ? null : model.findExercise(movement.id);
-  final timed = movement != null && effectiveTimed(movement, exercise);
+  final timed =
+      movement != null && (slot.timed ?? effectiveTimed(movement, exercise));
   final initial = slot.isRest
       ? slot.restSeconds
       : (slot.count ??

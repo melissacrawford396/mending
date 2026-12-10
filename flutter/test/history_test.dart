@@ -9,6 +9,7 @@ import 'package:mending/domain/review_prompt.dart';
 import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
+import 'package:mending/ui/body_area_icon.dart';
 import 'package:mending/ui/history_page.dart';
 
 import 'test_catalog.dart';
@@ -67,6 +68,7 @@ void main() {
     await openHistory(tester);
 
     expect(find.byType(HistoryMark), findsOneWidget);
+    expect(find.byType(BodyAreaIcon), findsWidgets);
     expect(tester.getSize(find.byType(HistoryMark)).width, closeTo(16, 0.5));
     await tester.tap(find.byKey(const ValueKey('history-day-2026-11-25')));
     await tester.pump();
@@ -269,5 +271,20 @@ void main() {
     expect(review.movementId, isEmpty);
     expect(sessionKeyFor(review.exercisedAt), '2026-11-25');
     expect(model.completions, hasLength(1));
+  });
+
+  testWidgets('today scrolls the calendar back', (tester) async {
+    await start(tester, logged(const []));
+    await openHistory(tester);
+    expect(find.byKey(const Key('history-today')), findsNothing);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('history-today')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('history-today')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('history-today')), findsNothing);
   });
 }

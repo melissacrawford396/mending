@@ -135,6 +135,20 @@ String prescription(
   return '$setLabel · $repLabel · ${cooldown.label}';
 }
 
+/// Seconds from `90` or `1:30`. Empty text and anything else is null.
+int? parseSlotTime(String raw) {
+  final text = raw.trim();
+  if (text.isEmpty) return null;
+  final clock = RegExp(r'^(\d+):(\d{1,2})$').firstMatch(text);
+  if (clock != null) {
+    final minutes = int.parse(clock.group(1)!);
+    final seconds = int.parse(clock.group(2)!);
+    if (seconds >= 60) return null;
+    return minutes * 60 + seconds;
+  }
+  return int.tryParse(text);
+}
+
 /// "30 s", "1 min", or "1 min 30 s".
 String restLabel(int seconds) {
   if (seconds < 60) return '$seconds s';
