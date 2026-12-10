@@ -55,13 +55,12 @@ class HistoryPage extends StatefulWidget {
   State<HistoryPage> createState() => _HistoryPageState();
 }
 
-enum _HistoryView { month, week, last3, day }
+enum _HistoryView { month, week, last3 }
 
 const _viewLabels = {
   _HistoryView.month: 'Month',
   _HistoryView.week: 'Week',
   _HistoryView.last3: 'Last 3 days',
-  _HistoryView.day: 'Day',
 };
 
 class _HistoryPageState extends State<HistoryPage> {
@@ -115,43 +114,62 @@ class _HistoryPageState extends State<HistoryPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
           child: Row(
+            key: const Key('history-toolbar'),
             children: [
-              PopupMenuButton<_HistoryView>(
-                key: const Key('history-mode'),
-                position: PopupMenuPosition.under,
-                initialValue: _view,
-                onSelected: _setView,
-                itemBuilder: (context) => [
-                  for (final view in _HistoryView.values)
-                    PopupMenuItem(
-                      key: Key('history-view-${view.name}'),
-                      value: view,
-                      child: Text(
-                        _viewLabels[view]!,
-                        style: TextStyle(
-                          fontSize: control,
-                          fontWeight: FontWeight.w700,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: PopupMenuButton<_HistoryView>(
+                    key: const Key('history-mode'),
+                    position: PopupMenuPosition.under,
+                    initialValue: _view,
+                    onSelected: _setView,
+                    itemBuilder: (context) => [
+                      for (final view in _HistoryView.values)
+                        PopupMenuItem(
+                          key: Key('history-view-${view.name}'),
+                          value: view,
+                          child: Text(
+                            _viewLabels[view]!,
+                            style: TextStyle(
+                              fontSize: control,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                      ),
+                    ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _viewLabels[_view]!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: mendingInk,
+                              fontSize: control,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.arrow_drop_down,
+                          color: mendingInk,
+                          size: icon,
+                        ),
+                      ],
                     ),
-                ],
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _viewLabels[_view]!,
-                      style: TextStyle(
-                        color: mendingInk,
-                        fontSize: control,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Icon(Icons.arrow_drop_down, color: mendingInk, size: icon),
-                  ],
+                  ),
                 ),
               ),
-              if (_showToday)
-                OutlinedButton(
+              Visibility(
+                key: const Key('history-today-slot'),
+                visible: _showToday,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: OutlinedButton(
                   key: const Key('history-today'),
                   onPressed: () {
                     _scroll.animateTo(
@@ -171,6 +189,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   ),
                   child: const Text('Today'),
                 ),
+              ),
             ],
           ),
         ),
@@ -858,6 +877,25 @@ class _SlowCalendarPhysics extends BouncingScrollPhysics {
     return best;
   }
 
+  /// Days after the anchor whose top is at the viewport's top edge.
+  int topDelta(double pixels) {
+    final average = plan.box + plan.weekGap / 7;
+    if (average <= 0) return 0;
+    var delta = (pixels / average).floor();
+    for (var step = 0; step < 8; step++) {
+      if (_top(delta + 1) <= pixels + 0.5) {
+        delta += 1;
+        continue;
+      }
+      if (_top(delta) > pixels + 0.5) {
+        delta -= 1;
+        continue;
+      }
+      return delta;
+    }
+    return delta;
+  }
+
   @override
   Simulation? createBallisticSimulation(
     ScrollMetrics position,
@@ -888,6 +926,7 @@ class _SlowCalendarPhysics extends BouncingScrollPhysics {
 
 const _sidePad = 12.0;
 const _bandMarkBase = 32.0;
+const _weekRule = 6.0;
 
 double _titleRow(BuildContext context) {
   return MediaQuery.textScalerOf(context).scale(20) + 16;
@@ -922,16 +961,15 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
   late var _past = switch (widget.view) {
     _HistoryView.week => 26 * 7,
     _HistoryView.last3 => 90,
-    _HistoryView.day => 45,
     _ => _pastMonths,
   };
   late var _future = switch (widget.view) {
     _HistoryView.week => 8 * 7,
     _HistoryView.last3 => 30,
-    _HistoryView.day => 14,
     _ => _futureMonths,
   };
   var _extent = 0.0;
+  var _topDelta = 0;
   var _ready = false;
   var _growing = false;
   final _snap = _SnapPlan();
@@ -954,18 +992,37 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
     super.dispose();
   }
 
+  bool get _showsMonth =>
+      widget.view == _HistoryView.week || widget.view == _HistoryView.last3;
+
   void _onScroll() {
-    if (!_ready || _growing || _extent == 0 || !_controller.hasClients) return;
+    if (!_controller.hasClients) return;
+    final nextTop = _showsMonth
+        ? _physics.topDelta(_controller.offset)
+        : _topDelta;
+    final topMoved = nextTop != _topDelta;
+    if (!_ready || _growing || _extent == 0) {
+      if (topMoved) setState(() => _topDelta = nextTop);
+      return;
+    }
     final position = _controller.position;
     final edge = _extent * 2;
     if (position.pixels - position.minScrollExtent < edge) {
       _growing = true;
-      setState(() => _past += _page);
+      setState(() {
+        _past += _page;
+        _topDelta = nextTop;
+      });
       WidgetsBinding.instance.addPostFrameCallback((_) => _growing = false);
     } else if (position.maxScrollExtent - position.pixels < edge) {
       _growing = true;
-      setState(() => _future += _page);
+      setState(() {
+        _future += _page;
+        _topDelta = nextTop;
+      });
       WidgetsBinding.instance.addPostFrameCallback((_) => _growing = false);
+    } else if (topMoved) {
+      setState(() => _topDelta = nextTop);
     }
   }
 
@@ -976,24 +1033,26 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
         if (width < 7 || height < 7) return const SizedBox.shrink();
-        final dayBox = height * 0.22;
         final weekGap = height * 0.05;
         final anchor = DateTime(
           widget.today.year,
           widget.today.month,
           widget.today.day,
         );
+        final listAnchor = switch (widget.view) {
+          _HistoryView.week => _weekStart(anchor),
+          _HistoryView.last3 => anchor.subtract(const Duration(days: 2)),
+          _ => anchor,
+        };
         _extent = switch (widget.view) {
-          _HistoryView.week => dayBox,
+          _HistoryView.week => (height - weekGap) / 7,
           _HistoryView.last3 => height / 3,
           _ => height,
         };
         _snap
           ..box = _extent
-          ..weekGap = widget.view == _HistoryView.week ? weekGap : 0
-          ..anchorWeekday = widget.view == _HistoryView.last3
-              ? anchor.subtract(const Duration(days: 2)).weekday
-              : anchor.weekday;
+          ..weekGap = _showsMonth ? weekGap : 0
+          ..anchorWeekday = listAnchor.weekday;
         final today = widget.today;
         return CustomScrollView(
           controller: _controller,
@@ -1020,43 +1079,33 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
   int get _page => switch (widget.view) {
     _HistoryView.week => 16 * 7,
     _HistoryView.last3 => 30,
-    _HistoryView.day => 30,
     _ => _monthPage,
   };
 
   Widget _period(DateTime today, int offset) {
     final anchor = DateTime(today.year, today.month, today.day);
     final shared = (byDay: widget.byDay, onDay: widget.onDay, today: today);
+    final weekDay = _weekStart(anchor).add(Duration(days: offset));
+    final recentDay = anchor.add(Duration(days: offset - 2));
     return switch (widget.view) {
       _HistoryView.week => _DayBand(
-        day: anchor.add(Duration(days: offset)),
+        day: weekDay,
         today: shared.today,
         box: _extent,
-        gapAfter:
-            anchor.add(Duration(days: offset)).weekday == DateTime.saturday
-            ? _snap.weekGap
-            : 0,
-        label: _bandLabel(anchor.add(Duration(days: offset))),
+        gapAfter: weekDay.weekday == DateTime.saturday ? _snap.weekGap : 0,
+        label: _bandLabel(weekDay),
+        showMonth: offset == _topDelta,
         markBase: _bandMarkBase,
         byDay: shared.byDay,
         onDay: shared.onDay,
       ),
       _HistoryView.last3 => _DayBand(
-        day: anchor.add(Duration(days: offset - 2)),
+        day: recentDay,
         today: shared.today,
         box: _extent,
-        gapAfter: 0,
-        label: _fullDay(anchor.add(Duration(days: offset - 2))),
-        markBase: _bandMarkBase,
-        byDay: shared.byDay,
-        onDay: shared.onDay,
-      ),
-      _HistoryView.day => _DayBand(
-        day: anchor.add(Duration(days: offset)),
-        today: shared.today,
-        box: _extent,
-        gapAfter: 0,
-        label: _fullDay(anchor.add(Duration(days: offset))),
+        gapAfter: recentDay.weekday == DateTime.saturday ? _snap.weekGap : 0,
+        label: _fullDay(recentDay),
+        showMonth: offset == _topDelta,
         markBase: _bandMarkBase,
         byDay: shared.byDay,
         onDay: shared.onDay,
@@ -1172,6 +1221,7 @@ class _DayBand extends StatelessWidget {
     required this.box,
     required this.gapAfter,
     required this.label,
+    required this.showMonth,
     required this.markBase,
     required this.byDay,
     required this.onDay,
@@ -1182,6 +1232,7 @@ class _DayBand extends StatelessWidget {
   final double box;
   final double gapAfter;
   final String label;
+  final bool showMonth;
   final double markBase;
   final Map<String, List<Completion>> byDay;
   final void Function(DateTime day, List<Completion> rows) onDay;
@@ -1203,6 +1254,7 @@ class _DayBand extends StatelessWidget {
                 day: day,
                 today: today,
                 label: label,
+                showMonth: showMonth,
                 markBase: markBase,
                 rowsFor: byDay,
                 model: model,
@@ -1217,7 +1269,8 @@ class _DayBand extends StatelessWidget {
               child: Align(
                 alignment: Alignment.center,
                 child: Container(
-                  height: 2,
+                  key: ValueKey('history-week-break-${sessionKeyFor(day)}'),
+                  height: gapAfter < _weekRule ? gapAfter : _weekRule,
                   width: double.infinity,
                   color: mendingInk.withValues(alpha: 0.45),
                 ),
@@ -1234,6 +1287,7 @@ class _RoundedDay extends StatelessWidget {
     required this.day,
     required this.today,
     required this.label,
+    required this.showMonth,
     required this.markBase,
     required this.rowsFor,
     required this.model,
@@ -1243,6 +1297,7 @@ class _RoundedDay extends StatelessWidget {
   final DateTime day;
   final DateTime today;
   final String label;
+  final bool showMonth;
   final double markBase;
   final Map<String, List<Completion>> rowsFor;
   final AppModel model;
@@ -1274,6 +1329,18 @@ class _RoundedDay extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (showMonth)
+                    Text(
+                      _monthNames[day.month - 1],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 13,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   Text(
                     label,
                     maxLines: 1,
