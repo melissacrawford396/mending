@@ -10,6 +10,7 @@ import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/history_page.dart';
+import 'package:mending/ui/theme.dart';
 
 import 'test_catalog.dart';
 
@@ -154,12 +155,23 @@ void main() {
       find.byKey(const ValueKey('history-day-2026-11-25')),
     );
     expect(day.height, greaterThan(day.width));
+    final count = find.byKey(const ValueKey('history-count-2026-11-25'));
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('history-count-2026-11-25')),
-        matching: find.text('2'),
-      ),
+      find.descendant(of: count, matching: find.text('2')),
       findsOneWidget,
+    );
+    final circle = tester.widget<DecoratedBox>(
+      find.descendant(of: count, matching: find.byType(DecoratedBox)),
+    );
+    final decoration = circle.decoration as BoxDecoration;
+    expect(decoration.color, mendingBlue);
+    expect(decoration.border, isNull);
+    expect(
+      tester
+          .widget<Text>(find.descendant(of: count, matching: find.text('2')))
+          .style
+          ?.color,
+      Colors.white,
     );
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 1600));
     await tester.pump();

@@ -1451,26 +1451,19 @@ class _DayCount extends StatelessWidget {
             : constraints.maxHeight;
         final size = room < 36 ? room : 36.0;
         if (size < 8) return const SizedBox.shrink();
+        final blue = context.mending.blue;
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox.square(
             key: ValueKey('history-count-$dayKey'),
             dimension: size,
             child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Theme.of(context).colorScheme.surface,
-                border: Border.all(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.2),
-                ),
-              ),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: blue),
               child: Center(
                 child: Text(
                   '$count',
                   style: TextStyle(
-                    color: mendingInk,
+                    color: context.mending.isDark ? mendingInk : Colors.white,
                     fontSize: size * 0.46,
                     fontWeight: FontWeight.w800,
                     height: 1,
