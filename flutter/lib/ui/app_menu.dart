@@ -74,7 +74,6 @@ class _AppMenu extends StatefulWidget {
 }
 
 class _AppMenuState extends State<_AppMenu> {
-  var _legal = false;
   var _advanced = false;
 
   @override
@@ -256,31 +255,17 @@ class _AppMenuState extends State<_AppMenu> {
                     ListTile(
                       key: const Key('menu-legal'),
                       title: Text('Legal', style: TextStyle(color: ink)),
-                      trailing: Icon(
-                        _legal ? Icons.expand_less : Icons.expand_more,
-                        color: ink,
-                      ),
-                      onTap: () => setState(() => _legal = !_legal),
+                      trailing: Icon(Icons.chevron_right, color: ink),
+                      onTap: () {
+                        final navigator = Navigator.of(context);
+                        widget.onClose();
+                        navigator.push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const DisclaimerPage(),
+                          ),
+                        );
+                      },
                     ),
-                    if (_legal)
-                      ListTile(
-                        key: const Key('menu-disclaimer'),
-                        contentPadding: const EdgeInsets.only(
-                          left: 32,
-                          right: 16,
-                        ),
-                        title: Text('Disclaimer', style: TextStyle(color: ink)),
-                        trailing: Icon(Icons.chevron_right, color: ink),
-                        onTap: () {
-                          final navigator = Navigator.of(context);
-                          widget.onClose();
-                          navigator.push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const DisclaimerPage(),
-                            ),
-                          );
-                        },
-                      ),
                     ListTile(
                       key: const Key('menu-advanced'),
                       title: Text('Advanced', style: TextStyle(color: ink)),

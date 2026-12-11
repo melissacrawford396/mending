@@ -24,6 +24,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Home'), findsNothing);
+    expect(find.text('You have agreed to this.'), findsNothing);
     expect(find.byKey(const Key('liability-agree')), findsOneWidget);
     expect(find.byKey(const Key('liability-decline')), findsOneWidget);
     expect(
@@ -63,9 +64,6 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('menu-legal')));
     await tester.tap(find.byKey(const Key('menu-legal')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('menu-disclaimer')));
-    await tester.tap(find.byKey(const Key('menu-disclaimer')));
-    await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('disclaimer-page')), findsOneWidget);
     expect(find.text('I am not a Doctor.'), findsOneWidget);
@@ -75,6 +73,7 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.text('You have agreed to this.'), findsOneWidget);
     expect(find.text('I agree'), findsNothing);
     expect(find.text('I decline'), findsNothing);
     expect(find.byType(Checkbox), findsNothing);

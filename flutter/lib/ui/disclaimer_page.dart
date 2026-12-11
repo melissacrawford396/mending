@@ -147,10 +147,22 @@ class DisclaimerPage extends StatelessWidget {
     return Scaffold(
       key: const Key('disclaimer-page'),
       appBar: AppBar(title: const Text('Disclaimer')),
-      body: const SafeArea(
+      body: SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.all(24),
-          child: DisclaimerCopy(),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const DisclaimerCopy(),
+              const SizedBox(height: 16),
+              Text(
+                'You have agreed to this.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: context.mending.ink),
+              ),
+            ],
+          ),
         ),
       ),
     );

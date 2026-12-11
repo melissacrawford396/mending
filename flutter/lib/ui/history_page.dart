@@ -108,6 +108,7 @@ class _HistoryPageState extends State<HistoryPage> {
         ? (width * 0.05).clamp(20.0, 28.0)
         : (width * 0.024).clamp(20.0, 28.0);
     final icon = MediaQuery.textScalerOf(context).scale(control);
+    final ink = context.mending.ink;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -147,17 +148,13 @@ class _HistoryPageState extends State<HistoryPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: mendingInk,
+                              color: ink,
                               fontSize: control,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                        Icon(
-                          Icons.arrow_drop_down,
-                          color: mendingInk,
-                          size: icon,
-                        ),
+                        Icon(Icons.arrow_drop_down, color: ink, size: icon),
                       ],
                     ),
                   ),
@@ -179,8 +176,8 @@ class _HistoryPageState extends State<HistoryPage> {
                     );
                   },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: mendingInk,
-                    side: BorderSide(color: mendingInk.withValues(alpha: 0.45)),
+                    foregroundColor: ink,
+                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
                     shape: const StadiumBorder(),
                     textStyle: TextStyle(
                       fontSize: control,
@@ -1161,6 +1158,7 @@ class _MonthGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = context.mending.ink;
     final first = DateTime(month.year, month.month, 1);
     final start = _weekStart(first);
     final dayHeight = (extent - titleHeight - weekdayHeight) / 6;
@@ -1176,8 +1174,8 @@ class _MonthGrid extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '${_monthNames[month.month - 1]} ${month.year}',
-                  style: const TextStyle(
-                    color: mendingInk,
+                  style: TextStyle(
+                    color: ink,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1194,7 +1192,7 @@ class _MonthGrid extends StatelessWidget {
                         child: Text(
                           label,
                           style: TextStyle(
-                            color: mendingInk.withValues(alpha: 0.55),
+                            color: ink.withValues(alpha: 0.55),
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1289,7 +1287,7 @@ class _DayBand extends StatelessWidget {
                   key: ValueKey('history-week-break-${sessionKeyFor(day)}'),
                   height: gapAfter < _weekRule ? gapAfter : _weekRule,
                   width: double.infinity,
-                  color: mendingInk.withValues(alpha: 0.45),
+                  color: context.mending.ink.withValues(alpha: 0.45),
                 ),
               ),
             ),
@@ -1407,6 +1405,7 @@ class _DayCell extends StatelessWidget {
     final rows = inSpan
         ? (rowsFor[sessionKeyFor(day)] ?? const <Completion>[])
         : const <Completion>[];
+    final ink = context.mending.ink;
     final current = inSpan && _sameDay(day, today);
     final body = Padding(
       padding: const EdgeInsets.only(top: 2),
@@ -1418,8 +1417,8 @@ class _DayCell extends StatelessWidget {
               color: current
                   ? mendingBlue
                   : inSpan
-                  ? mendingInk
-                  : mendingInk.withValues(alpha: 0.28),
+                  ? ink
+                  : ink.withValues(alpha: 0.28),
               fontSize: 18,
               fontWeight: current ? FontWeight.w800 : FontWeight.w600,
             ),
@@ -1440,7 +1439,7 @@ class _DayCell extends StatelessWidget {
       decoration: BoxDecoration(
         color: current ? mendingBlue.withValues(alpha: 0.12) : null,
         border: Border.all(
-          color: current ? mendingBlue : mendingInk.withValues(alpha: 0.08),
+          color: current ? mendingBlue : ink.withValues(alpha: 0.08),
           width: current ? 1.5 : 1,
         ),
       ),

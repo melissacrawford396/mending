@@ -409,4 +409,24 @@ void main() {
     expect(find.text('10:00'), findsOneWidget);
     expect(find.text('11:00'), findsOneWidget);
   });
+
+  testWidgets('history text stays light in dark mode', (tester) async {
+    await start(
+      tester,
+      logged([
+        session('toe-flex', DateTime(2026, 11, 25, 8)),
+      ]).copyWith(darkMode: true),
+    );
+    await openHistory(tester);
+
+    expect(
+      tester.widget<Text>(find.text('November 2026')).style?.color,
+      MendingColors.dark.ink,
+    );
+    final dayNumber = find.descendant(
+      of: find.byKey(const ValueKey('history-day-2026-11-24')),
+      matching: find.text('24'),
+    );
+    expect(tester.widget<Text>(dayNumber).style?.color, MendingColors.dark.ink);
+  });
 }
