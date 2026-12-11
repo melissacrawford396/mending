@@ -30,7 +30,7 @@ flowchart TD
   history <-->|tab| home
 ```
 
-Log out swaps back to Login. It does not pop. The menu sits on whichever tab is showing.
+Log out swaps back to Login. It does not pop. The menu sits on whichever tab is showing. Legal opens Disclaimer, which says you have agreed.
 
 ```mermaid
 flowchart TD
@@ -44,7 +44,7 @@ flowchart TD
   tab -->|Profile| profile
   tab -->|Notifications| notifications
   tab -->|Animations| animations
-  tab -->|Legal then Disclaimer| disclaimer
+  tab -->|Legal| disclaimer
   animations -->|Tap a color| colorEditor
   colorEditor -->|Cancel or Apply| animations
   tab -->|Advanced then Trash| trash
