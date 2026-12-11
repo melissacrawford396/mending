@@ -10,6 +10,7 @@ class RoutineRow extends StatelessWidget {
     required this.routine,
     required this.onTap,
     this.checked = false,
+    this.waiting,
   });
 
   final Routine routine;
@@ -17,6 +18,9 @@ class RoutineRow extends StatelessWidget {
 
   /// A green check beside the name. The waiting list uses this for a finished routine.
   final bool checked;
+
+  /// Time until this routine is ready again, such as "Ready in 18h 0m".
+  final String? waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -41,14 +45,59 @@ class RoutineRow extends StatelessWidget {
             child: Text(
               routine.name,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: ink, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                color: ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
       ),
-      subtitle: RoutineMarks(slots: routine.slots),
+      subtitle: _MarksLine(
+        slots: routine.slots,
+        waiting: waiting,
+        waitingId: routine.id,
+      ),
       trailing: Icon(Icons.chevron_right, color: ink.withValues(alpha: 0.45)),
       onTap: onTap,
+    );
+  }
+}
+
+/// Exercise marks, with the time until ready on the line under them.
+class _MarksLine extends StatelessWidget {
+  const _MarksLine({
+    required this.slots,
+    required this.waitingId,
+    this.waiting,
+  });
+
+  final List<RoutineSlot> slots;
+  final String waitingId;
+  final String? waiting;
+
+  @override
+  Widget build(BuildContext context) {
+    final marks = RoutineMarks(slots: slots);
+    if (waiting == null) return marks;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        marks,
+        const SizedBox(height: 4),
+        Text(
+          waiting!,
+          key: Key('routine-ready-$waitingId'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: context.mending.ink.withValues(alpha: 0.72),
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

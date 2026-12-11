@@ -62,7 +62,9 @@ void main() {
     expect(saved.slots.first.isRest, isFalse);
     expect(again.slots.last.isRest, isTrue);
     expect(again.slots.first.side, isNull);
-    expect(again.slots.first.toJson().containsKey('side'), isFalse);
+    expect(saved.slots.first.toJson().containsKey('side'), isFalse);
+    final timed = saved.slots.first.copyWith(timed: true);
+    expect(RoutineSlot.fromJson(timed.toJson()).timed, isTrue);
   });
 
   test('a sided slot keeps its side and plays one page or two', () {
@@ -131,6 +133,25 @@ void main() {
     expect(steps[1].reps, 45);
     expect(steps[2].restSeconds, 30);
     expect(steps[0].setCount, 1);
+    expect(
+      routineDurationSeconds(
+        slots: steps.isEmpty
+            ? const []
+            : [
+                const RoutineSlot.exercise(
+                  id: 'a',
+                  movementId: 'step-up',
+                  side: SlotSide.both,
+                ),
+                const RoutineSlot.rest(id: 'b', seconds: 30),
+                const RoutineSlot.exercise(id: 'd', movementId: 'toe-flex'),
+              ],
+        rounds: 2,
+        movementFor: find,
+        exerciseFor: (_) => null,
+      ),
+      (45 + 45 + 30) * 2,
+    );
   });
 
   test('old cooldown keys load as frequency and a missing kind stays main', () {

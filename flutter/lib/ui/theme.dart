@@ -123,6 +123,56 @@ ThemeData mendingTheme(MendingColors colors) {
   );
 }
 
+/// Empty band under the tab icons. An iPhone with no home button uses 34.
+/// Android uses this when its own inset is shorter, so both keep the same gap.
+/// A taller system bar still uses its own inset.
+const matchedBottomGap = 34.0;
+
+/// A vertical band as a share of the screen height.
+///
+/// Under 600 wide, the band is [phoneShare] of the height. At 600 and wider
+/// it is [wideShare], clamped so a short or tall window stays a control size.
+double heightShare(
+  BuildContext context, {
+  required double phoneShare,
+  required double wideShare,
+  double min = 44,
+  double max = 80,
+}) {
+  final size = MediaQuery.sizeOf(context);
+  if (size.width < 600) return size.height * phoneShare;
+  return (size.height * wideShare).clamp(min, max);
+}
+
+/// A stadium that floats over a list. The fill is mostly the page color, so
+/// the rows show through a little, and the list stays visible on both sides.
+class FloatingPill extends StatelessWidget {
+  const FloatingPill({super.key, required this.child, this.outline = true});
+
+  final Widget child;
+  final bool outline;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.mending;
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.86,
+      ),
+      child: Material(
+        color: colors.paper.withValues(alpha: 0.94),
+        clipBehavior: Clip.antiAlias,
+        shape: StadiumBorder(
+          side: outline
+              ? BorderSide(color: colors.ink.withValues(alpha: 0.45))
+              : BorderSide.none,
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 const _months = [
   'Jan',
   'Feb',

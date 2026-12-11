@@ -1,4 +1,5 @@
 import 'body_area.dart';
+import 'equipment.dart';
 
 /// One move inside a circuit. [name] is the set title. [cue] is the how-to.
 class MovementStep {
@@ -33,6 +34,7 @@ class MovementType {
     this.steps = const [],
     this.bothSides = false,
     this.sided = false,
+    this.equipment = const [],
   });
 
   factory MovementType.fromJson(Map<String, dynamic> json) {
@@ -55,6 +57,10 @@ class MovementType {
       ],
       bothSides: json['bothSides'] as bool? ?? false,
       sided: json['sided'] as bool? ?? false,
+      equipment: [
+        for (final name in json['equipment'] as List? ?? const [])
+          Equipment.parse(name as String),
+      ],
     );
   }
 
@@ -87,6 +93,9 @@ class MovementType {
   /// A routine slot can run both sides, or the left or the right alone.
   final bool sided;
 
+  /// Gear this movement needs. Empty means none.
+  final List<Equipment> equipment;
+
   /// Sets in one full walk. 0 when this movement has no steps.
   int get walkSets => steps.isEmpty ? 0 : steps.length * (bothSides ? 2 : 1);
 
@@ -103,8 +112,8 @@ class MovementType {
     return set <= steps.length ? 'Left side' : 'Right side';
   }
 
-  /// Catalog shape. Empty steps, a false [timed], a false [bothSides], and a
-  /// false [sided] are left out, matching the bundled file.
+  /// Catalog shape. Empty steps, empty [equipment], a false [timed], a false
+  /// [bothSides], and a false [sided] are left out, matching the bundled file.
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
@@ -119,5 +128,7 @@ class MovementType {
     if (bothSides) 'bothSides': true,
     if (sided) 'sided': true,
     if (steps.isNotEmpty) 'steps': [for (final step in steps) step.toJson()],
+    if (equipment.isNotEmpty)
+      'equipment': [for (final piece in equipment) piece.name],
   };
 }

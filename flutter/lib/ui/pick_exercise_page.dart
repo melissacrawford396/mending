@@ -243,70 +243,75 @@ class _PickExercisePageState extends State<PickExercisePage> {
             ),
           ),
         Expanded(
-          child: movements.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                  child: Text(
-                    'No movements match.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: ink, fontSize: 16),
-                  ),
-                )
-              : ListView.separated(
-                  key: const Key('exercise-list'),
-                  controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-                  itemCount: movements.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final movement = movements[index];
-                    final exercise = model.findExercise(movement.id);
-                    final mark = movementMarkColor(
-                      context,
-                      passed: exercise?.passed ?? false,
-                      hidden: exercise?.hidden ?? false,
-                    );
-                    return _ExerciseCard(
-                      color: mark,
-                      checked: _picked.contains(movement.id),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Checkbox(
-                            key: Key('pick-${movement.id}'),
-                            value: _picked.contains(movement.id),
-                            onChanged: (_) => _togglePicked(movement.id),
-                          ),
-                          Expanded(
-                            child: MovementTile(
-                              movement: movement,
-                              active: true,
-                              showActions: true,
-                              showPass: false,
-                              onChecked: picking
-                                  ? () => _togglePicked(movement.id)
-                                  : null,
-                            ),
-                          ),
-                        ],
+          child: Stack(
+            children: [
+              movements.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                      child: Text(
+                        'No movements match.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: ink, fontSize: 16),
                       ),
-                    );
-                  },
+                    )
+                  : ListView.separated(
+                      key: const Key('exercise-list'),
+                      controller: _scroll,
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 20),
+                      itemCount: movements.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final movement = movements[index];
+                        final exercise = model.findExercise(movement.id);
+                        final mark = movementMarkColor(
+                          context,
+                          passed: exercise?.passed ?? false,
+                          hidden: exercise?.hidden ?? false,
+                        );
+                        return _ExerciseCard(
+                          color: mark,
+                          checked: _picked.contains(movement.id),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Checkbox(
+                                key: Key('pick-${movement.id}'),
+                                value: _picked.contains(movement.id),
+                                onChanged: (_) => _togglePicked(movement.id),
+                              ),
+                              Expanded(
+                                child: MovementTile(
+                                  movement: movement,
+                                  active: true,
+                                  showActions: true,
+                                  showPass: false,
+                                  onChecked: picking
+                                      ? () => _togglePicked(movement.id)
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 8,
+                child: Center(
+                  child: _AddCustomExerciseButton(
+                    onCreated: picking
+                        ? (id) {
+                            setState(() {
+                              if (!_picked.contains(id)) _picked.add(id);
+                            });
+                          }
+                        : null,
+                  ),
                 ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: _AddCustomExerciseButton(
-              onCreated: picking
-                  ? (id) {
-                      setState(() {
-                        if (!_picked.contains(id)) _picked.add(id);
-                      });
-                    }
-                  : null,
-            ),
+              ),
+            ],
           ),
         ),
         if (_picked.isNotEmpty)
@@ -320,7 +325,15 @@ class _PickExercisePageState extends State<PickExercisePage> {
                       onPressed: () =>
                           Navigator.of(context).pop(List<String>.of(_picked)),
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
+                        minimumSize: Size.fromHeight(
+                          heightShare(
+                            context,
+                            phoneShare: 0.06,
+                            wideShare: 0.03,
+                            min: 44,
+                            max: 64,
+                          ),
+                        ),
                         textStyle: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -332,7 +345,15 @@ class _PickExercisePageState extends State<PickExercisePage> {
                       key: const Key('make-routine-from-selection'),
                       onPressed: _makeRoutine,
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
+                        minimumSize: Size.fromHeight(
+                          heightShare(
+                            context,
+                            phoneShare: 0.06,
+                            wideShare: 0.03,
+                            min: 44,
+                            max: 64,
+                          ),
+                        ),
                         textStyle: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -381,47 +402,64 @@ class _AddCustomExerciseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 4),
-      child: InkWell(
-        key: const Key('add-custom-exercise'),
-        onTap: () async {
-          final id = await Navigator.of(context).push<String>(
-            MaterialPageRoute<String>(builder: (_) => const AddExercisePage()),
-          );
-          if (id != null) onCreated?.call(id);
-        },
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: context.mending.blue,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    Icons.add,
-                    color: context.mending.isDark ? mendingInk : Colors.white,
+    final height = heightShare(
+      context,
+      phoneShare: 0.06,
+      wideShare: 0.03,
+      min: 44,
+      max: 64,
+    );
+    final disc = height * 0.72;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return SizedBox(
+      height: height,
+      child: FloatingPill(
+        child: InkWell(
+          key: const Key('add-custom-exercise'),
+          onTap: () async {
+            final id = await Navigator.of(context).push<String>(
+              MaterialPageRoute<String>(
+                builder: (_) => const AddExercisePage(),
+              ),
+            );
+            if (id != null) onCreated?.call(id);
+          },
+          customBorder: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.mending.blue,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox(
+                    width: disc,
+                    height: disc,
+                    child: Icon(
+                      Icons.add,
+                      size: disc * 0.55,
+                      color: context.mending.isDark ? mendingInk : Colors.white,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'Add Exercise',
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Add Exercise',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: context.mending.ink,
+                      fontSize: (height * 0.30 / scale).clamp(13.0, 22.0),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

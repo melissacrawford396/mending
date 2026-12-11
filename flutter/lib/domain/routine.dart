@@ -49,12 +49,14 @@ class RoutineSlot {
     required this.movementId,
     this.count,
     this.side,
+    this.timed,
   }) : seconds = null;
 
   const RoutineSlot.rest({required this.id, this.seconds = defaultRestSeconds})
     : movementId = null,
       count = null,
-      side = null;
+      side = null,
+      timed = null;
 
   final String id;
   final String? movementId;
@@ -66,6 +68,9 @@ class RoutineSlot {
   /// Both sides, or one side, for a sided movement. Empty for the rest.
   final SlotSide? side;
 
+  /// Hold for time, or count reps. Empty uses the exercise's own choice.
+  final bool? timed;
+
   bool get isRest => movementId == null;
 
   int get restSeconds {
@@ -73,7 +78,12 @@ class RoutineSlot {
     return value < minRestSeconds ? minRestSeconds : value;
   }
 
-  RoutineSlot copyWith({int? count, int? seconds, SlotSide? side}) {
+  RoutineSlot copyWith({
+    int? count,
+    int? seconds,
+    SlotSide? side,
+    bool? timed,
+  }) {
     if (isRest) {
       return RoutineSlot.rest(id: id, seconds: seconds ?? restSeconds);
     }
@@ -82,6 +92,7 @@ class RoutineSlot {
       movementId: movementId!,
       count: count ?? this.count,
       side: side ?? this.side,
+      timed: timed ?? this.timed,
     );
   }
 
@@ -90,6 +101,7 @@ class RoutineSlot {
     if (movementId != null) 'movementId': movementId,
     if (!isRest && count != null) 'count': count,
     if (!isRest && side != null) 'side': side!.name,
+    if (!isRest && timed != null) 'timed': timed,
     if (isRest) 'seconds': restSeconds,
   };
 
@@ -103,6 +115,7 @@ class RoutineSlot {
         movementId: movementId,
         count: count != null && count > 0 ? count : null,
         side: SlotSide.parse(json['side']),
+        timed: json['timed'] as bool?,
       );
     }
     final seconds = json['seconds'] as int? ?? defaultRestSeconds;
@@ -298,6 +311,7 @@ RoutineSlot copiedSlot(RoutineSlot slot) {
     movementId: slot.movementId!,
     count: slot.count,
     side: slot.side,
+    timed: slot.timed,
   );
 }
 

@@ -236,6 +236,42 @@
       "defaultRestSeconds": 30,
       "timed": true,
       "description": "One knee down other on foot. Lean forwards and then back."
+    },
+    {
+      "id": "dumbbell-bench-press",
+      "name": "Dumbbell Bench Press",
+      "area": "chest",
+      "defaultSets": 3,
+      "defaultReps": 10,
+      "defaultFrequency": 2,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 60,
+      "equipment": ["dumbbells"],
+      "description": "Lying flat on your back pressing toward the ceiling."
+    },
+    {
+      "id": "incline-dumbbell-bench-press",
+      "name": "Incline Dumbbell Bench Press",
+      "area": "chest",
+      "defaultSets": 3,
+      "defaultReps": 10,
+      "defaultFrequency": 2,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 60,
+      "equipment": ["dumbbells"],
+      "description": "Lying on your back with the bench set to a 45-degree incline."
+    },
+    {
+      "id": "seated-dumbbell-shoulder-press",
+      "name": "Seated Dumbbell Shoulder Press",
+      "area": "shoulders",
+      "defaultSets": 3,
+      "defaultReps": 10,
+      "defaultFrequency": 2,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 60,
+      "equipment": ["dumbbells"],
+      "description": "Sitting upright with the bench back set to 90 degrees."
     }
   ]
 }

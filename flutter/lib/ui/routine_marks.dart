@@ -20,13 +20,38 @@ class RoutineMarks extends StatelessWidget {
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     final circles = <Widget>[];
+    var extra = 0;
     for (final slot in slots) {
       final mark = _markFor(model, slot);
       if (mark == null) continue;
+      if (circles.length == max) {
+        extra += 1;
+        continue;
+      }
       circles.add(
         Padding(padding: const EdgeInsets.only(right: 6), child: mark),
       );
-      if (circles.length == max) break;
+    }
+    if (extra > 0) {
+      circles.add(
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: _Circle(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '+$extra',
+                key: const Key('routine-marks-more'),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     }
     if (circles.isEmpty) return const SizedBox.shrink();
     return Row(children: circles);

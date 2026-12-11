@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/alert_mode.dart';
+import '../domain/tab_icon_size.dart';
 import '../domain/text_size.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
@@ -25,6 +26,7 @@ class StoreData {
     this.use24Hour = true,
     this.darkMode = false,
     this.textSize = defaultTextSize,
+    this.tabIconSize = defaultTabIconSize,
     this.alert = AlertMode.vibrate,
     this.alertSound = '',
     this.alertSoundTitle = 'Default',
@@ -55,6 +57,9 @@ class StoreData {
 
   /// Index into [textSizeScales].
   final int textSize;
+
+  /// Index into [tabIconScales].
+  final int tabIconSize;
 
   /// Buzz, chime, or stay quiet when a hold finishes.
   final AlertMode alert;
@@ -88,6 +93,7 @@ class StoreData {
     bool? use24Hour,
     bool? darkMode,
     int? textSize,
+    int? tabIconSize,
     AlertMode? alert,
     String? alertSound,
     String? alertSoundTitle,
@@ -110,6 +116,7 @@ class StoreData {
       use24Hour: use24Hour ?? this.use24Hour,
       darkMode: darkMode ?? this.darkMode,
       textSize: textSize ?? this.textSize,
+      tabIconSize: tabIconSize ?? this.tabIconSize,
       alert: alert ?? this.alert,
       alertSound: alertSound ?? this.alertSound,
       alertSoundTitle: alertSoundTitle ?? this.alertSoundTitle,
@@ -133,6 +140,7 @@ class StoreData {
     'use24Hour': use24Hour,
     'darkMode': darkMode,
     'textSize': textSize,
+    'tabIconSize': tabIconSize,
     'vibrate': alert.buzzes,
     'alert': alert.name,
     'alertSound': alertSound,
@@ -157,6 +165,7 @@ class StoreData {
       use24Hour: json['use24Hour'] as bool? ?? true,
       darkMode: json['darkMode'] as bool? ?? false,
       textSize: textSizeFromJson(json['textSize']),
+      tabIconSize: tabIconSizeFromJson(json['tabIconSize']),
       alert: AlertMode.parse(
         json['alert'] as String?,
         vibrate: json['vibrate'] as bool? ?? true,
@@ -247,6 +256,7 @@ abstract class MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required int textSize,
+    required int tabIconSize,
     required AlertMode alert,
     required String alertSound,
     required String alertSoundTitle,
@@ -322,6 +332,7 @@ class MemoryMendingStore implements MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required int textSize,
+    required int tabIconSize,
     required AlertMode alert,
     required String alertSound,
     required String alertSoundTitle,
@@ -336,6 +347,7 @@ class MemoryMendingStore implements MendingStore {
       use24Hour: use24Hour,
       darkMode: darkMode,
       textSize: textSize,
+      tabIconSize: tabIconSize,
       alert: alert,
       alertSound: alertSound,
       alertSoundTitle: alertSoundTitle,
@@ -366,6 +378,7 @@ StoreData _copy(StoreData data) {
     use24Hour: data.use24Hour,
     darkMode: data.darkMode,
     textSize: data.textSize,
+    tabIconSize: data.tabIconSize,
     alert: data.alert,
     alertSound: data.alertSound,
     alertSoundTitle: data.alertSoundTitle,
@@ -458,6 +471,7 @@ class PrefsMendingStore implements MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required int textSize,
+    required int tabIconSize,
     required AlertMode alert,
     required String alertSound,
     required String alertSoundTitle,
@@ -472,6 +486,7 @@ class PrefsMendingStore implements MendingStore {
       use24Hour: use24Hour,
       darkMode: darkMode,
       textSize: textSize,
+      tabIconSize: tabIconSize,
       alert: alert,
       alertSound: alertSound,
       alertSoundTitle: alertSoundTitle,

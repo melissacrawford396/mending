@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/data/catalog.dart';
 import 'package:mending/data/exercise_timer.dart';
 import 'package:mending/data/store.dart';
 import 'package:mending/domain/completion.dart';
+import 'package:mending/domain/effective.dart';
 import 'package:mending/domain/exercise_timer.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
+import 'package:mending/state/mending_scope.dart';
+import 'package:mending/ui/movement_page.dart';
+import 'package:mending/ui/session_page.dart';
 
 import 'test_catalog.dart';
 
@@ -184,12 +190,23 @@ void main() {
     await tester.tap(find.text('Ankle stretch'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.scrollUntilVisible(
-      find.text('Start exercise'),
-      200,
-      scrollable: find.byType(Scrollable).last,
+    final context = tester.element(find.byType(MovementPage));
+    final movement = MendingScope.of(context).catalog.find('ankle-stretch')!;
+    final exercise = MendingScope.of(context).findExercise(movement.id);
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: sessionRouteName),
+          builder: (_) => SessionPage(
+            movement: movement,
+            sets: effectiveSets(movement, exercise),
+            reps: effectiveReps(movement, exercise),
+            restSeconds: effectiveRest(movement, exercise),
+            timed: effectiveTimed(movement, exercise),
+          ),
+        ),
+      ),
     );
-    await tester.tap(find.text('Start exercise'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 

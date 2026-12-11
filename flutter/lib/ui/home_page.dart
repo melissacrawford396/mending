@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../domain/effective.dart';
+import '../domain/tab_icon_size.dart';
 import '../domain/readiness.dart';
 import '../domain/routine.dart';
 import '../state/mending_scope.dart';
@@ -130,6 +133,25 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final model = MendingScope.of(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final labelSize = 12 * textScale;
+    final iconSize = tabIconBase * tabIconScales[model.tabIconSize];
+    final systemGap = MediaQuery.viewPaddingOf(context).bottom;
+    final gap = systemGap > matchedBottomGap ? systemGap : matchedBottomGap;
+    final share = heightShare(
+      context,
+      phoneShare: 0.10,
+      wideShare: 0.05,
+      min: 56,
+      max: 80,
+    );
+    final group = iconSize + labelSize + 8;
+    var barHeight = share > group ? share : group;
+    if (barHeight < gap) barHeight = gap;
+    final ink = context.mending.ink;
+    final blue = context.mending.blue;
+    Widget tabIcon(IconData icon) => Icon(icon, size: iconSize);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -156,39 +178,56 @@ class _HomePageState extends State<HomePage> {
         ),
         bottomNavigationBar: _hideBar[index]
             ? null
-            : NavigationBar(
-                selectedIndex: index,
-                onDestinationSelected: (value) {
-                  final exercisesDeep =
-                      _navKeys[1].currentState?.canPop() ?? false;
-                  for (final key in _navKeys) {
-                    key.currentState?.popUntil((route) => route.isFirst);
-                  }
-                  if ((index == 1 && value != 1) || exercisesDeep) {
-                    _exerciseRewind.value++;
-                  }
-                  setState(() => index = value);
-                  if (value == 2) {
-                    unawaited(MendingScope.of(context).purgeDeleted());
-                  }
-                },
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'Home',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.accessibility_new_outlined),
-                    selectedIcon: Icon(Icons.accessibility_new_rounded),
-                    label: 'Exercises',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.calendar_month_outlined),
-                    selectedIcon: Icon(Icons.calendar_month),
-                    label: 'History',
-                  ),
-                ],
+            : MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.noScaling,
+                  padding: MediaQuery.paddingOf(
+                    context,
+                  ).copyWith(top: 0, bottom: 0),
+                ),
+                child: NavigationBar(
+                  height: barHeight,
+                  selectedIndex: index,
+                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                    final selected = states.contains(WidgetState.selected);
+                    return TextStyle(
+                      color: selected ? blue : ink,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      fontSize: labelSize,
+                    );
+                  }),
+                  onDestinationSelected: (value) {
+                    final exercisesDeep =
+                        _navKeys[1].currentState?.canPop() ?? false;
+                    for (final key in _navKeys) {
+                      key.currentState?.popUntil((route) => route.isFirst);
+                    }
+                    if ((index == 1 && value != 1) || exercisesDeep) {
+                      _exerciseRewind.value++;
+                    }
+                    setState(() => index = value);
+                    if (value == 2) {
+                      unawaited(MendingScope.of(context).purgeDeleted());
+                    }
+                  },
+                  destinations: [
+                    NavigationDestination(
+                      icon: tabIcon(Icons.home_outlined),
+                      selectedIcon: tabIcon(Icons.home_rounded),
+                      label: 'Home',
+                    ),
+                    NavigationDestination(
+                      icon: tabIcon(Icons.accessibility_new_outlined),
+                      selectedIcon: tabIcon(Icons.accessibility_new_rounded),
+                      label: 'Exercises',
+                    ),
+                    NavigationDestination(
+                      icon: tabIcon(Icons.calendar_month_outlined),
+                      selectedIcon: tabIcon(Icons.calendar_month),
+                      label: 'History',
+                    ),
+                  ],
+                ),
               ),
       ),
     );
@@ -280,6 +319,9 @@ class _HomeListState extends State<HomeList> {
   _RoutineDrop? _over;
   Offset? _dragGlobal;
   Timer? _edgeScroll;
+  var _mainShown = 5;
+  var _searchOpen = false;
+  final _query = TextEditingController();
 
   @override
   void didChangeDependencies() {
@@ -343,7 +385,15 @@ class _HomeListState extends State<HomeList> {
     }
     _edgeScroll?.cancel();
     _scroll.dispose();
+    _query.dispose();
     super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searchOpen = !_searchOpen;
+      if (!_searchOpen) _query.clear();
+    });
   }
 
   void _trackDrag(Offset global) {
@@ -472,93 +522,258 @@ class _HomeListState extends State<HomeList> {
         ready.add(spot.withArrival(_notice ? _Arrival.notice : _Arrival.grey));
       }
     }
-    int mainKindIndex(int visible) {
-      final mains = [
-        for (final routine in model.routines)
-          if (routine.kind == RoutineKind.main) routine,
-      ];
-      if (visible >= ready.length) return mains.length;
-      final at = mains.indexWhere(
-        (routine) => routine.id == ready[visible].routine.id,
-      );
-      return at < 0 ? mains.length : at;
+    bool matches(Routine routine) {
+      final needle = _query.text.trim().toLowerCase();
+      if (needle.isEmpty) return true;
+      if (routine.name.toLowerCase().contains(needle)) return true;
+      for (final slot in routine.slots) {
+        final id = slot.movementId;
+        if (id == null) continue;
+        final name = model.catalog.find(id)?.name.toLowerCase();
+        if (name != null && name.contains(needle)) return true;
+      }
+      return false;
     }
 
-    int sameIndex(int visible) => visible;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final matchedReady = [
+      for (final spot in ready)
+        if (matches(spot.routine)) spot,
+    ];
+    final matchedWaiting = [
+      for (final spot in waiting)
+        if (matches(spot.routine)) spot,
+    ];
+    final matchedWarmups = [
+      for (final spot in warmups)
+        if (matches(spot.routine)) spot,
+    ];
+    final matchedCooldowns = [
+      for (final spot in cooldowns)
+        if (matches(spot.routine)) spot,
+    ];
+    final mainVisible = matchedReady.take(_mainShown).toList();
+    if (_arrivingId != null) {
+      for (final spot in ready) {
+        if (spot.routine.id != _arrivingId) continue;
+        if (mainVisible.any((row) => row.routine.id == spot.routine.id)) {
+          break;
+        }
+        mainVisible.add(spot);
+        break;
+      }
+    }
+
+    int dropIndex({
+      required RoutineKind kind,
+      required List<_RoutineSpot> shown,
+      required List<_RoutineSpot> source,
+      required bool cap,
+      required int visible,
+    }) {
+      final group = [
+        for (final routine in model.routines)
+          if (routine.kind == kind) routine,
+      ];
+      int atId(String id) {
+        final at = group.indexWhere((routine) => routine.id == id);
+        return at < 0 ? group.length : at;
+      }
+
+      if (visible < shown.length) return atId(shown[visible].routine.id);
+      if (cap) {
+        for (final spot in source) {
+          if (!shown.any((row) => row.routine.id == spot.routine.id)) {
+            return atId(spot.routine.id);
+          }
+        }
+        return group.length;
+      }
+      if (shown.isEmpty) return group.length;
+      final at = atId(shown.last.routine.id);
+      return at >= group.length ? group.length : at + 1;
+    }
+
+    int mainKindIndex(int visible) {
+      return dropIndex(
+        kind: RoutineKind.main,
+        shown: mainVisible,
+        source: matchedReady,
+        cap: true,
+        visible: visible,
+      );
+    }
+
+    int warmupIndex(int visible) {
+      return dropIndex(
+        kind: RoutineKind.warmup,
+        shown: matchedWarmups,
+        source: matchedWarmups,
+        cap: false,
+        visible: visible,
+      );
+    }
+
+    int cooldownIndex(int visible) {
+      return dropIndex(
+        kind: RoutineKind.cooldown,
+        shown: matchedCooldowns,
+        source: matchedCooldowns,
+        cap: false,
+        visible: visible,
+      );
+    }
+
+    return Stack(
       children: [
-        Expanded(
-          child: ListView(
-            key: const Key('home-list'),
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-            children: [
-              Text(
-                'Routines',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (model.routines.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+        ListView(
+          key: const Key('home-list'),
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          children: [
+            Row(
+              children: [
+                Expanded(
                   child: Text(
-                    'No routines yet.',
-                    textAlign: TextAlign.center,
+                    'Routines',
                     style: TextStyle(
-                      color: ink.withValues(alpha: 0.7),
-                      fontSize: 16,
+                      color: ink,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-              ..._kindSection(
-                kind: RoutineKind.main,
-                title: 'Main',
-                spots: ready,
-                kindIndex: mainKindIndex,
-                checked: (_) => false,
-              ),
-              if (waiting.isNotEmpty) ...[
-                const _SectionTitle('Waiting'),
-                for (final spot in waiting)
-                  _AnimatedRoutine(
-                    key: spot.arrival == _Arrival.arriving
-                        ? _arrivingKey
-                        : null,
-                    spot: spot,
-                    onTap: () => _open(spot.routine),
-                    checked: true,
+                IconButton(
+                  key: const Key('home-search'),
+                  tooltip: 'Search',
+                  onPressed: _toggleSearch,
+                  style: IconButton.styleFrom(
+                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                    shape: const CircleBorder(),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.all(8),
+                    minimumSize: const Size.square(40),
                   ),
+                  icon: Icon(Icons.search, color: ink, size: 24),
+                ),
               ],
-              ..._kindSection(
+            ),
+            if (_searchOpen)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.mending.paper,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: ink.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Icon(Icons.search, size: 20, color: ink),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('home-routine-search'),
+                          controller: _query,
+                          autofocus: true,
+                          textInputAction: TextInputAction.search,
+                          onChanged: (_) => setState(() {}),
+                          style: TextStyle(color: ink, fontSize: 16),
+                          decoration: const InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            hintText: 'Search',
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(vertical: 10),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (model.routines.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+                child: Text(
+                  'No routines yet.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: ink.withValues(alpha: 0.7),
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ..._kindSection(
+              kind: RoutineKind.main,
+              title: 'Main',
+              spots: mainVisible,
+              kindIndex: mainKindIndex,
+              checked: (_) => false,
+              batchBreaks: true,
+              footer: _mainFold(
+                onMore: matchedReady.length > _mainShown
+                    ? () => setState(() => _mainShown += 5)
+                    : null,
+                onLess: _mainShown > 5 && matchedReady.length > 5
+                    ? () => setState(() => _mainShown -= 5)
+                    : null,
+              ),
+            ),
+            if (matchedWaiting.isNotEmpty) ...[
+              const _SectionTitle('Waiting', compact: true),
+              for (final spot in matchedWaiting)
+                _AnimatedRoutine(
+                  key: spot.arrival == _Arrival.arriving ? _arrivingKey : null,
+                  spot: spot,
+                  onTap: () => _open(spot.routine),
+                  checked: true,
+                ),
+            ],
+            ..._divided(
+              _kindSection(
                 kind: RoutineKind.warmup,
                 title: 'Warmup',
-                spots: warmups,
-                kindIndex: sameIndex,
+                spots: matchedWarmups,
+                kindIndex: warmupIndex,
                 checked: (spot) => !spot.status.ready,
               ),
-              ..._kindSection(
+              ruleKey: const Key('home-rule-warmup'),
+            ),
+            ..._divided(
+              _kindSection(
                 kind: RoutineKind.cooldown,
                 title: 'Cooldown',
-                spots: cooldowns,
-                kindIndex: sameIndex,
+                spots: matchedCooldowns,
+                kindIndex: cooldownIndex,
                 checked: (spot) => !spot.status.ready,
               ),
-            ],
-          ),
+              ruleKey: const Key('home-rule-cooldown'),
+            ),
+          ],
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(8, 4, 16, 8),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: _MakeRoutineButton(),
-          ),
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 8,
+          child: Center(child: _MakeRoutineButton()),
         ),
       ],
     );
+  }
+
+  Widget? _mainFold({
+    required VoidCallback? onMore,
+    required VoidCallback? onLess,
+  }) {
+    if (onMore == null && onLess == null) return null;
+    return _MainFold(onMore: onMore, onLess: onLess);
+  }
+
+  List<Widget> _divided(List<Widget> section, {required Key ruleKey}) {
+    if (section.isEmpty) return section;
+    return [_SectionRule(ruleKey: ruleKey), ...section];
   }
 
   List<Widget> _kindSection({
@@ -567,24 +782,39 @@ class _HomeListState extends State<HomeList> {
     required List<_RoutineSpot> spots,
     required int Function(int visible) kindIndex,
     required bool Function(_RoutineSpot spot) checked,
+    Widget? footer,
+    bool batchBreaks = false,
   }) {
     if (spots.isEmpty && _draggingId == null) return const [];
     return [
       _SectionTitle(title),
       for (var i = 0; i < spots.length; i++)
-        _dragRow(
-          spot: spots[i],
-          kind: kind,
-          index: i,
-          kindIndex: kindIndex,
-          checked: checked(spots[i]),
-        ),
+        if (batchBreaks && (i + 1) % 5 == 0 && i + 1 < spots.length)
+          _OpenedBreak(
+            row: _dragRow(
+              spot: spots[i],
+              kind: kind,
+              index: i,
+              kindIndex: kindIndex,
+              checked: checked(spots[i]),
+            ),
+            mark: _BatchMark(key: Key('home-main-break-${i + 1}')),
+          )
+        else
+          _dragRow(
+            spot: spots[i],
+            kind: kind,
+            index: i,
+            kindIndex: kindIndex,
+            checked: checked(spots[i]),
+          ),
       _endTarget(
         kind: kind,
         index: spots.length,
         kindIndex: kindIndex,
         roomy: spots.isEmpty,
       ),
+      if (footer != null) footer,
     ];
   }
 
@@ -647,6 +877,8 @@ class _HomeListState extends State<HomeList> {
     required bool roomy,
   }) {
     final hot = _over?.kind == kind && _over?.index == index;
+    // The extra space is only a drop target while a row is moving.
+    final height = _draggingId == null ? 0.0 : (roomy ? 48.0 : 36.0);
     return DragTarget<String>(
       onMove: (_) => _hover(kind, index),
       onAcceptWithDetails: (details) {
@@ -655,7 +887,7 @@ class _HomeListState extends State<HomeList> {
       builder: (context, _, _) {
         return SizedBox(
           key: Key('home-end-${kind.name}'),
-          height: roomy ? 48 : 36,
+          height: height,
           child: hot ? const _HomeInsertBar() : const SizedBox.shrink(),
         );
       },
@@ -768,6 +1000,9 @@ class _AnimatedRoutine extends StatelessWidget {
   }
 }
 
+/// Space under a routine card. The batch dash is centered across this gap.
+const _cardBottomGap = 10.0;
+
 class _RoutineCard extends StatelessWidget {
   const _RoutineCard({
     required this.spot,
@@ -791,13 +1026,14 @@ class _RoutineCard extends StatelessWidget {
       highlight.clamp(0.0, 1.0),
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: _cardBottomGap),
       child: _HomeOutline(
         color: wash,
         child: RoutineRow(
           routine: spot.routine,
           onTap: done ? () {} : onTap,
           checked: checked,
+          waiting: spot.status.ready ? null : spot.status.label,
         ),
       ),
     );
@@ -896,23 +1132,437 @@ class _HomeInsertBar extends StatelessWidget {
   }
 }
 
+class _MainFold extends StatelessWidget {
+  const _MainFold({required this.onMore, required this.onLess});
+
+  final VoidCallback? onMore;
+  final VoidCallback? onLess;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (onMore != null) _GreyFold(onPressed: onMore!, onLess: onLess),
+        if (onMore == null && onLess != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 16, bottom: 10),
+              child: _SeeLessTriangle(onPressed: onLess!),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A grey lip under Main. See more sits on the middle of its bottom edge.
+class _GreyFold extends StatelessWidget {
+  const _GreyFold({required this.onPressed, this.onLess});
+
+  final VoidCallback onPressed;
+  final VoidCallback? onLess;
+
+  static const _bandHeight = 32.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    final buttonHeight = MediaQuery.textScalerOf(context).scale(14) + 26;
+    final moreWidth = _scaledLabelWidth(context, 'See more', 14) + 32;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final room = (constraints.maxWidth - moreWidth) / 2;
+          return SizedBox(
+            height: _bandHeight + buttonHeight / 2,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                SizedBox(
+                  key: const Key('home-main-peek'),
+                  height: _bandHeight,
+                  width: double.infinity,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: ink.withValues(alpha: 0.14),
+                      borderRadius: const BorderRadius.only(
+                        bottomLeft: Radius.circular(12),
+                        bottomRight: Radius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: _bandHeight - buttonHeight / 2,
+                  height: buttonHeight,
+                  child: Center(
+                    child: OutlinedButton(
+                      key: const Key('home-main-more'),
+                      onPressed: onPressed,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: ink,
+                        backgroundColor: context.mending.paper,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.standard,
+                        minimumSize: Size(0, buttonHeight),
+                        maximumSize: Size(1000, buttonHeight),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                        shape: const StadiumBorder(),
+                        textStyle: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      child: const Text('See more'),
+                    ),
+                  ),
+                ),
+                if (onLess != null)
+                  Positioned(
+                    left: 0,
+                    top: -4,
+                    child: _SeeLessTriangle(
+                      onPressed: onLess!,
+                      maxWidth: room > 4 ? room - 4 : room,
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+double _scaledLabelWidth(BuildContext context, String text, double fontSize) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w500),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
+/// An upward triangle. See less sits along the base.
+class _SeeLessTriangle extends StatelessWidget {
+  const _SeeLessTriangle({required this.onPressed, this.maxWidth});
+
+  final VoidCallback onPressed;
+  final double? maxWidth;
+
+  static const _baseWidth = 100.0;
+  static const _baseHeight = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    var width = _baseWidth * scale;
+    final height = _baseHeight * scale;
+    final cap = maxWidth;
+    if (cap != null && cap < width) width = cap < 0 ? 0 : cap;
+    final shape = _UpTriangleBorder(ink);
+    return _TriangleHit(
+      child: Material(
+        key: const Key('home-main-less'),
+        color: context.mending.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: shape,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: shape,
+          hoverColor: ink.withValues(alpha: 0.08),
+          highlightColor: ink.withValues(alpha: 0.12),
+          splashColor: ink.withValues(alpha: 0.16),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+                child: Text(
+                  'See less',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UpTriangleBorder extends ShapeBorder {
+  const _UpTriangleBorder(this.color);
+
+  final Color color;
+
+  static const _stroke = 2.0;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) {
+    return getOuterPath(rect, textDirection: textDirection);
+  }
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    return Path()
+      ..moveTo(rect.center.dx, rect.top)
+      ..lineTo(rect.right, rect.bottom)
+      ..lineTo(rect.left, rect.bottom)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    canvas.drawPath(
+      _inset(rect, _stroke),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _stroke
+        ..strokeJoin = StrokeJoin.miter,
+    );
+  }
+
+  /// A smaller triangle so the stroke stays inside the clipped shape.
+  Path _inset(Rect rect, double inset) {
+    final width = rect.width;
+    final height = rect.height;
+    final span = math.sqrt(math.pow(width / 2, 2) + math.pow(height, 2));
+    if (width <= inset * 2 || height <= inset * 2 || span == 0) {
+      return getOuterPath(rect);
+    }
+    final apexY = rect.top + inset * 2 * span / width;
+    final baseY = rect.bottom - inset;
+    final startX = rect.center.dx + inset * height / span;
+    final startY = rect.top + inset * (width / 2) / span;
+    final t = (baseY - startY) / height;
+    final leftX = startX - width / 2 * t;
+    final rightX = rect.right - (leftX - rect.left);
+    return Path()
+      ..moveTo(rect.center.dx, apexY)
+      ..lineTo(rightX, baseY)
+      ..lineTo(leftX, baseY)
+      ..close();
+  }
+
+  @override
+  ShapeBorder scale(double t) => this;
+
+  @override
+  bool operator ==(Object other) {
+    return other is _UpTriangleBorder && other.color == color;
+  }
+
+  @override
+  int get hashCode => color.hashCode;
+}
+
+/// Hits only the upward triangle, so the empty corners are not the button.
+class _TriangleHit extends SingleChildRenderObjectWidget {
+  const _TriangleHit({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTriangleHit();
+}
+
+class _RenderTriangleHit extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position) || !_inTriangle(position)) return false;
+    return hitTestChildren(result, position: position);
+  }
+
+  bool _inTriangle(Offset point) {
+    final width = size.width;
+    final height = size.height;
+    if (width <= 0 || height <= 0) return false;
+    if (point.dy < 0 || point.dy > height) return false;
+    final half = point.dy / height * width / 2;
+    return (point.dx - width / 2).abs() <= half;
+  }
+}
+
+/// Puts a short dotted mark under [row]. The mark is a quarter of the row
+/// wide and about a fifth of the row tall.
+class _OpenedBreak extends MultiChildRenderObjectWidget {
+  _OpenedBreak({required Widget row, required Widget mark})
+    : super(children: [row, mark]);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderOpenedBreak();
+  }
+}
+
+class _BreakParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderOpenedBreak extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _BreakParentData> {
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _BreakParentData) {
+      child.parentData = _BreakParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final row = firstChild!;
+    final mark = childAfter(row)!;
+    row.layout(constraints, parentUsesSize: true);
+    final markSize = Size(row.size.width * 0.25, row.size.height * 0.2);
+    mark.layout(BoxConstraints.tight(markSize), parentUsesSize: true);
+    size = constraints.constrain(
+      Size(row.size.width, row.size.height + mark.size.height),
+    );
+    (row.parentData! as _BreakParentData).offset = Offset.zero;
+    (mark.parentData! as _BreakParentData).offset = Offset(
+      (size.width - mark.size.width) / 2,
+      row.size.height,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    var child = firstChild;
+    while (child != null) {
+      final parentData = child.parentData! as _BreakParentData;
+      context.paintChild(child, offset + parentData.offset);
+      child = parentData.nextSibling;
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    var child = lastChild;
+    while (child != null) {
+      final parentData = child.parentData! as _BreakParentData;
+      final transformed = position - parentData.offset;
+      if (child.hitTest(result, position: transformed)) return true;
+      child = parentData.previousSibling;
+    }
+    return false;
+  }
+}
+
+class _BatchMark extends StatelessWidget {
+  const _BatchMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashPainter(context.mending.ink.withValues(alpha: 0.28)),
+    );
+  }
+}
+
+class _DashPainter extends CustomPainter {
+  const _DashPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    const dash = 6.0;
+    const gap = 4.0;
+    const stroke = 3.0;
+    var top = (size.height - _cardBottomGap) / 2 - stroke / 2;
+    if (top < 0) top = 0;
+    if (top + stroke > size.height) {
+      top = size.height - stroke;
+      if (top < 0) top = 0;
+    }
+    var x = 0.0;
+    while (x < size.width) {
+      final remaining = size.width - x;
+      final width = remaining < dash ? remaining : dash;
+      canvas.drawRect(Rect.fromLTWH(x, top, width, stroke), paint);
+      x += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter oldDelegate) => oldDelegate.color != color;
+}
+
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+  const _SectionTitle(this.text, {this.compact = false});
 
   final String text;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+      padding: EdgeInsets.fromLTRB(4, compact ? 2 : 12, 4, compact ? 4 : 8),
       child: Text(
         text,
         style: TextStyle(
           color: context.mending.ink,
-          fontSize: 13,
+          fontSize: 16,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.4,
         ),
+      ),
+    );
+  }
+}
+
+class _SectionRule extends StatelessWidget {
+  const _SectionRule({required this.ruleKey});
+
+  final Key ruleKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.mending.ink.withValues(alpha: 0.28);
+    return Padding(
+      key: ruleKey,
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const dash = 6.0;
+          const gap = 4.0;
+          final count = (constraints.maxWidth / (dash + gap)).floor();
+          return Row(
+            children: [
+              for (var i = 0; i < count; i++)
+                Container(
+                  width: dash,
+                  height: 1,
+                  margin: const EdgeInsets.only(right: gap),
+                  color: color,
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -923,51 +1573,66 @@ class _MakeRoutineButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 4),
-      child: InkWell(
-        key: const Key('make-routine'),
-        onTap: () async {
-          final model = MendingScope.of(context);
-          final routine = await model.createRoutine();
-          if (!context.mounted) return;
-          await Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => RoutineEditPage(routineId: routine.id),
+    final height = heightShare(
+      context,
+      phoneShare: 0.06,
+      wideShare: 0.03,
+      min: 44,
+      max: 64,
+    );
+    final disc = height * 0.72;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return SizedBox(
+      height: height,
+      child: FloatingPill(
+        child: InkWell(
+          key: const Key('make-routine'),
+          onTap: () async {
+            final model = MendingScope.of(context);
+            final routine = await model.createRoutine();
+            if (!context.mounted) return;
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => RoutineEditPage(routineId: routine.id),
+              ),
+            );
+          },
+          customBorder: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.mending.blue,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SizedBox(
+                    width: disc,
+                    height: disc,
+                    child: Icon(
+                      Icons.add,
+                      size: disc * 0.55,
+                      color: context.mending.isDark ? mendingInk : Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Make new routine',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: context.mending.ink,
+                      fontSize: (height * 0.30 / scale).clamp(13.0, 22.0),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          );
-        },
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: context.mending.blue,
-                  shape: BoxShape.circle,
-                ),
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    Icons.add,
-                    color: context.mending.isDark ? mendingInk : Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'Make new routine',
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

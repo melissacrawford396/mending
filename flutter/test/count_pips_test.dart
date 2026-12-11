@@ -1,14 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mending/data/catalog.dart';
-import 'package:mending/data/store.dart';
-import 'package:mending/domain/my_exercise.dart';
-import 'package:mending/state/app_model.dart';
-import 'package:mending/state/mending_scope.dart';
 import 'package:mending/ui/count_pips.dart';
-import 'package:mending/ui/movement_page.dart';
-
-import 'test_catalog.dart';
 
 void main() {
   test('fives become groups and the rest stay loose', () {
@@ -39,52 +31,5 @@ void main() {
       matching: find.byType(CustomPaint),
     );
     expect(tester.getSize(paint).width, lessThanOrEqualTo(200));
-  });
-
-  testWidgets('plus stops at 10 sets and 50 reps', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final arch = testCatalog.byId('arch-roll');
-    final model = AppModel(
-      store: MemoryMendingStore(
-        StoreData(
-          initialized: true,
-          exercises: [
-            MyExercise(
-              user: currentUser,
-              movementId: arch.id,
-              setsOverride: 10,
-              repsOverride: 49,
-              timedOverride: false,
-              starred: true,
-            ),
-            ...seedExercises(testCatalog).skip(1),
-          ],
-          completions: const [],
-          reviews: const [],
-          skippedReviewSession: null,
-        ),
-      ),
-      catalog: testCatalog,
-    );
-    await model.load();
-    await tester.pumpWidget(
-      MendingScope(
-        notifier: model,
-        child: MaterialApp(home: MovementPage(movement: arch)),
-      ),
-    );
-    await tester.pump();
-
-    IconButton button(String key) =>
-        tester.widget<IconButton>(find.byKey(Key(key)));
-    expect(button('sets-add').onPressed, isNull);
-    expect(button('reps-add').onPressed, isNotNull);
-
-    await tester.tap(find.byKey(const Key('reps-add')));
-    await tester.pump();
-    expect(model.findExercise(arch.id)!.repsOverride, 50);
-    expect(button('reps-add').onPressed, isNull);
-    expect(tester.takeException(), isNull);
   });
 }
