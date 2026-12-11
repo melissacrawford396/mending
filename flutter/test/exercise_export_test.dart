@@ -18,7 +18,10 @@ void main() {
     expect(text, contains('Arch roll (arch-roll): 3 sets, 12 s'));
     expect(text, contains('Ankle stretch (ankle-stretch): 2 sets, 30 s'));
     expect(text, contains('High plank (high-plank): 2 sets, 20 s'));
-    expect(text, contains('Hip circuit (hip-circuit): 8 sets, 10 s'));
+    expect(text, contains('Fire hydrant (fire-hydrant): 1 set, 10 s'));
+    expect(text, contains('Knee circle (knee-circle): 1 set, 10 s'));
+    expect(text, contains('Reverse circle (reverse-circle): 1 set, 10 s'));
+    expect(text, contains('Kick back (kick-back): 1 set, 10 s'));
     expect(text.indexOf('Arch roll'), lessThan(text.indexOf('High plank')));
   });
 }

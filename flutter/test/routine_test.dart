@@ -24,14 +24,70 @@ void main() {
     );
   }
 
-  test('a missing routine list loads empty', () {
+  test('an old save with no routines gains the hip circuit', () {
     final data = StoreData.fromJson({
       'initialized': true,
       'exercises': [],
       'completions': [],
       'reviews': [],
     });
+    final routine = data.routines.single;
+    expect(routine.id, hipCircuitRoutineId);
+    expect(routine.name, 'Hip circuit');
+    expect(routine.slots.map((slot) => slot.movementId), [
+      ...hipCircuitMovementIds,
+      ...hipCircuitMovementIds,
+    ]);
+    expect(
+      routine.slots.take(4).every((slot) => slot.side == SlotSide.right),
+      isTrue,
+    );
+    expect(
+      routine.slots.skip(4).every((slot) => slot.side == SlotSide.left),
+      isTrue,
+    );
+  });
+
+  test('schema 3 with no routines stays empty', () {
+    final data = StoreData.fromJson({
+      'schemaVersion': 3,
+      'initialized': true,
+      'exercises': [],
+      'completions': [],
+      'reviews': [],
+    });
     expect(data.routines, isEmpty);
+  });
+
+  test('a hip circuit slot expands into the eight moves', () {
+    final data = StoreData.fromJson({
+      'schemaVersion': 2,
+      'initialized': true,
+      'routines': [
+        {
+          'id': 'mine',
+          'name': 'Mine',
+          'slots': [
+            {'id': 'rest', 'seconds': 30},
+            {'id': 'old', 'movementId': 'hip-circuit'},
+            {'id': 'keep', 'movementId': 'toe-flex'},
+          ],
+        },
+      ],
+    });
+    expect(data.routines, hasLength(1));
+    final slots = data.routines.single.slots;
+    expect(slots.first.isRest, isTrue);
+    expect(slots.last.movementId, 'toe-flex');
+    expect(slots, hasLength(10));
+    expect(slots[1].movementId, 'fire-hydrant');
+    expect(slots[1].side, SlotSide.right);
+    expect(slots[4].movementId, 'kick-back');
+    expect(slots[4].side, SlotSide.right);
+    expect(slots[5].movementId, 'fire-hydrant');
+    expect(slots[5].side, SlotSide.left);
+    expect(slots[8].movementId, 'kick-back');
+    expect(slots[8].side, SlotSide.left);
   });
 
   test('routine json keeps slots and the loop count', () {

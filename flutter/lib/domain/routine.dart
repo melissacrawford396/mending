@@ -301,6 +301,40 @@ String copiedRoutineName(String name, Iterable<String> taken) {
   return '$name $n';
 }
 
+/// The seeded playlist that replaced the hip-circuit movement.
+const hipCircuitRoutineId = 'routine-hip-circuit';
+
+const hipCircuitMovementIds = [
+  'fire-hydrant',
+  'knee-circle',
+  'reverse-circle',
+  'kick-back',
+];
+
+/// Right side through the four moves, then the left side. Slot ids stay
+/// stable on the seeded routine. [freshIds] is for a one-time expansion of
+/// an old hip-circuit slot, so those ids do not collide with the seed.
+List<RoutineSlot> hipCircuitSlots({bool freshIds = false}) {
+  return [
+    for (final side in [SlotSide.right, SlotSide.left])
+      for (final movementId in hipCircuitMovementIds)
+        RoutineSlot.exercise(
+          id: freshIds ? newRoutineSlotId() : 'hip-$movementId-${side.name}',
+          movementId: movementId,
+          side: side,
+        ),
+  ];
+}
+
+/// One walk of the hip moves, every day, with no rest between them.
+Routine hipCircuitRoutine() {
+  return Routine(
+    id: hipCircuitRoutineId,
+    name: 'Hip circuit',
+    slots: hipCircuitSlots(),
+  );
+}
+
 /// The same exercise or rest with a new id.
 RoutineSlot copiedSlot(RoutineSlot slot) {
   if (slot.isRest) {

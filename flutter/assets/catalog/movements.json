@@ -86,6 +86,79 @@
       "description": "Step one foot in front of the other. Bend the front knee and keep the back foot flat on the ground. You should feel the stretch in the back foot's ankle, in the Achilles tendon. Hold, then switch which foot is back. Sets mean one hold per side, counted in seconds."
     },
     {
+      "id": "four-way-isometrics",
+      "name": "Four-way isometrics",
+      "area": "ankles",
+      "defaultSets": 1,
+      "defaultReps": 10,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "sided": true,
+      "description": "Sit or stand and press one foot into a wall, furniture, or the other foot: inward, outward, up, and down. The joint barely moves. Hold each push for 5–6 seconds. Reps mean one push. Do each direction, then switch feet."
+    },
+    {
+      "id": "flat-ground-heel-raises",
+      "name": "Flat-ground heel raises",
+      "area": "ankles",
+      "defaultSets": 1,
+      "defaultReps": 12,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "description": "Stand on a flat floor near a counter. Rise onto the balls of the feet, pause, and lower slowly until the feet are flat. Keep the heels on the floor. Do not drop them off a step. Reps mean one rise and lower."
+    },
+    {
+      "id": "ankle-band",
+      "name": "Ankle band",
+      "area": "ankles",
+      "defaultSets": 1,
+      "defaultReps": 12,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "sided": true,
+      "equipment": ["elasticBands"],
+      "description": "Loop a band around one foot and move slowly against it, returning without a snap. Stay in a range that feels strong and steady. Reps mean one pull and return. Then switch feet."
+    },
+    {
+      "id": "towel-scrunches",
+      "name": "Towel scrunches",
+      "area": "ankles",
+      "defaultSets": 1,
+      "defaultReps": 10,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "sided": true,
+      "description": "Sit with one foot flat on a towel on a hard floor and scrunch the towel in with the toes. Reps mean one scrunch. Then switch feet."
+    },
+    {
+      "id": "single-leg-balance",
+      "name": "Single-leg balance",
+      "area": "ankles",
+      "defaultSets": 1,
+      "defaultReps": 30,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "timed": true,
+      "sided": true,
+      "description": "Stand on one foot on a firm surface with a slight knee bend. Do not lock the knee or push the ankle into a deep bend. The count is seconds. Then switch feet."
+    },
+    {
+      "id": "shallow-single-leg-squat",
+      "name": "Shallow single-leg squat",
+      "area": "ankles",
+      "defaultSets": 1,
+      "defaultReps": 10,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 30,
+      "sided": true,
+      "description": "On one foot, bend the knee a little, heel down, torso upright. Reps mean one small bend and return. Then switch feet."
+    },
+    {
       "id": "high-plank",
       "name": "High plank",
       "area": "core",
@@ -158,35 +231,56 @@
       "description": "Lie on your stomach with your legs straight and your arms out in a T. Bend one knee and reach that leg across toward the opposite hand. The knee bends. You will not keep the leg straight. Alternate sides. Reps mean one reach."
     },
     {
-      "id": "hip-circuit",
-      "name": "Hip circuit",
+      "id": "fire-hydrant",
+      "name": "Fire hydrant",
       "area": "hips",
-      "defaultSets": 8,
+      "defaultSets": 1,
       "defaultReps": 10,
       "defaultFrequency": 1,
       "defaultPerDay": 1,
       "defaultRestSeconds": 0,
       "timed": true,
-      "bothSides": true,
-      "description": "Start on your hands and knees for every move. Hands under your shoulders, knees under your hips. Do the whole list on one side, then switch sides. Each set is the next move. After kick back, dancer's leg is extra: kick the leg straight back, sweep it out to the side while keeping it straight, then return to straight back.",
-      "steps": [
-        {
-          "name": "Fire hydrant",
-          "cue": "Keep the knee bent and lift that leg out to the side until the thigh is about level. Lower it."
-        },
-        {
-          "name": "Knee circle",
-          "cue": "Lift the knee out to the side, carry it back behind you, then lower it to about an inch above the floor."
-        },
-        {
-          "name": "Reverse circle",
-          "cue": "Kick the leg back first, open it out to the side, then lower it to about an inch above the floor."
-        },
-        {
-          "name": "Kick back",
-          "cue": "Hover the knee about an inch off the floor, then kick the leg back until it is nearly straight. Bring it back."
-        }
-      ]
+      "sided": true,
+      "description": "Start on your hands and knees. Hands under your shoulders, knees under your hips. Keep the knee bent and lift that leg out to the side until the thigh is about level. Lower it. The count is seconds."
+    },
+    {
+      "id": "knee-circle",
+      "name": "Knee circle",
+      "area": "hips",
+      "defaultSets": 1,
+      "defaultReps": 10,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 0,
+      "timed": true,
+      "sided": true,
+      "description": "Start on your hands and knees. Hands under your shoulders, knees under your hips. Lift the knee out to the side, carry it back behind you, then lower it to about an inch above the floor. The count is seconds."
+    },
+    {
+      "id": "reverse-circle",
+      "name": "Reverse circle",
+      "area": "hips",
+      "defaultSets": 1,
+      "defaultReps": 10,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 0,
+      "timed": true,
+      "sided": true,
+      "description": "Start on your hands and knees. Hands under your shoulders, knees under your hips. Kick the leg back first, open it out to the side, then lower it to about an inch above the floor. The count is seconds."
+    },
+    {
+      "id": "kick-back",
+      "name": "Kick back",
+      "area": "hips",
+      "defaultSets": 1,
+      "defaultReps": 10,
+      "defaultFrequency": 1,
+      "defaultPerDay": 1,
+      "defaultRestSeconds": 0,
+      "timed": true,
+      "sided": true,
+      "description": "Start on your hands and knees. Hands under your shoulders, knees under your hips. Hover the knee about an inch off the floor, then kick the leg back until it is nearly straight. Bring it back. The count is seconds."
     },
     {
       "id": "step-up",

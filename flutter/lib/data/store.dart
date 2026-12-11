@@ -184,12 +184,48 @@ class StoreData {
 /// Layout written by this build. Bump it and add a step to [_migrate] when a
 /// saved field is renamed or changes meaning. Added fields only need a default
 /// in their `fromJson`.
-const storeSchemaVersion = 2;
+const storeSchemaVersion = 3;
 
 Map<String, dynamic> _migrate(Map<String, dynamic> json) {
   var data = json;
   if ((data['schemaVersion'] as int? ?? 1) < 2) data = _namesToIds(data);
+  if ((data['schemaVersion'] as int? ?? 1) < 3) data = _addHipCircuit(data);
   return data;
+}
+
+/// Version 2 stored the hip moves as one movement. A slot on that id becomes
+/// the eight-move walk. A save with no such slot gains the Hip circuit routine.
+Map<String, dynamic> _addHipCircuit(Map<String, dynamic> json) {
+  final raw = json['routines'];
+  final routines = <Map<String, dynamic>>[];
+  var replaced = false;
+  if (raw is List) {
+    for (final row in raw) {
+      if (row is! Map) continue;
+      final routine = Map<String, dynamic>.from(row);
+      final slots = routine['slots'];
+      if (slots is List) {
+        final next = <Object?>[];
+        for (final slot in slots) {
+          final movementId = slot is Map ? slot['movementId'] : null;
+          if (movementId == 'hip-circuit') {
+            replaced = true;
+            next.addAll([
+              for (final piece in hipCircuitSlots(freshIds: true))
+                piece.toJson(),
+            ]);
+          } else {
+            next.add(slot);
+          }
+        }
+        routine['slots'] = next;
+      }
+      routines.add(routine);
+    }
+  }
+  final present = routines.any((row) => row['id'] == hipCircuitRoutineId);
+  if (!replaced && !present) routines.add(hipCircuitRoutine().toJson());
+  return {...json, 'schemaVersion': 3, 'routines': routines};
 }
 
 /// Version 1 joined rows on the display name. Only these five existed then.

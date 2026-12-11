@@ -68,6 +68,8 @@ class AppModel extends ChangeNotifier {
     final data = await store.load();
     if (!data.initialized) {
       exercises = seedExercises(catalog);
+      routines = [hipCircuitRoutine()];
+      await store.saveRoutines(routines);
       await store.saveExercises(exercises);
     } else {
       exercises = data.exercises;
@@ -101,7 +103,7 @@ class AppModel extends ChangeNotifier {
     this.completions = completions;
     this.deleted = deleted;
     this.reviews = reviews;
-    routines = data.routines;
+    if (data.initialized) routines = data.routines;
     if (missingId || purged) {
       await store.saveLog(
         completions: completions,

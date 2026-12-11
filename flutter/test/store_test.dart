@@ -7,6 +7,7 @@ import 'package:mending/domain/effective.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/readiness.dart';
 import 'package:mending/domain/review_row.dart';
+import 'package:mending/domain/routine.dart';
 import 'package:mending/domain/sensation.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,6 +44,9 @@ void main() {
       model.exercises.every((row) => row.starred && row.setsOverride == null),
       isTrue,
     );
+    expect(model.routines.single.id, hipCircuitRoutineId);
+    expect(model.routines.single.slots.first.side, SlotSide.right);
+    expect(model.routines.single.slots[4].side, SlotSide.left);
 
     await model.complete(movementId: 'arch-roll', sets: 1, reps: 10);
     clock = second;
@@ -50,6 +54,7 @@ void main() {
     expect(model.completions.map((row) => row.sets), [1, 4]);
 
     final again = await load(store: store, now: () => second);
+    expect(again.routines.single.id, hipCircuitRoutineId);
     expect(again.completions, hasLength(2));
     expect(again.completions.map((row) => row.id), [
       model.completions[0].id,
