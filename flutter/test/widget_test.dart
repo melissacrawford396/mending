@@ -441,9 +441,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-type-reps')));
     await tester.pumpAndSettle();
-    expect(find.text('10 reps'), findsWidgets);
+    expect(find.text('Reps: 10 reps'), findsOneWidget);
 
-    await tester.tapAt(const Offset(8, 8));
+    await tester.tap(find.byKey(const Key('slot-apply')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('routine-play')));
     await tester.pump();
@@ -489,20 +489,17 @@ void main() {
       of: find.byKey(const Key('slot-duration')),
       matching: find.byType(Text),
     );
-    expect(fontSize(name), fontSize(find.text('Duration Type:')));
+    expect(fontSize(name), fontSize(find.text('Type')));
     expect(fontSize(name), fontSize(find.text('Reps')));
     expect(fontSize(name), fontSize(length));
 
     final nameHeight = tester.getSize(name).height;
-    final typeHeight = tester.getSize(find.text('Duration Type:')).height;
+    final typeHeight = tester.getSize(find.text('Type')).height;
     final lengthHeight = tester.getSize(length).height;
     await model.setTextSize(textSizeScales.length - 1);
     await tester.pump();
     expect(tester.getSize(name).height, greaterThan(nameHeight));
-    expect(
-      tester.getSize(find.text('Duration Type:')).height,
-      greaterThan(typeHeight),
-    );
+    expect(tester.getSize(find.text('Type')).height, greaterThan(typeHeight));
     expect(tester.getSize(length).height, greaterThan(lengthHeight));
   });
 
@@ -1126,7 +1123,14 @@ void main() {
       expect(find.text('30s'), findsOneWidget);
       expect(madeRoutines(model).single.slots, hasLength(2));
       expect(find.byKey(const Key('quick-edit')), findsNothing);
+      expect(find.byKey(const Key('edit-multiple')), findsOneWidget);
+      expect(find.byKey(const Key('slot-select-0')), findsNothing);
+      expect(find.byIcon(Icons.drag_indicator), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('edit-multiple')));
+      await tester.pump();
       expect(find.byKey(const Key('slot-select-0')), findsOneWidget);
+      expect(find.byIcon(Icons.drag_indicator), findsNothing);
 
       await tester.tap(find.byKey(const Key('slot-select-0')));
       await tester.pump();
@@ -1142,6 +1146,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Toe flex'), findsNothing);
       expect(madeRoutines(model).single.slots.single.isRest, isTrue);
+
+      await tester.tap(find.byKey(const Key('edit-multiple-close')));
+      await tester.pump();
+      expect(find.byKey(const Key('edit-multiple')), findsOneWidget);
+      expect(find.byKey(const Key('selection-undo')), findsNothing);
+      expect(find.byIcon(Icons.drag_indicator), findsOneWidget);
+      expect(find.byIcon(Icons.check_box_outline_blank), findsNothing);
     },
   );
 
@@ -1168,11 +1179,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-duration-add')));
     await tester.pump();
-    await tester.tapAt(const Offset(8, 8));
+    await tester.tap(find.byKey(const Key('slot-apply')));
     await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots.single.count, 35);
     expect(find.text('35 s'), findsOneWidget);
-    expect(find.text('Time: 35 s'), findsOneWidget);
+    expect(find.text('Time: 0 m, 35 s'), findsOneWidget);
 
     final name = madeRoutines(model).single.name;
     await tester.pageBack();
@@ -1281,8 +1292,12 @@ void main() {
     expect(find.byKey(const Key('slot-duration')), findsOneWidget);
     await tester.tap(find.byKey(const Key('slot-duration-add')));
     await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-apply')));
+    await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots.single.restSeconds, 45);
     expect(find.byKey(const Key('slot-copy')), findsNothing);
+    await tester.tap(find.text('45s'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-delete')));
     await tester.pumpAndSettle();
     expect(find.text('Delete this rest?'), findsOneWidget);
@@ -1290,6 +1305,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots, isEmpty);
 
+    await tester.tap(find.byKey(const Key('edit-multiple')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('selection-undo')));
     await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots.single.restSeconds, 45);
@@ -1801,6 +1818,8 @@ void main() {
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('edit-multiple')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('slot-select-1')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('selection-up')));
@@ -1963,16 +1982,22 @@ void main() {
     expect(find.byKey(const Key('slot-side-right')), findsOneWidget);
     await tester.tap(find.byKey(const Key('slot-side-left')));
     await tester.pump();
-    expect(madeRoutines(model).single.slots.last.side, SlotSide.left);
-    await tester.tap(find.byKey(const Key('slot-side-left')));
-    await tester.pump();
     expect(madeRoutines(model).single.slots.last.side, isNull);
     await tester.tap(find.byKey(const Key('slot-side-left')));
     await tester.pump();
-    expect(madeRoutines(model).single.slots.last.side, SlotSide.left);
-    await tester.tapAt(const Offset(8, 8));
+    await tester.tap(find.byKey(const Key('slot-side-left')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-apply')));
     await tester.pumpAndSettle();
-    expect(find.text('Left'), findsOneWidget);
+    expect(madeRoutines(model).single.slots.last.side, SlotSide.left);
+    expect(find.text('L'), findsOneWidget);
+    final side = tester.widget<Text>(find.text('L'));
+    expect(side.style?.color, Colors.white);
+    expect(side.style?.fontSize, 16);
+    final badge = find.byKey(const Key('side-badge-L'));
+    expect(tester.widget<ColoredBox>(badge).color, const Color(0xFF163A7A));
+    final box = tester.getSize(badge);
+    expect(box.width, box.height);
 
     await tester.tap(find.byKey(const Key('routine-play')));
     await tester.pump();
@@ -1993,10 +2018,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Right side'), findsNothing);
     expect(find.text('Left side'), findsNothing);
-    expect(
-      model.completions.single.side,
-      SlotSide.left,
-    );
+    expect(model.completions.single.side, SlotSide.left);
   });
 
   testWidgets('every routine slot can set a side', (tester) async {
@@ -2019,6 +2041,8 @@ void main() {
     expect(find.byKey(const Key('slot-side-right')), findsOneWidget);
     await tester.tap(find.byKey(const Key('slot-side-right')));
     await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-apply')));
+    await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots.last.side, SlotSide.right);
   });
 
@@ -2075,7 +2099,8 @@ void main() {
     await tester.tap(find.byKey(const Key('exit-subset-play')));
     await tester.pump();
     expect(find.text('Exit subset play'), findsNothing);
-    expect(find.byKey(const Key('selection-undo')), findsOneWidget);
+    expect(find.byKey(const Key('selection-undo')), findsNothing);
+    expect(find.byKey(const Key('edit-multiple')), findsOneWidget);
     await tester.tap(find.byKey(const Key('routine-menu')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('routine-play-subset')));
@@ -2203,6 +2228,8 @@ void main() {
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('edit-multiple')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('slot-select-0')));
     await tester.pump();
     expect(find.byIcon(Icons.check_box), findsOneWidget);
