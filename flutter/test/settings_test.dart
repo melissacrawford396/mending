@@ -292,6 +292,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('timer-unavailable')), findsOneWidget);
     expect(find.byKey(const Key('exercise-timer')), findsNothing);
+    expect(find.text('During a workout'), findsOneWidget);
+    expect(find.text('Reminders'), findsOneWidget);
+    expect(find.text('Default'), findsOneWidget);
+    expect(find.text('Custom'), findsOneWidget);
+    expect(find.text('Reminder 1'), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('reminder-message')))
+          .controller
+          ?.text,
+      'Train your MiMi?',
+    );
+    await tester.ensureVisible(find.byKey(const Key('reminder-custom')));
+    await tester.tap(find.byKey(const Key('reminder-custom')));
+    await tester.pumpAndSettle();
+    expect(find.text('Reminder 1'), findsOneWidget);
+    expect(find.text('ON'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('add-reminder')));
+    await tester.tap(find.byKey(const Key('add-reminder')));
+    await tester.pumpAndSettle();
+    expect(find.text('Reminder 2'), findsOneWidget);
+    expect(find.byKey(const Key('reminder-divider-1')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('reminder-enabled')));
+    await tester.tap(find.byKey(const Key('reminder-enabled')));
+    await tester.pumpAndSettle();
+    expect(find.text('Default'), findsNothing);
+    expect(find.text('Custom'), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('reminder-message')))
+          .controller
+          ?.text,
+      'Train your MiMi?',
+    );
     await tester.pageBack();
     await tester.pumpAndSettle();
 

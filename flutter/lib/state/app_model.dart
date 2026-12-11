@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/catalog.dart';
 import '../data/custom_catalog.dart';
 import '../data/exercise_timer.dart';
+import '../data/reminders.dart';
 import '../data/store.dart';
 import '../domain/alert_mode.dart';
 import '../domain/body_area.dart';
@@ -12,6 +13,7 @@ import '../domain/effective.dart';
 import '../domain/exercise_bundle.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
+import '../domain/reminders.dart';
 import '../domain/review_prompt.dart' as prompt;
 import '../domain/review_row.dart';
 import '../domain/routine.dart';
@@ -59,6 +61,8 @@ class AppModel extends ChangeNotifier {
   var signedIn = true;
   var liabilityAgreed = false;
   HoldSettings hold = const HoldSettings();
+  var reminders = ReminderSettings.standard;
+  var reminderPrompted = false;
 
   /// Set after a guided session, once its celebration closes, so the starred
   /// list can show the movement moving to Waiting. Cleared by
@@ -98,6 +102,8 @@ class AppModel extends ChangeNotifier {
     signedIn = data.signedIn;
     liabilityAgreed = data.liabilityAgreed;
     hold = data.hold;
+    reminders = data.reminders;
+    reminderPrompted = data.reminderPrompted;
     final missingId =
         data.completions.any((row) => row.id.isEmpty) ||
         data.deleted.any((row) => row.completion.id.isEmpty);
@@ -116,6 +122,8 @@ class AppModel extends ChangeNotifier {
     await customCatalog.purgeTrash(now());
     await _reloadCatalog();
     notifyListeners();
+    await promptForReminders();
+    await refreshReminders();
   }
 
   Future<void> _reloadCatalog() async {
@@ -259,7 +267,39 @@ class AppModel extends ChangeNotifier {
 
   Future<void> signIn() => _saveSettings(signedIn: true);
 
-  Future<void> agreeToLiability() => _saveSettings(liabilityAgreed: true);
+  Future<void> agreeToLiability() async {
+    await _saveSettings(liabilityAgreed: true);
+    await promptForReminders();
+    await refreshReminders();
+  }
+
+  Future<void> setReminders(ReminderSettings value) async {
+    reminders = value;
+    await _saveSettings();
+    await promptForReminders();
+    await refreshReminders();
+  }
+
+  /// Asks once, after the waiver, the first time reminders are on.
+  Future<void> promptForReminders() async {
+    if (!reminders.enabled || !liabilityAgreed || reminderPrompted) return;
+    final granted = await requestReminderPermission();
+    if (granted == null) return;
+    reminderPrompted = true;
+    await _saveSettings();
+  }
+
+  /// Replaces the phone's upcoming reminder notifications.
+  Future<void> refreshReminders() {
+    return replaceReminders(
+      upcomingReminders(
+        settings: reminders,
+        completions: completions,
+        now: now(),
+      ),
+      reminders.message,
+    );
+  }
 
   Future<void> _saveSettings({
     bool? use24Hour,
@@ -301,6 +341,8 @@ class AppModel extends ChangeNotifier {
       signedIn: this.signedIn,
       liabilityAgreed: this.liabilityAgreed,
       hold: hold,
+      reminders: reminders,
+      reminderPrompted: reminderPrompted,
     );
     notifyListeners();
   }
@@ -395,6 +437,7 @@ class AppModel extends ChangeNotifier {
     await store.appendCompletion(row);
     completions = [...completions, row];
     notifyListeners();
+    await refreshReminders();
   }
 
   Future<void> updateCompletion(Completion next) async {
@@ -535,6 +578,7 @@ class AppModel extends ChangeNotifier {
     this.deleted = nextDeleted;
     this.reviews = nextReviews;
     notifyListeners();
+    await refreshReminders();
   }
 
   void showArrival(String movementId) {

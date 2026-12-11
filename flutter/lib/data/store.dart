@@ -9,6 +9,7 @@ import '../domain/completion.dart';
 import '../domain/hold_look.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_row.dart';
+import '../domain/reminders.dart';
 import '../domain/routine.dart';
 
 const _keep = Object();
@@ -36,6 +37,8 @@ class StoreData {
     this.signedIn = true,
     this.liabilityAgreed = false,
     this.hold = const HoldSettings(),
+    this.reminders = ReminderSettings.standard,
+    this.reminderPrompted = false,
   });
 
   static const empty = StoreData(
@@ -86,6 +89,12 @@ class StoreData {
   /// Blink speeds and any chosen colors for a finished hold.
   final HoldSettings hold;
 
+  /// When to ask the person to come back and train.
+  final ReminderSettings reminders;
+
+  /// The notification prompt has already been shown for reminders.
+  final bool reminderPrompted;
+
   StoreData copyWith({
     bool? initialized,
     List<MyExercise>? exercises,
@@ -107,6 +116,8 @@ class StoreData {
     bool? signedIn,
     bool? liabilityAgreed,
     HoldSettings? hold,
+    ReminderSettings? reminders,
+    bool? reminderPrompted,
   }) {
     return StoreData(
       initialized: initialized ?? this.initialized,
@@ -131,6 +142,8 @@ class StoreData {
       signedIn: signedIn ?? this.signedIn,
       liabilityAgreed: liabilityAgreed ?? this.liabilityAgreed,
       hold: hold ?? this.hold,
+      reminders: reminders ?? this.reminders,
+      reminderPrompted: reminderPrompted ?? this.reminderPrompted,
     );
   }
 
@@ -157,6 +170,8 @@ class StoreData {
     'signedIn': signedIn,
     'liabilityAgreed': liabilityAgreed,
     'hold': hold.toJson(),
+    'reminders': reminders.toJson(),
+    'reminderPrompted': reminderPrompted,
   };
 
   factory StoreData.fromJson(Map<String, dynamic> raw) {
@@ -185,6 +200,8 @@ class StoreData {
       signedIn: json['signedIn'] as bool? ?? true,
       liabilityAgreed: json['liabilityAgreed'] as bool? ?? false,
       hold: HoldSettings.fromJson(json['hold']),
+      reminders: ReminderSettings.fromJson(json['reminders']),
+      reminderPrompted: json['reminderPrompted'] as bool? ?? false,
     );
   }
 }
@@ -338,6 +355,8 @@ abstract class MendingStore {
     required bool signedIn,
     required bool liabilityAgreed,
     required HoldSettings hold,
+    required ReminderSettings reminders,
+    required bool reminderPrompted,
   });
 }
 
@@ -415,6 +434,8 @@ class MemoryMendingStore implements MendingStore {
     required bool signedIn,
     required bool liabilityAgreed,
     required HoldSettings hold,
+    required ReminderSettings reminders,
+    required bool reminderPrompted,
   }) async {
     _guard();
     _cache = _cache.copyWith(
@@ -431,6 +452,8 @@ class MemoryMendingStore implements MendingStore {
       signedIn: signedIn,
       liabilityAgreed: liabilityAgreed,
       hold: hold,
+      reminders: reminders,
+      reminderPrompted: reminderPrompted,
     );
   }
 
@@ -463,6 +486,8 @@ StoreData _copy(StoreData data) {
     signedIn: data.signedIn,
     liabilityAgreed: data.liabilityAgreed,
     hold: data.hold,
+    reminders: data.reminders,
+    reminderPrompted: data.reminderPrompted,
   );
 }
 
@@ -557,6 +582,8 @@ class PrefsMendingStore implements MendingStore {
     required bool signedIn,
     required bool liabilityAgreed,
     required HoldSettings hold,
+    required ReminderSettings reminders,
+    required bool reminderPrompted,
   }) async {
     _guard();
     _cache = _cache.copyWith(
@@ -573,6 +600,8 @@ class PrefsMendingStore implements MendingStore {
       signedIn: signedIn,
       liabilityAgreed: liabilityAgreed,
       hold: hold,
+      reminders: reminders,
+      reminderPrompted: reminderPrompted,
     );
     await _write();
   }

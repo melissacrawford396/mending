@@ -58,14 +58,17 @@ class MendingApp extends StatelessWidget {
             scrollBehavior: const BouncingScrollBehavior(),
             builder: (context, child) {
               final system = MediaQuery.textScalerOf(context);
-              return MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  alwaysUse24HourFormat: model.use24Hour,
-                  textScaler: TextScaler.linear(
-                    system.scale(textSizeScales[model.textSize]),
+              return _ReminderRefresh(
+                model: model,
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    alwaysUse24HourFormat: model.use24Hour,
+                    textScaler: TextScaler.linear(
+                      system.scale(textSizeScales[model.textSize]),
+                    ),
                   ),
+                  child: child ?? const SizedBox.shrink(),
                 ),
-                child: child ?? const SizedBox.shrink(),
               );
             },
             home: showDisclaimer && !model.liabilityAgreed
@@ -78,6 +81,42 @@ class MendingApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Arms the next reminders when the app comes back to the foreground.
+class _ReminderRefresh extends StatefulWidget {
+  const _ReminderRefresh({required this.model, required this.child});
+
+  final AppModel model;
+  final Widget child;
+
+  @override
+  State<_ReminderRefresh> createState() => _ReminderRefreshState();
+}
+
+class _ReminderRefreshState extends State<_ReminderRefresh>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.model.refreshReminders();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Slides past the end, then stops. The slack is a tenth of the screen.

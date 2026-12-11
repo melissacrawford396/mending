@@ -20,6 +20,29 @@ import UserNotifications
       name: "app.mending/exercise_timer",
       binaryMessenger: messenger
     )
+    let reminders = FlutterMethodChannel(
+      name: "app.mending/reminders",
+      binaryMessenger: messenger
+    )
+    reminders.setMethodCallHandler { call, result in
+      if call.method == "allowed" {
+        reminderPermission(result: result)
+        return
+      }
+      if call.method == "requestPermission" {
+        requestReminderPermission(result: result)
+        return
+      }
+      if call.method == "openSettings" {
+        openReminderSettings(result: result)
+        return
+      }
+      if call.method == "schedule" {
+        scheduleReminders(call: call, result: result)
+        return
+      }
+      result(FlutterMethodNotImplemented)
+    }
     channel.setMethodCallHandler { call, result in
       if call.method == "capabilities" {
         result([
@@ -79,5 +102,61 @@ private func scheduleHoldAlert(call: FlutterMethodCall, result: @escaping Flutte
     UNUserNotificationCenter.current().add(request) { _ in
       DispatchQueue.main.async { result(true) }
     }
+  }
+}
+
+private func reminderPermission(result: @escaping FlutterResult) {
+  UNUserNotificationCenter.current().getNotificationSettings { settings in
+    let allowed = settings.authorizationStatus == .authorized
+      || settings.authorizationStatus == .provisional
+      || settings.authorizationStatus == .ephemeral
+    DispatchQueue.main.async { result(allowed) }
+  }
+}
+
+private func requestReminderPermission(result: @escaping FlutterResult) {
+  UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+    DispatchQueue.main.async { result(granted) }
+  }
+}
+
+private func openReminderSettings(result: @escaping FlutterResult) {
+  DispatchQueue.main.async {
+    if let url = URL(string: UIApplication.openSettingsURLString) {
+      UIApplication.shared.open(url)
+    }
+    result(nil)
+  }
+}
+
+private func scheduleReminders(call: FlutterMethodCall, result: @escaping FlutterResult) {
+  let args = call.arguments as? [String: Any]
+  let times = args?["times"] as? [[String: Any]] ?? []
+  let raw = (args?["message"] as? String)?
+    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+  let message = raw.isEmpty ? "Train your MiMi?" : raw
+  let center = UNUserNotificationCenter.current()
+  center.getPendingNotificationRequests { pending in
+    let stale = pending.map(\.identifier).filter { $0.hasPrefix("reminder-") }
+    center.removePendingNotificationRequests(withIdentifiers: stale)
+    let group = DispatchGroup()
+    for entry in times {
+      let id = entry["id"] as? String ?? ""
+      let at = (entry["at"] as? NSNumber)?.doubleValue ?? 0
+      let seconds = at / 1000.0 - Date().timeIntervalSince1970
+      if seconds < 1 || id.isEmpty { continue }
+      let content = UNMutableNotificationContent()
+      content.title = message
+      content.sound = .default
+      let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+      let request = UNNotificationRequest(
+        identifier: "reminder-\(id)",
+        content: content,
+        trigger: trigger
+      )
+      group.enter()
+      center.add(request) { _ in group.leave() }
+    }
+    group.notify(queue: .main) { result(nil) }
   }
 }
