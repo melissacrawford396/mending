@@ -6,6 +6,9 @@ import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
 
+/// One circle plus the gap before the next.
+const _markSpan = 38.0;
+
 /// Up to five circles for the exercises in a routine.
 ///
 /// The circle's contents live in [_markFor]. A filmed preview replaces that
@@ -19,42 +22,50 @@ class RoutineMarks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
-    final circles = <Widget>[];
-    var extra = 0;
+    final marks = <Widget>[];
     for (final slot in slots) {
       final mark = _markFor(model, slot);
-      if (mark == null) continue;
-      if (circles.length == max) {
-        extra += 1;
-        continue;
-      }
-      circles.add(
-        Padding(padding: const EdgeInsets.only(right: 6), child: mark),
-      );
+      if (mark != null) marks.add(mark);
     }
-    if (extra > 0) {
-      circles.add(
-        Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: _Circle(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '+$extra',
-                key: const Key('routine-marks-more'),
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+    if (marks.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final room = width.isFinite ? (width / _markSpan).floor() : max + 1;
+        final limit = room < 1 ? 1 : room;
+        var shown = marks.length > max ? max : marks.length;
+        var extra = marks.length - shown;
+        if (extra > 0 && shown + 1 > limit) {
+          shown = limit - 1;
+          if (shown < 0) shown = 0;
+          extra = marks.length - shown;
+        }
+        return Row(
+          children: [
+            for (final mark in marks.take(shown))
+              Padding(padding: const EdgeInsets.only(right: 6), child: mark),
+            if (extra > 0)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: _Circle(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '+$extra',
+                      key: const Key('routine-marks-more'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ),
-      );
-    }
-    if (circles.isEmpty) return const SizedBox.shrink();
-    return Row(children: circles);
+          ],
+        );
+      },
+    );
   }
 }
 

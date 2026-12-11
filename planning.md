@@ -65,6 +65,7 @@ The records live in [flutter/assets/catalog/movements.json](flutter/assets/catal
 | Id | Identity, like `toe-flex`. Visuals, your list, the log, and reviews join on this. Never changes |
 | Name | Display text. Can change without touching saved rows |
 | Area | One `BodyArea` |
+| Equipment | Gear the movement needs. A list of `Equipment`. Empty means none |
 | Default sets | Suggested sets |
 | Default reps | Suggested reps |
 | Default cooldown | Every N days, 1 to 7. 1 = every day, 2 = every 2 days |

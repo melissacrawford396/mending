@@ -108,6 +108,7 @@ class _HistoryPageState extends State<HistoryPage> {
         ? (width * 0.05).clamp(20.0, 28.0)
         : (width * 0.024).clamp(20.0, 28.0);
     final icon = MediaQuery.textScalerOf(context).scale(control);
+    final ink = context.mending.ink;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -147,17 +148,13 @@ class _HistoryPageState extends State<HistoryPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: mendingInk,
+                              color: ink,
                               fontSize: control,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                        Icon(
-                          Icons.arrow_drop_down,
-                          color: mendingInk,
-                          size: icon,
-                        ),
+                        Icon(Icons.arrow_drop_down, color: ink, size: icon),
                       ],
                     ),
                   ),
@@ -179,8 +176,8 @@ class _HistoryPageState extends State<HistoryPage> {
                     );
                   },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: mendingInk,
-                    side: BorderSide(color: mendingInk.withValues(alpha: 0.45)),
+                    foregroundColor: ink,
+                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
                     shape: const StadiumBorder(),
                     textStyle: TextStyle(
                       fontSize: control,
@@ -654,11 +651,28 @@ class _SetLine extends StatelessWidget {
           InkWell(
             key: Key('history-set-${row.id}-$index'),
             onTap: onOpen,
-            child: Text(
-              index == 0
-                  ? _clock(local.hour, local.minute)
-                  : 'Set ${index + 1}',
-              style: TextStyle(color: ink, fontSize: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  index == 0
+                      ? _clock(local.hour, local.minute)
+                      : 'Set ${index + 1}',
+                  style: TextStyle(color: ink, fontSize: 16),
+                ),
+                if (index == 0)
+                  if (row.side?.mark case final mark?) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      mark,
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+              ],
             ),
           ),
           const Spacer(),
@@ -813,6 +827,13 @@ class _SnapPlan {
   double box = 1;
   double weekGap = 0;
   int anchorWeekday = DateTime.monday;
+
+  /// Month view. [box] is one week row. [header] is the title and weekdays,
+  /// included in the first row of each month.
+  double header = 0;
+  var byWeek = false;
+  int anchorYear = 2026;
+  int anchorMonth = 1;
 }
 
 /// A finger move and a fling both cover less ground than the default.
@@ -844,8 +865,51 @@ class _SlowCalendarPhysics extends BouncingScrollPhysics {
   int _prevWeekday(int weekday) =>
       weekday == DateTime.monday ? DateTime.sunday : weekday - 1;
 
+  double get _stride =>
+      plan.byWeek ? plan.box + plan.header / 5 : plan.box + plan.weekGap / 7;
+
+  int _weeksAt(int monthOffset) {
+    return weeksInMonth(
+      DateTime(plan.anchorYear, plan.anchorMonth + monthOffset, 1),
+    );
+  }
+
+  /// Scroll offset of week [steps] after the first week of the anchor month.
+  /// The first week of a month includes the title, so that step is taller.
+  double _topWeek(int steps) {
+    if (steps == 0) return 0;
+    if (steps > 0) {
+      var sum = 0.0;
+      var monthOffset = 0;
+      var weekInMonth = 0;
+      for (var i = 0; i < steps; i++) {
+        sum += weekInMonth == 0 ? plan.header + plan.box : plan.box;
+        weekInMonth++;
+        if (weekInMonth >= _weeksAt(monthOffset)) {
+          monthOffset++;
+          weekInMonth = 0;
+        }
+      }
+      return sum;
+    }
+    var sum = 0.0;
+    var monthOffset = 0;
+    var weekInMonth = 0;
+    for (var i = 0; i > steps; i--) {
+      if (weekInMonth == 0) {
+        monthOffset--;
+        weekInMonth = _weeksAt(monthOffset);
+      }
+      weekInMonth--;
+      sum -= weekInMonth == 0 ? plan.header + plan.box : plan.box;
+    }
+    return sum;
+  }
+
   /// Scroll offset of the day [delta] days after the anchor.
+  /// In month view, [delta] counts weeks.
   double _top(int delta) {
+    if (plan.byWeek) return _topWeek(delta);
     if (delta == 0) return 0;
     if (delta > 0) {
       var sum = 0.0;
@@ -866,11 +930,12 @@ class _SlowCalendarPhysics extends BouncingScrollPhysics {
   }
 
   double _nearest(double pixels) {
-    final average = plan.box + plan.weekGap / 7;
+    final average = _stride;
     if (average <= 0) return pixels;
     var delta = (pixels / average).round();
     var best = _top(delta);
-    for (var step = -4; step <= 4; step++) {
+    final span = plan.byWeek ? 8 : 4;
+    for (var step = -span; step <= span; step++) {
       final top = _top(delta + step);
       if ((top - pixels).abs() < (best - pixels).abs()) best = top;
     }
@@ -879,7 +944,7 @@ class _SlowCalendarPhysics extends BouncingScrollPhysics {
 
   /// Days after the anchor whose top is at the viewport's top edge.
   int topDelta(double pixels) {
-    final average = plan.box + plan.weekGap / 7;
+    final average = _stride;
     if (average <= 0) return 0;
     var delta = (pixels / average).floor();
     for (var step = 0; step < 8; step++) {
@@ -936,6 +1001,18 @@ double _weekdayRow(BuildContext context) {
   return MediaQuery.textScalerOf(context).scale(13) + 10;
 }
 
+/// Weeks that contain a day of [month], from the Sunday on or before the 1st.
+int weeksInMonth(DateTime month) {
+  final start = _weekStart(DateTime(month.year, month.month, 1));
+  final last = DateTime(month.year, month.month + 1, 0);
+  final days = DateTime.utc(
+    last.year,
+    last.month,
+    last.day,
+  ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+  return days ~/ 7 + 1;
+}
+
 class _HistoryCalendar extends StatefulWidget {
   const _HistoryCalendar({
     super.key,
@@ -969,6 +1046,7 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
     _ => _futureMonths,
   };
   var _extent = 0.0;
+  var _weekRow = 1.0;
   var _topDelta = 0;
   var _ready = false;
   var _growing = false;
@@ -1041,17 +1119,25 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
         );
         final listAnchor = switch (widget.view) {
           _HistoryView.week => _weekStart(anchor),
-          _HistoryView.last3 => anchor.subtract(const Duration(days: 2)),
+          _HistoryView.last3 => _addDays(anchor, -2),
           _ => anchor,
         };
+        final monthView = widget.view == _HistoryView.month;
+        final header = _titleRow(context) + _weekdayRow(context);
+        final weekRow = monthView ? (height - header) / 5 : 0.0;
         _extent = switch (widget.view) {
           _HistoryView.week => (height - weekGap) / 7,
           _HistoryView.last3 => height / 3,
           _ => height,
         };
+        _weekRow = monthView ? (weekRow < 1 ? 1 : weekRow) : _extent;
         _snap
-          ..box = _extent
+          ..box = monthView ? _weekRow : _extent
           ..weekGap = _showsMonth ? weekGap : 0
+          ..header = monthView ? header : 0
+          ..byWeek = monthView
+          ..anchorYear = anchor.year
+          ..anchorMonth = anchor.month
           ..anchorWeekday = listAnchor.weekday;
         final today = widget.today;
         return CustomScrollView(
@@ -1085,8 +1171,8 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
   Widget _period(DateTime today, int offset) {
     final anchor = DateTime(today.year, today.month, today.day);
     final shared = (byDay: widget.byDay, onDay: widget.onDay, today: today);
-    final weekDay = _weekStart(anchor).add(Duration(days: offset));
-    final recentDay = anchor.add(Duration(days: offset - 2));
+    final weekDay = _addDays(_weekStart(anchor), offset);
+    final recentDay = _addDays(anchor, offset - 2);
     return switch (widget.view) {
       _HistoryView.week => _DayBand(
         day: weekDay,
@@ -1113,7 +1199,7 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
       _ => _MonthGrid(
         month: DateTime(today.year, today.month + offset),
         today: today,
-        extent: _extent,
+        weekRow: _weekRow,
         titleHeight: _titleRow(context),
         weekdayHeight: _weekdayRow(context),
         byDay: shared.byDay,
@@ -1127,7 +1213,7 @@ class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
     required this.month,
     required this.today,
-    required this.extent,
+    required this.weekRow,
     required this.titleHeight,
     required this.weekdayHeight,
     required this.byDay,
@@ -1136,7 +1222,7 @@ class _MonthGrid extends StatelessWidget {
 
   final DateTime month;
   final DateTime today;
-  final double extent;
+  final double weekRow;
   final double titleHeight;
   final double weekdayHeight;
   final Map<String, List<Completion>> byDay;
@@ -1144,11 +1230,23 @@ class _MonthGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final first = DateTime(month.year, month.month, 1);
-    final start = _weekStart(first);
-    final dayHeight = (extent - titleHeight - weekdayHeight) / 6;
+    final ink = context.mending.ink;
+    final start = _weekStart(DateTime(month.year, month.month, 1));
+    final weeks = weeksInMonth(month);
+    final monthKey = '${month.year}-${month.month.toString().padLeft(2, '0')}';
+    Widget dayCell(DateTime date) {
+      return _DayCell(
+        day: date,
+        today: today,
+        inSpan: date.year == month.year && date.month == month.month,
+        rowsFor: byDay,
+        onDay: onDay,
+      );
+    }
+
     return SizedBox(
-      height: extent,
+      key: ValueKey('history-month-$monthKey'),
+      height: titleHeight + weekdayHeight + weeks * weekRow,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(_sidePad, 0, _sidePad, 0),
         child: Column(
@@ -1159,8 +1257,8 @@ class _MonthGrid extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '${_monthNames[month.month - 1]} ${month.year}',
-                  style: const TextStyle(
-                    color: mendingInk,
+                  style: TextStyle(
+                    color: ink,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1177,7 +1275,7 @@ class _MonthGrid extends StatelessWidget {
                         child: Text(
                           label,
                           style: TextStyle(
-                            color: mendingInk.withValues(alpha: 0.55),
+                            color: ink.withValues(alpha: 0.55),
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1187,22 +1285,14 @@ class _MonthGrid extends StatelessWidget {
                 ],
               ),
             ),
-            for (var week = 0; week < 6; week++)
+            for (var week = 0; week < weeks; week++)
               SizedBox(
-                height: dayHeight,
+                height: weekRow,
                 child: Row(
                   children: [
-                    for (var day = 0; day < 7; day++)
+                    for (var column = 0; column < 7; column++)
                       Expanded(
-                        child: _DayCell(
-                          day: start.add(Duration(days: week * 7 + day)),
-                          today: today,
-                          inSpan:
-                              start.add(Duration(days: week * 7 + day)).month ==
-                              month.month,
-                          rowsFor: byDay,
-                          onDay: onDay,
-                        ),
+                        child: dayCell(_addDays(start, week * 7 + column)),
                       ),
                   ],
                 ),
@@ -1272,7 +1362,7 @@ class _DayBand extends StatelessWidget {
                   key: ValueKey('history-week-break-${sessionKeyFor(day)}'),
                   height: gapAfter < _weekRule ? gapAfter : _weekRule,
                   width: double.infinity,
-                  color: mendingInk.withValues(alpha: 0.45),
+                  color: context.mending.ink.withValues(alpha: 0.45),
                 ),
               ),
             ),
@@ -1390,6 +1480,7 @@ class _DayCell extends StatelessWidget {
     final rows = inSpan
         ? (rowsFor[sessionKeyFor(day)] ?? const <Completion>[])
         : const <Completion>[];
+    final ink = context.mending.ink;
     final current = inSpan && _sameDay(day, today);
     final body = Padding(
       padding: const EdgeInsets.only(top: 2),
@@ -1401,8 +1492,8 @@ class _DayCell extends StatelessWidget {
               color: current
                   ? mendingBlue
                   : inSpan
-                  ? mendingInk
-                  : mendingInk.withValues(alpha: 0.28),
+                  ? ink
+                  : ink.withValues(alpha: 0.28),
               fontSize: 18,
               fontWeight: current ? FontWeight.w800 : FontWeight.w600,
             ),
@@ -1423,7 +1514,7 @@ class _DayCell extends StatelessWidget {
       decoration: BoxDecoration(
         color: current ? mendingBlue.withValues(alpha: 0.12) : null,
         border: Border.all(
-          color: current ? mendingBlue : mendingInk.withValues(alpha: 0.08),
+          color: current ? mendingBlue : ink.withValues(alpha: 0.08),
           width: current ? 1.5 : 1,
         ),
       ),
@@ -1583,7 +1674,12 @@ class HistoryMark extends StatelessWidget {
 /// Sunday on or before [day]. Weeks start on Sunday.
 DateTime _weekStart(DateTime day) {
   final date = DateTime(day.year, day.month, day.day);
-  return date.subtract(Duration(days: date.weekday % 7));
+  return _addDays(date, -(date.weekday % 7));
+}
+
+/// A calendar day, so a daylight-saving change does not repeat or skip a date.
+DateTime _addDays(DateTime day, int days) {
+  return DateTime(day.year, day.month, day.day + days);
 }
 
 String _bandLabel(DateTime day) {

@@ -6,6 +6,7 @@ import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/review_prompt.dart';
+import 'package:mending/domain/routine.dart';
 import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
@@ -46,7 +47,7 @@ void main() {
       now: () => now,
     );
     await model.load();
-    await tester.pumpWidget(MendingApp(model: model));
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     return model;
@@ -118,8 +119,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-advanced')));
     await tester.tap(find.byKey(const Key('menu-advanced')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-trash')));
     await tester.tap(find.byKey(const Key('menu-trash')));
     await tester.pumpAndSettle();
     expect(find.text('Nothing deleted in the last 7 days.'), findsNothing);
@@ -234,9 +237,7 @@ void main() {
     );
     expect(
       tester
-          .getSize(
-            find.byKey(const ValueKey('history-week-break-2026-11-21')),
-          )
+          .getSize(find.byKey(const ValueKey('history-week-break-2026-11-21')))
           .height,
       6,
     );
@@ -368,5 +369,101 @@ void main() {
       tester.getSize(find.byKey(const Key('history-toolbar'))).height,
       toolbar.height,
     );
+  });
+
+  testWidgets('a day stays one exercise and marks left and right', (
+    tester,
+  ) async {
+    Completion sided(SlotSide? side, int hour) {
+      return Completion(
+        user: currentUser,
+        movementId: 'toe-flex',
+        completedAt: DateTime(2026, 11, 25, hour),
+        sets: 1,
+        reps: 10,
+        side: side,
+      );
+    }
+
+    await start(
+      tester,
+      logged([
+        sided(SlotSide.left, 8),
+        sided(SlotSide.right, 9),
+        sided(SlotSide.both, 10),
+        sided(null, 11),
+      ]),
+    );
+    await openHistory(tester);
+    await tester.tap(find.byKey(const ValueKey('history-day-2026-11-25')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byKey(const Key('history-expand-toe-flex')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-expand-toe-flex')));
+    await tester.pump();
+    expect(find.text('l'), findsOneWidget);
+    expect(find.text('r'), findsOneWidget);
+    expect(find.text('08:00'), findsOneWidget);
+    expect(find.text('09:00'), findsOneWidget);
+    expect(find.text('10:00'), findsOneWidget);
+    expect(find.text('11:00'), findsOneWidget);
+  });
+
+  testWidgets('history text stays light in dark mode', (tester) async {
+    await start(
+      tester,
+      logged([
+        session('toe-flex', DateTime(2026, 11, 25, 8)),
+      ]).copyWith(darkMode: true),
+    );
+    await openHistory(tester);
+
+    expect(
+      tester.widget<Text>(find.text('November 2026')).style?.color,
+      MendingColors.dark.ink,
+    );
+    final dayNumber = find.descendant(
+      of: find.byKey(const ValueKey('history-day-2026-11-24')),
+      matching: find.text('24'),
+    );
+    expect(tester.widget<Text>(dayNumber).style?.color, MendingColors.dark.ink);
+  });
+
+  testWidgets('the month hides the extra week and snaps by one week', (
+    tester,
+  ) async {
+    await start(tester, logged(const []));
+    await openHistory(tester);
+    final november = find.byKey(const ValueKey('history-month-2026-11'));
+    expect(
+      find.descendant(of: november, matching: find.text('6')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: november, matching: find.text('1')),
+      findsNWidgets(2),
+    );
+
+    final calendar = find.byType(CustomScrollView);
+    final weekRow = tester
+        .getSize(find.byKey(const ValueKey('history-day-2026-11-01')))
+        .height;
+    final title = tester.getTopLeft(find.text('November 2026')).dy;
+    await tester.timedDrag(
+      calendar,
+      Offset(0, weekRow / 0.6 * 0.75),
+      const Duration(milliseconds: 1000),
+    );
+    await tester.pumpAndSettle();
+
+    final scroll = tester.widget<CustomScrollView>(calendar).controller!;
+    expect(scroll.offset, closeTo(-weekRow, 8));
+    expect(find.text('November 2026'), findsOneWidget);
+    final viewTop = tester.getTopLeft(calendar).dy;
+    final viewBottom = viewTop + tester.getSize(calendar).height;
+    final novemberTop = tester.getTopLeft(find.text('November 2026')).dy;
+    expect(novemberTop, greaterThan(title));
+    expect(novemberTop, inInclusiveRange(viewTop - 1, viewBottom));
   });
 }

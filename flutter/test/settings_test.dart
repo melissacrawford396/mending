@@ -138,6 +138,7 @@ void main() {
       expect(fresh.timerLockScreen, isTrue);
       expect(fresh.timerStatusBar, isTrue);
       expect(fresh.signedIn, isTrue);
+      expect(fresh.liabilityAgreed, isFalse);
       expect(fresh.hold.buttonPerSecond, 0.25);
       expect(fresh.hold.backgroundPerSecond, 0);
       expect(fresh.hold.buttonColor, isNull);
@@ -156,6 +157,7 @@ void main() {
       await model.setHold(
         model.hold.copyWith(buttonPerSecond: 2, buttonColor: '#112233'),
       );
+      await model.agreeToLiability();
       await model.signOut();
 
       final again = AppModel(store: PrefsMendingStore(), catalog: testCatalog);
@@ -169,6 +171,7 @@ void main() {
       expect(again.timerLockScreen, isFalse);
       expect(again.timerStatusBar, isFalse);
       expect(again.signedIn, isFalse);
+      expect(again.liabilityAgreed, isTrue);
       expect(again.hold.buttonPerSecond, 2);
       expect(again.hold.buttonColor, '#112233');
       expect(again.hold.backgroundPerSecond, 0);
@@ -226,7 +229,7 @@ void main() {
       now: () => DateTime(2026, 11, 2, 20),
     );
     await model.load();
-    await tester.pumpWidget(MendingApp(model: model));
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('app-menu')));
@@ -304,8 +307,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-advanced')));
     await tester.tap(find.byKey(const Key('menu-advanced')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-export')));
     await tester.tap(find.byKey(const Key('menu-export')));
     await tester.pumpAndSettle();
     expect(shared, contains('"setsOverride": 3'));
@@ -319,6 +324,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-log-out')));
     await tester.tap(find.byKey(const Key('menu-log-out')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login-melissa')), findsOneWidget);
@@ -350,7 +356,7 @@ void main() {
       catalog: testCatalog,
     );
     await model.load();
-    await tester.pumpWidget(MendingApp(model: model));
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
 
     Future<void> openAnimations() async {
@@ -472,7 +478,7 @@ void main() {
       catalog: testCatalog,
     );
     await model.load();
-    await tester.pumpWidget(MendingApp(model: model));
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();

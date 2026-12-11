@@ -175,7 +175,7 @@ void main() {
       now: () => now,
     );
     await model.load();
-    await tester.pumpWidget(MendingApp(model: model));
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 

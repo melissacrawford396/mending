@@ -34,6 +34,7 @@ class StoreData {
     this.timerLockScreen = true,
     this.timerStatusBar = true,
     this.signedIn = true,
+    this.liabilityAgreed = false,
     this.hold = const HoldSettings(),
   });
 
@@ -79,6 +80,9 @@ class StoreData {
   final bool timerStatusBar;
   final bool signedIn;
 
+  /// Saved when the first-open waiver is accepted. Nothing clears it.
+  final bool liabilityAgreed;
+
   /// Blink speeds and any chosen colors for a finished hold.
   final HoldSettings hold;
 
@@ -101,6 +105,7 @@ class StoreData {
     bool? timerLockScreen,
     bool? timerStatusBar,
     bool? signedIn,
+    bool? liabilityAgreed,
     HoldSettings? hold,
   }) {
     return StoreData(
@@ -124,6 +129,7 @@ class StoreData {
       timerLockScreen: timerLockScreen ?? this.timerLockScreen,
       timerStatusBar: timerStatusBar ?? this.timerStatusBar,
       signedIn: signedIn ?? this.signedIn,
+      liabilityAgreed: liabilityAgreed ?? this.liabilityAgreed,
       hold: hold ?? this.hold,
     );
   }
@@ -149,6 +155,7 @@ class StoreData {
     'timerLockScreen': timerLockScreen,
     'timerStatusBar': timerStatusBar,
     'signedIn': signedIn,
+    'liabilityAgreed': liabilityAgreed,
     'hold': hold.toJson(),
   };
 
@@ -176,6 +183,7 @@ class StoreData {
       timerLockScreen: json['timerLockScreen'] as bool? ?? true,
       timerStatusBar: json['timerStatusBar'] as bool? ?? true,
       signedIn: json['signedIn'] as bool? ?? true,
+      liabilityAgreed: json['liabilityAgreed'] as bool? ?? false,
       hold: HoldSettings.fromJson(json['hold']),
     );
   }
@@ -184,12 +192,76 @@ class StoreData {
 /// Layout written by this build. Bump it and add a step to [_migrate] when a
 /// saved field is renamed or changes meaning. Added fields only need a default
 /// in their `fromJson`.
-const storeSchemaVersion = 2;
+const storeSchemaVersion = 4;
 
 Map<String, dynamic> _migrate(Map<String, dynamic> json) {
   var data = json;
   if ((data['schemaVersion'] as int? ?? 1) < 2) data = _namesToIds(data);
+  if ((data['schemaVersion'] as int? ?? 1) < 3) data = _addHipCircuit(data);
+  if ((data['schemaVersion'] as int? ?? 1) < 4) data = _dropOldBoth(data);
   return data;
+}
+
+/// Version 3 used "both" for left, then right, and that was the default.
+/// Drop it once. A both saved after this means both sides at the same time.
+Map<String, dynamic> _dropOldBoth(Map<String, dynamic> json) {
+  final raw = json['routines'];
+  if (raw is! List) return {...json, 'schemaVersion': 4};
+  final routines = <Object?>[];
+  for (final row in raw) {
+    if (row is! Map) {
+      routines.add(row);
+      continue;
+    }
+    final routine = Map<String, dynamic>.from(row);
+    final slots = routine['slots'];
+    if (slots is List) {
+      routine['slots'] = [
+        for (final slot in slots)
+          if (slot is Map && slot['side'] == 'both')
+            (Map<String, dynamic>.from(slot)..remove('side'))
+          else
+            slot,
+      ];
+    }
+    routines.add(routine);
+  }
+  return {...json, 'schemaVersion': 4, 'routines': routines};
+}
+
+/// Version 2 stored the hip moves as one movement. A slot on that id becomes
+/// the eight-move walk. A save with no such slot gains the Hip circuit routine.
+Map<String, dynamic> _addHipCircuit(Map<String, dynamic> json) {
+  final raw = json['routines'];
+  final routines = <Map<String, dynamic>>[];
+  var replaced = false;
+  if (raw is List) {
+    for (final row in raw) {
+      if (row is! Map) continue;
+      final routine = Map<String, dynamic>.from(row);
+      final slots = routine['slots'];
+      if (slots is List) {
+        final next = <Object?>[];
+        for (final slot in slots) {
+          final movementId = slot is Map ? slot['movementId'] : null;
+          if (movementId == 'hip-circuit') {
+            replaced = true;
+            next.addAll([
+              for (final piece in hipCircuitSlots(freshIds: true))
+                piece.toJson(),
+            ]);
+          } else {
+            next.add(slot);
+          }
+        }
+        routine['slots'] = next;
+      }
+      routines.add(routine);
+    }
+  }
+  final present = routines.any((row) => row['id'] == hipCircuitRoutineId);
+  if (!replaced && !present) routines.add(hipCircuitRoutine().toJson());
+  return {...json, 'schemaVersion': 3, 'routines': routines};
 }
 
 /// Version 1 joined rows on the display name. Only these five existed then.
@@ -264,6 +336,7 @@ abstract class MendingStore {
     required bool timerLockScreen,
     required bool timerStatusBar,
     required bool signedIn,
+    required bool liabilityAgreed,
     required HoldSettings hold,
   });
 }
@@ -340,6 +413,7 @@ class MemoryMendingStore implements MendingStore {
     required bool timerLockScreen,
     required bool timerStatusBar,
     required bool signedIn,
+    required bool liabilityAgreed,
     required HoldSettings hold,
   }) async {
     _guard();
@@ -355,6 +429,7 @@ class MemoryMendingStore implements MendingStore {
       timerLockScreen: timerLockScreen,
       timerStatusBar: timerStatusBar,
       signedIn: signedIn,
+      liabilityAgreed: liabilityAgreed,
       hold: hold,
     );
   }
@@ -386,6 +461,7 @@ StoreData _copy(StoreData data) {
     timerLockScreen: data.timerLockScreen,
     timerStatusBar: data.timerStatusBar,
     signedIn: data.signedIn,
+    liabilityAgreed: data.liabilityAgreed,
     hold: data.hold,
   );
 }
@@ -479,6 +555,7 @@ class PrefsMendingStore implements MendingStore {
     required bool timerLockScreen,
     required bool timerStatusBar,
     required bool signedIn,
+    required bool liabilityAgreed,
     required HoldSettings hold,
   }) async {
     _guard();
@@ -494,6 +571,7 @@ class PrefsMendingStore implements MendingStore {
       timerLockScreen: timerLockScreen,
       timerStatusBar: timerStatusBar,
       signedIn: signedIn,
+      liabilityAgreed: liabilityAgreed,
       hold: hold,
     );
     await _write();
