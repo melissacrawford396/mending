@@ -10,6 +10,7 @@ import 'data/store.dart';
 import 'domain/text_size.dart';
 import 'state/app_model.dart';
 import 'state/mending_scope.dart';
+import 'ui/disclaimer_page.dart';
 import 'ui/home_page.dart';
 import 'ui/login_page.dart';
 import 'ui/theme.dart';
@@ -30,9 +31,16 @@ Future<void> main() async {
 }
 
 class MendingApp extends StatelessWidget {
-  const MendingApp({super.key, required this.model});
+  const MendingApp({
+    super.key,
+    required this.model,
+    this.showDisclaimer = true,
+  });
 
   final AppModel model;
+
+  /// Tests that are not about the waiver pass false.
+  final bool showDisclaimer;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +68,11 @@ class MendingApp extends StatelessWidget {
                 child: child ?? const SizedBox.shrink(),
               );
             },
-            home: model.signedIn ? const HomePage() : const LoginPage(),
+            home: showDisclaimer && !model.liabilityAgreed
+                ? LiabilityWaiver(onAgree: model.agreeToLiability)
+                : model.signedIn
+                ? const HomePage()
+                : const LoginPage(),
           );
         },
       ),

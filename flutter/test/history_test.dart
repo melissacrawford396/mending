@@ -46,7 +46,7 @@ void main() {
       now: () => now,
     );
     await model.load();
-    await tester.pumpWidget(MendingApp(model: model));
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     return model;
@@ -118,8 +118,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-advanced')));
     await tester.tap(find.byKey(const Key('menu-advanced')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-trash')));
     await tester.tap(find.byKey(const Key('menu-trash')));
     await tester.pumpAndSettle();
     expect(find.text('Nothing deleted in the last 7 days.'), findsNothing);
@@ -234,9 +236,7 @@ void main() {
     );
     expect(
       tester
-          .getSize(
-            find.byKey(const ValueKey('history-week-break-2026-11-21')),
-          )
+          .getSize(find.byKey(const ValueKey('history-week-break-2026-11-21')))
           .height,
       6,
     );

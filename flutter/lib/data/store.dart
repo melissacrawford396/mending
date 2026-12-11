@@ -34,6 +34,7 @@ class StoreData {
     this.timerLockScreen = true,
     this.timerStatusBar = true,
     this.signedIn = true,
+    this.liabilityAgreed = false,
     this.hold = const HoldSettings(),
   });
 
@@ -79,6 +80,9 @@ class StoreData {
   final bool timerStatusBar;
   final bool signedIn;
 
+  /// Saved when the first-open waiver is accepted. Nothing clears it.
+  final bool liabilityAgreed;
+
   /// Blink speeds and any chosen colors for a finished hold.
   final HoldSettings hold;
 
@@ -101,6 +105,7 @@ class StoreData {
     bool? timerLockScreen,
     bool? timerStatusBar,
     bool? signedIn,
+    bool? liabilityAgreed,
     HoldSettings? hold,
   }) {
     return StoreData(
@@ -124,6 +129,7 @@ class StoreData {
       timerLockScreen: timerLockScreen ?? this.timerLockScreen,
       timerStatusBar: timerStatusBar ?? this.timerStatusBar,
       signedIn: signedIn ?? this.signedIn,
+      liabilityAgreed: liabilityAgreed ?? this.liabilityAgreed,
       hold: hold ?? this.hold,
     );
   }
@@ -149,6 +155,7 @@ class StoreData {
     'timerLockScreen': timerLockScreen,
     'timerStatusBar': timerStatusBar,
     'signedIn': signedIn,
+    'liabilityAgreed': liabilityAgreed,
     'hold': hold.toJson(),
   };
 
@@ -176,6 +183,7 @@ class StoreData {
       timerLockScreen: json['timerLockScreen'] as bool? ?? true,
       timerStatusBar: json['timerStatusBar'] as bool? ?? true,
       signedIn: json['signedIn'] as bool? ?? true,
+      liabilityAgreed: json['liabilityAgreed'] as bool? ?? false,
       hold: HoldSettings.fromJson(json['hold']),
     );
   }
@@ -300,6 +308,7 @@ abstract class MendingStore {
     required bool timerLockScreen,
     required bool timerStatusBar,
     required bool signedIn,
+    required bool liabilityAgreed,
     required HoldSettings hold,
   });
 }
@@ -376,6 +385,7 @@ class MemoryMendingStore implements MendingStore {
     required bool timerLockScreen,
     required bool timerStatusBar,
     required bool signedIn,
+    required bool liabilityAgreed,
     required HoldSettings hold,
   }) async {
     _guard();
@@ -391,6 +401,7 @@ class MemoryMendingStore implements MendingStore {
       timerLockScreen: timerLockScreen,
       timerStatusBar: timerStatusBar,
       signedIn: signedIn,
+      liabilityAgreed: liabilityAgreed,
       hold: hold,
     );
   }
@@ -422,6 +433,7 @@ StoreData _copy(StoreData data) {
     timerLockScreen: data.timerLockScreen,
     timerStatusBar: data.timerStatusBar,
     signedIn: data.signedIn,
+    liabilityAgreed: data.liabilityAgreed,
     hold: data.hold,
   );
 }
@@ -515,6 +527,7 @@ class PrefsMendingStore implements MendingStore {
     required bool timerLockScreen,
     required bool timerStatusBar,
     required bool signedIn,
+    required bool liabilityAgreed,
     required HoldSettings hold,
   }) async {
     _guard();
@@ -530,6 +543,7 @@ class PrefsMendingStore implements MendingStore {
       timerLockScreen: timerLockScreen,
       timerStatusBar: timerStatusBar,
       signedIn: signedIn,
+      liabilityAgreed: liabilityAgreed,
       hold: hold,
     );
     await _write();

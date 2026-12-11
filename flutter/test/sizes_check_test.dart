@@ -24,7 +24,7 @@ void main() {
         catalog: testCatalog,
       );
       await model.load();
-      await tester.pumpWidget(MendingApp(model: model));
+      await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.byKey(const Key('make-routine')));
       await tester.pump();

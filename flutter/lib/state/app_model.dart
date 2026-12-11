@@ -57,6 +57,7 @@ class AppModel extends ChangeNotifier {
   var timerLockScreen = true;
   var timerStatusBar = true;
   var signedIn = true;
+  var liabilityAgreed = false;
   HoldSettings hold = const HoldSettings();
 
   /// Set after a guided session, once its celebration closes, so the starred
@@ -95,6 +96,7 @@ class AppModel extends ChangeNotifier {
     timerLockScreen = data.timerLockScreen;
     timerStatusBar = data.timerStatusBar;
     signedIn = data.signedIn;
+    liabilityAgreed = data.liabilityAgreed;
     hold = data.hold;
     final missingId =
         data.completions.any((row) => row.id.isEmpty) ||
@@ -257,6 +259,8 @@ class AppModel extends ChangeNotifier {
 
   Future<void> signIn() => _saveSettings(signedIn: true);
 
+  Future<void> agreeToLiability() => _saveSettings(liabilityAgreed: true);
+
   Future<void> _saveSettings({
     bool? use24Hour,
     bool? darkMode,
@@ -269,6 +273,7 @@ class AppModel extends ChangeNotifier {
     bool? timerLockScreen,
     bool? timerStatusBar,
     bool? signedIn,
+    bool? liabilityAgreed,
   }) async {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
@@ -281,6 +286,7 @@ class AppModel extends ChangeNotifier {
     this.timerLockScreen = timerLockScreen ?? this.timerLockScreen;
     this.timerStatusBar = timerStatusBar ?? this.timerStatusBar;
     this.signedIn = signedIn ?? this.signedIn;
+    this.liabilityAgreed = liabilityAgreed ?? this.liabilityAgreed;
     await store.saveSettings(
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
@@ -293,6 +299,7 @@ class AppModel extends ChangeNotifier {
       timerLockScreen: this.timerLockScreen,
       timerStatusBar: this.timerStatusBar,
       signedIn: this.signedIn,
+      liabilityAgreed: this.liabilityAgreed,
       hold: hold,
     );
     notifyListeners();

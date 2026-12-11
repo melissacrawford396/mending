@@ -252,7 +252,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final model = AppModel(store: MemoryMendingStore(), catalog: testCatalog);
     await model.load();
-    await tester.pumpWidget(MendingApp(model: model));
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
     return model;
   }
@@ -273,7 +273,7 @@ void main() {
       catalog: testCatalog,
     );
     await model.load();
-    await tester.pumpWidget(MendingApp(model: model));
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
     await openExercises(tester);
     expect(find.byKey(const Key('add-custom-exercise')), findsOneWidget);
@@ -386,8 +386,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-advanced')));
     await tester.tap(find.byKey(const Key('menu-advanced')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-export-exercises')));
     await tester.tap(find.byKey(const Key('menu-export-exercises')));
     await tester.pumpAndSettle();
 
@@ -430,8 +432,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-advanced')));
     await tester.tap(find.byKey(const Key('menu-advanced')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('menu-trash')));
     await tester.tap(find.byKey(const Key('menu-trash')));
     await tester.pumpAndSettle();
     expect(find.text('Hip hinge'), findsOneWidget);
