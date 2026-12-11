@@ -27,7 +27,7 @@ const weekdayOrder = <int>[
   DateTime.saturday,
 ];
 
-const weekdayBubbles = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const weekdayBubbles = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 

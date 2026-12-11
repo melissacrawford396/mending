@@ -33,6 +33,7 @@ class _HomePageState extends State<HomePage> {
   var _askingLeave = false;
   final _navKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
   final _exerciseRewind = ValueNotifier<int>(0);
+  final _historyVisit = ValueNotifier<int>(0);
   final _hideBar = [false, false, false];
   final _depth = [0, 0, 0];
   late final List<_TabObserver> _observers = [
@@ -63,6 +64,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _exerciseRewind.dispose();
+    _historyVisit.dispose();
     super.dispose();
   }
 
@@ -171,7 +173,7 @@ class _HomePageState extends State<HomePage> {
                     picking: false,
                     rewind: _exerciseRewind,
                   ),
-                  _ => const HistoryPage(),
+                  _ => HistoryPage(visit: _historyVisit),
                 }),
               ),
           ],
@@ -205,6 +207,7 @@ class _HomePageState extends State<HomePage> {
                     if ((index == 1 && value != 1) || exercisesDeep) {
                       _exerciseRewind.value++;
                     }
+                    if (value == 2 && index != 2) _historyVisit.value++;
                     setState(() => index = value);
                     if (value == 2) {
                       unawaited(MendingScope.of(context).purgeDeleted());

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../data/exercise_timer.dart';
 import '../data/reminders.dart';
 import '../domain/exercise_timer.dart';
 import '../domain/reminders.dart';
 import '../state/mending_scope.dart';
+import 'collapsing_title_bar.dart';
 import 'theme.dart';
 
 /// Turns the outside exercise timer on, and chooses the surfaces this phone
@@ -75,7 +75,6 @@ class _NotificationsPageState extends State<NotificationsPage>
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: _DottedRule(color: ink.withValues(alpha: 0.45)),
                 ),
-                _SectionTitle('Reminders'),
                 const _RemindersSection(),
               ],
             ),
@@ -264,38 +263,71 @@ class _RemindersSectionState extends State<_RemindersSection>
     final muted = TextStyle(color: ink.withValues(alpha: 0.72));
     final use24Hour = model.use24Hour;
     final custom = settings.cadence == ReminderCadence.chooseDays;
+    final width = MediaQuery.sizeOf(context).width;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SwitchListTile(
-          key: const Key('reminder-enabled'),
-          title: Text('Remind me', style: title),
-          value: settings.enabled,
-          onChanged: (value) async {
-            await model.setReminders(settings.copyWith(enabled: value));
-            await _loadPermission();
-          },
-        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: TextField(
-            key: const Key('reminder-message'),
-            controller: _message,
-            focusNode: _messageFocus,
-            style: title,
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: defaultReminderMessage,
-              hintStyle: muted,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Reminders',
+                      style: TextStyle(
+                        color: ink,
+                        fontWeight: FontWeight.w700,
+                        fontSize: exerciseTitleSize(width),
+                      ),
+                    ),
+                    Text('Send reminders to help your MiMi move', style: muted),
+                  ],
+                ),
               ),
-            ),
-            onTapOutside: (_) => _saveMessage(),
-            onEditingComplete: _saveMessage,
+              Switch(
+                key: const Key('reminder-enabled'),
+                value: settings.enabled,
+                onChanged: (value) async {
+                  await model.setReminders(settings.copyWith(enabled: value));
+                  await _loadPermission();
+                },
+              ),
+            ],
           ),
         ),
+        if (settings.enabled)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              key: const Key('reminder-message'),
+              controller: _message,
+              focusNode: _messageFocus,
+              style: title.copyWith(fontSize: 14),
+              decoration: InputDecoration(
+                isDense: true,
+                labelText: 'message',
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                labelStyle: muted.copyWith(fontSize: 14),
+                floatingLabelStyle: muted.copyWith(fontSize: 14),
+                hintText: defaultReminderMessage,
+                hintStyle: muted.copyWith(fontSize: 14),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onTapOutside: (_) => _saveMessage(),
+              onEditingComplete: _saveMessage,
+            ),
+          ),
         if (model.reminderPrompted && !_allowed)
           ListTile(
             key: const Key('reminder-permission'),
@@ -304,6 +336,7 @@ class _RemindersSectionState extends State<_RemindersSection>
             onTap: openReminderSettings,
           ),
         if (settings.enabled) ...[
+          _SectionTitle('Schedule'),
           _ChoiceCard(
             key: const Key('reminder-default'),
             title: 'Default',
@@ -370,7 +403,6 @@ class _RemindersSectionState extends State<_RemindersSection>
                             ),
                           ),
                         _ReminderBlock(
-                          index: index,
                           reminder: settings.custom[index],
                           use24Hour: use24Hour,
                           onChanged: (next) {
@@ -453,11 +485,9 @@ class _ChoiceCard extends StatelessWidget {
     final colors = context.mending;
     final ink = colors.ink;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Material(
-        color: selected
-            ? colors.blue.withValues(alpha: 0.16)
-            : Colors.transparent,
+        color: colors.paper,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
@@ -496,14 +526,12 @@ class _ChoiceCard extends StatelessWidget {
 
 class _ReminderBlock extends StatelessWidget {
   const _ReminderBlock({
-    required this.index,
     required this.reminder,
     required this.use24Hour,
     required this.onChanged,
     required this.onRemove,
   });
 
-  final int index;
   final DayReminder reminder;
   final bool use24Hour;
   final ValueChanged<DayReminder> onChanged;
@@ -512,34 +540,48 @@ class _ReminderBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = context.mending.ink;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final stackGap = (width < 600 ? width * 0.04 : width * 0.02).clamp(
+          12.0,
+          20.0,
+        );
+        const gap = 6.0;
+        final wide = width >= 600;
+        final raw = (width - gap * 6) / 7;
+        final filled = wide ? raw.clamp(32.0, 44.0) : raw.clamp(28.0, 48.0);
+        final size = filled * 0.85;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Text(
-                'Reminder ${index + 1}',
-                style: TextStyle(color: ink, fontWeight: FontWeight.w700),
-              ),
+            Row(
+              children: [
+                Flexible(
+                  child: _ReminderClock(
+                    hour: reminder.hour,
+                    minute: reminder.minute,
+                    use24Hour: use24Hour,
+                    onChanged: (hour, minute) {
+                      onChanged(reminder.copyWith(hour: hour, minute: minute));
+                    },
+                  ),
+                ),
+                Switch(
+                  key: Key('reminder-on-${reminder.id}'),
+                  value: reminder.enabled,
+                  onChanged: (value) =>
+                      onChanged(reminder.copyWith(enabled: value)),
+                ),
+                Text(
+                  reminder.enabled ? 'ON' : 'OFF',
+                  style: TextStyle(color: ink),
+                ),
+              ],
             ),
-            Switch(
-              key: Key('reminder-on-${reminder.id}'),
-              value: reminder.enabled,
-              onChanged: (value) =>
-                  onChanged(reminder.copyWith(enabled: value)),
-            ),
-            Text(reminder.enabled ? 'ON' : 'OFF', style: TextStyle(color: ink)),
-          ],
-        ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            const gap = 6.0;
-            final wide = constraints.maxWidth >= 600;
-            final raw = (constraints.maxWidth - gap * 6) / 7;
-            final size = wide ? raw.clamp(32.0, 44.0) : raw.clamp(28.0, 48.0);
-            return Wrap(
+            SizedBox(height: stackGap),
+            Wrap(
               spacing: gap,
               runSpacing: gap,
               children: [
@@ -555,41 +597,25 @@ class _ReminderBlock extends StatelessWidget {
                     onTap: () => _toggle(weekdayOrder[day]),
                   ),
               ],
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            Text('Remind at:', style: TextStyle(color: ink)),
-            _ReminderClock(
-              hour: reminder.hour,
-              minute: reminder.minute,
-              use24Hour: use24Hour,
-              onChanged: (hour, minute) {
-                onChanged(reminder.copyWith(hour: hour, minute: minute));
-              },
+            ),
+            SizedBox(height: stackGap),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: IconButton(
+                key: Key('reminder-remove-${reminder.id}'),
+                tooltip: 'Remove reminder',
+                onPressed: onRemove,
+                icon: const Icon(Icons.delete_outline),
+                style: IconButton.styleFrom(
+                  foregroundColor: ink,
+                  side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                  shape: const CircleBorder(),
+                ),
+              ),
             ),
           ],
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: IconButton(
-            key: Key('reminder-remove-${reminder.id}'),
-            tooltip: 'Remove reminder',
-            onPressed: onRemove,
-            icon: const Icon(Icons.close),
-            style: IconButton.styleFrom(
-              foregroundColor: ink,
-              side: BorderSide(color: ink.withValues(alpha: 0.45)),
-              shape: const CircleBorder(),
-            ),
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -600,7 +626,7 @@ class _ReminderBlock extends StatelessWidget {
   }
 }
 
-class _ReminderClock extends StatefulWidget {
+class _ReminderClock extends StatelessWidget {
   const _ReminderClock({
     required this.hour,
     required this.minute,
@@ -614,160 +640,99 @@ class _ReminderClock extends StatefulWidget {
   final void Function(int hour, int minute) onChanged;
 
   @override
-  State<_ReminderClock> createState() => _ReminderClockState();
-}
-
-class _ReminderClockState extends State<_ReminderClock> {
-  late final TextEditingController _clock;
-  late final FocusNode _focus;
-
-  @override
-  void initState() {
-    super.initState();
-    _clock = TextEditingController(text: _fieldText());
-    _focus = FocusNode()..addListener(_onFocus);
-  }
-
-  @override
-  void didUpdateWidget(_ReminderClock oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final next = _fieldText();
-    if (!_focus.hasFocus && _clock.text != next) _clock.text = next;
-  }
-
-  @override
-  void dispose() {
-    _focus.removeListener(_onFocus);
-    _focus.dispose();
-    _clock.dispose();
-    super.dispose();
-  }
-
-  void _onFocus() {
-    if (!_focus.hasFocus) _commit();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final ink = context.mending.ink;
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: ink.withValues(alpha: 0.45)),
-    );
+    final width = MediaQuery.sizeOf(context).width;
+    final font = width < 600
+        ? (width * 0.05).clamp(18.0, 26.0)
+        : (width * 0.022).clamp(18.0, 26.0);
+    final style = TextStyle(color: ink, fontSize: font);
+    final dial = hour % 12 == 0 ? 12 : hour % 12;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 4,
       children: [
-        SizedBox(
-          width: 72,
-          child: TextField(
-            controller: _clock,
-            focusNode: _focus,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: ink),
-            keyboardType: TextInputType.datetime,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp('[0-9:]')),
-              LengthLimitingTextInputFormatter(5),
-            ],
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 10,
-              ),
-              border: border,
-              enabledBorder: border,
-              focusedBorder: border,
-            ),
-            onTapOutside: (_) => _commit(),
-            onEditingComplete: _commit,
-          ),
+        _ClockChoice<int>(
+          value: use24Hour ? hour : dial,
+          style: style,
+          items: [
+            if (use24Hour)
+              for (var value = 0; value < 24; value++)
+                _clockItem(value, value.toString().padLeft(2, '0'), style)
+            else
+              for (var value = 1; value <= 12; value++)
+                _clockItem(value, '$value', style),
+          ],
+          onChanged: (picked) {
+            if (use24Hour) {
+              onChanged(picked, minute);
+              return;
+            }
+            final afternoon = hour >= 12;
+            onChanged(picked % 12 + (afternoon ? 12 : 0), minute);
+          },
         ),
-        if (!widget.use24Hour)
-          DropdownButton<bool>(
-            value: widget.hour >= 12,
-            isDense: true,
-            underline: const SizedBox.shrink(),
-            style: TextStyle(color: ink),
-            items: const [
-              DropdownMenuItem(value: false, child: Text('AM')),
-              DropdownMenuItem(value: true, child: Text('PM')),
+        Text(':', style: style),
+        _ClockChoice<int>(
+          value: minute,
+          style: style,
+          items: [
+            for (var value = 0; value < 60; value++)
+              _clockItem(value, value.toString().padLeft(2, '0'), style),
+          ],
+          onChanged: (picked) => onChanged(hour, picked),
+        ),
+        if (!use24Hour)
+          _ClockChoice<bool>(
+            value: hour >= 12,
+            style: style,
+            items: [
+              _clockItem(false, 'AM', style),
+              _clockItem(true, 'PM', style),
             ],
-            onChanged: (pm) {
-              if (pm == null || pm == widget.hour >= 12) return;
-              final hour = pm ? widget.hour + 12 : widget.hour - 12;
-              widget.onChanged(hour, widget.minute);
+            onChanged: (afternoon) {
+              if (afternoon == hour >= 12) return;
+              final next = afternoon ? hour + 12 : hour - 12;
+              onChanged(next, minute);
             },
           ),
-        PopupMenuButton<int>(
-          tooltip: '15 minute times',
-          onSelected: (slot) {
-            widget.onChanged(slot ~/ 60, slot % 60);
-          },
-          itemBuilder: (context) {
-            return [
-              for (var slot = 0; slot < 24 * 60; slot += 15)
-                PopupMenuItem(
-                  value: slot,
-                  child: Text(
-                    clockLabel(
-                      slot ~/ 60,
-                      slot % 60,
-                      use24Hour: widget.use24Hour,
-                    ),
-                  ),
-                ),
-            ];
-          },
-          child: Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: ink.withValues(alpha: 0.45)),
-            ),
-            child: Icon(Icons.arrow_drop_down, color: ink),
-          ),
-        ),
       ],
     );
   }
+}
 
-  String _fieldText() {
-    final minute = widget.minute.toString().padLeft(2, '0');
-    if (widget.use24Hour) {
-      return '${widget.hour.toString().padLeft(2, '0')}:$minute';
-    }
-    final onDial = widget.hour % 12 == 0 ? 12 : widget.hour % 12;
-    return '$onDial:$minute';
-  }
+DropdownMenuItem<T> _clockItem<T>(T value, String label, TextStyle style) {
+  return DropdownMenuItem(
+    value: value,
+    child: Text(label, style: style),
+  );
+}
 
-  void _commit() {
-    final parsed = _parse(_clock.text);
-    if (parsed == null) {
-      _clock.text = _fieldText();
-      return;
-    }
-    if (parsed.$1 == widget.hour && parsed.$2 == widget.minute) return;
-    widget.onChanged(parsed.$1, parsed.$2);
-  }
+class _ClockChoice<T> extends StatelessWidget {
+  const _ClockChoice({
+    required this.value,
+    required this.style,
+    required this.items,
+    required this.onChanged,
+  });
 
-  (int, int)? _parse(String raw) {
-    final match = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(raw.trim());
-    if (match == null) return null;
-    final hour = int.parse(match.group(1)!);
-    final minute = int.parse(match.group(2)!);
-    if (minute > 59) return null;
-    if (widget.use24Hour) {
-      if (hour > 23) return null;
-      return (hour, minute);
-    }
-    if (hour < 1 || hour > 12) return null;
-    final afternoon = widget.hour >= 12;
-    final on24 = hour % 12 + (afternoon ? 12 : 0);
-    return (on24, minute);
+  final T value;
+  final TextStyle style;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButton<T>(
+      value: value,
+      isDense: true,
+      underline: const SizedBox.shrink(),
+      style: style,
+      items: items,
+      onChanged: (picked) {
+        if (picked != null) onChanged(picked);
+      },
+    );
   }
 }
 
@@ -810,7 +775,7 @@ class _DayBubble extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: selected ? colors.blue : colors.ink,
-                  fontSize: 12,
+                  fontSize: size * 0.5,
                 ),
               ),
             ),
