@@ -94,6 +94,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('lacrosse ball'), findsOneWidget);
+    expect(find.text('Equipment'), findsNothing);
     expect(
       find.descendant(
         of: find.byType(MovementPage),
@@ -106,6 +107,25 @@ void main() {
     expect(find.text('Mark done'), findsNothing);
     expect(find.text('Sets'), findsNothing);
     expect(find.text('Frequency'), findsNothing);
+  });
+
+  testWidgets('equipment sits below the description', (tester) async {
+    await start(
+      tester,
+      now: () => DateTime(2026, 11, 25, 8),
+      size: const Size(390, 1400),
+    );
+    await openMovement(tester, 'Dumbbell Bench Press');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final description = tester.getTopLeft(
+      find.textContaining('pressing toward the ceiling'),
+    );
+    final bullet = tester.getTopLeft(find.text('• Dumbbells'));
+    final add = tester.getTopLeft(find.byKey(const Key('add-to-routine')));
+    expect(find.text('Equipment'), findsOneWidget);
+    expect(description.dy, lessThan(bullet.dy));
+    expect(bullet.dy, lessThan(add.dy));
   });
 
   testWidgets('a finished session leaves the celebration on its own', (
@@ -219,7 +239,16 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(scrollable));
     // The first move has to clear the touch slop or the list never takes the drag.
     await gesture.moveBy(const Offset(0, -20));
-    await gesture.moveBy(Offset(0, -(position.maxScrollExtent + 400)));
+    await tester.pump();
+    // Step the drag so the lazy list lays out the tail before the overscroll.
+    var guard = 0;
+    while (position.pixels < position.maxScrollExtent && guard < 40) {
+      await gesture.moveBy(const Offset(0, -240));
+      await tester.pump();
+      guard++;
+    }
+    await gesture.moveBy(const Offset(0, -80));
+    await tester.pump();
     final limit =
         position.viewportDimension *
         LimitedBouncingScrollPhysics.overscrollFraction;

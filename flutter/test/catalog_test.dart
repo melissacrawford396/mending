@@ -6,9 +6,16 @@ import 'package:mending/data/catalog.dart';
 import 'package:mending/data/catalog_source.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/effective.dart';
+import 'package:mending/domain/equipment.dart';
 import 'package:mending/domain/my_exercise.dart';
 
 import 'test_catalog.dart';
+
+const _repPresses = {
+  'dumbbell-bench-press',
+  'incline-dumbbell-bench-press',
+  'seated-dumbbell-shoulder-press',
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -66,7 +73,11 @@ void main() {
         inInclusiveRange(1, movement.timed ? maxHoldSeconds : maxReps),
         reason: reason,
       );
-      expect(movement.timed, isTrue, reason: reason);
+      expect(
+        movement.timed,
+        _repPresses.contains(movement.id) ? isFalse : isTrue,
+        reason: reason,
+      );
       if (movement.id == 'ankle-stretch') {
         expect(movement.defaultReps, 30);
       }
@@ -142,7 +153,7 @@ void main() {
       movements: {
         'schemaVersion': 1,
         'movements': [
-          {'id': 'neck-roll', 'area': 'neck', 'equipment': 'none'},
+          {'id': 'neck-roll', 'area': 'neck', 'unknown': true},
         ],
       },
       visuals: {'schemaVersion': 1},
@@ -157,8 +168,33 @@ void main() {
     expect(movement.steps, isEmpty);
     expect(movement.bothSides, isFalse);
     expect(movement.sided, isFalse);
+    expect(movement.equipment, isEmpty);
     expect(movement.stepForSet(1), isNull);
     expect(catalog.visualFor('neck-roll').representation, isNull);
+  });
+
+  test('the dumbbell presses count reps', () {
+    expect(testCatalog.byId('dumbbell-bench-press').area, BodyArea.chest);
+    expect(
+      testCatalog.byId('incline-dumbbell-bench-press').area,
+      BodyArea.chest,
+    );
+    expect(
+      testCatalog.byId('seated-dumbbell-shoulder-press').area,
+      BodyArea.shoulders,
+    );
+    for (final id in _repPresses) {
+      final press = testCatalog.byId(id);
+      expect(press.timed, isFalse, reason: id);
+      expect(press.sided, isFalse, reason: id);
+      expect(press.defaultSets, 3, reason: id);
+      expect(press.defaultReps, 10, reason: id);
+      expect(press.defaultFrequency, 2, reason: id);
+      expect(press.defaultRestSeconds, 60, reason: id);
+      expect(press.description, isNotEmpty, reason: id);
+      expect(press.equipment, [Equipment.dumbbells], reason: id);
+    }
+    expect(testCatalog.byId('arch-roll').equipment, isEmpty);
   });
 
   test('a newer catalog schema is refused', () {

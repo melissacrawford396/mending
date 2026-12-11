@@ -1487,7 +1487,7 @@ class _SlotBounds {
   final String label;
 }
 
-/// A card half the area above the tabs, whose top starts at the tapped row.
+/// A card as tall as its contents, whose top starts at the tapped row.
 class _AnchoredSlotEditor extends StatelessWidget {
   const _AnchoredSlotEditor({required this.anchorTop, required this.child});
 
@@ -1505,37 +1505,71 @@ class _AnchoredSlotEditor extends StatelessWidget {
         final fullHeight = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : media.height;
-        final topLimit = 8.0;
+        const topLimit = 8.0;
         final bottomLimit = fullHeight - 8;
-        final room = bottomLimit - topLimit;
-        final panelHeight = fullHeight * 0.50;
-        final height = panelHeight < room ? panelHeight : room;
-        var top = anchorTop;
-        if (top + height > bottomLimit) top = bottomLimit - height;
-        if (top < topLimit) top = topLimit;
         return SizedBox(
           width: width,
           height: fullHeight,
-          child: Stack(
-            children: [
-              Positioned(
-                left: 16,
-                right: 16,
-                top: top,
-                height: height,
-                child: Material(
-                  color: context.mending.paper,
-                  elevation: 8,
-                  borderRadius: BorderRadius.circular(16),
-                  clipBehavior: Clip.antiAlias,
-                  child: child,
-                ),
-              ),
-            ],
+          child: CustomSingleChildLayout(
+            delegate: _SlotAnchorDelegate(
+              anchorTop: anchorTop,
+              topLimit: topLimit,
+              bottomLimit: bottomLimit,
+              maxHeight: bottomLimit - topLimit,
+            ),
+            child: Material(
+              color: context.mending.paper,
+              elevation: 8,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            ),
           ),
         );
       },
     );
+  }
+}
+
+class _SlotAnchorDelegate extends SingleChildLayoutDelegate {
+  const _SlotAnchorDelegate({
+    required this.anchorTop,
+    required this.topLimit,
+    required this.bottomLimit,
+    required this.maxHeight,
+  });
+
+  final double anchorTop;
+  final double topLimit;
+  final double bottomLimit;
+  final double maxHeight;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final width = constraints.maxWidth - 32;
+    return BoxConstraints(
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: maxHeight,
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    var top = anchorTop;
+    if (top + childSize.height > bottomLimit) {
+      top = bottomLimit - childSize.height;
+    }
+    if (top < topLimit) top = topLimit;
+    return Offset(16, top);
+  }
+
+  @override
+  bool shouldRelayout(_SlotAnchorDelegate oldDelegate) {
+    return anchorTop != oldDelegate.anchorTop ||
+        topLimit != oldDelegate.topLimit ||
+        bottomLimit != oldDelegate.bottomLimit ||
+        maxHeight != oldDelegate.maxHeight;
   }
 }
 
@@ -1601,11 +1635,12 @@ class _SlotSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: ink,
@@ -1650,7 +1685,7 @@ class _SlotSheet extends StatelessWidget {
                   'Duration Type:',
                   style: TextStyle(
                     color: ink,
-                    fontSize: 18,
+                    fontSize: 22,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1693,7 +1728,7 @@ class _SlotSheet extends StatelessWidget {
               lengthLine,
               style: TextStyle(
                 color: ink,
-                fontSize: 20,
+                fontSize: 24,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1710,7 +1745,7 @@ class _SlotSheet extends StatelessWidget {
                     ? null
                     : () => onStep(-1),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 48),
               _HoldStep(
                 buttonKey: const Key('slot-duration-add'),
                 tooltip: 'More',
@@ -1900,11 +1935,11 @@ class _HoldStepState extends State<_HoldStep> {
         onPointerCancel: (_) => _stop(),
         child: Container(
           key: widget.buttonKey,
-          width: 48,
-          height: 48,
+          width: 64,
+          height: 44,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: ink.withValues(alpha: enabled ? 0.45 : 0.2),
             ),

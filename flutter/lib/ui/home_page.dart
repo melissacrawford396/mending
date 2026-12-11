@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1273,7 +1274,7 @@ class _SeeLessTriangle extends StatelessWidget {
     final height = _baseHeight * scale;
     final cap = maxWidth;
     if (cap != null && cap < width) width = cap < 0 ? 0 : cap;
-    const shape = _UpTriangleBorder();
+    final shape = _UpTriangleBorder(ink);
     return _TriangleHit(
       child: Material(
         key: const Key('home-main-less'),
@@ -1313,7 +1314,11 @@ class _SeeLessTriangle extends StatelessWidget {
 }
 
 class _UpTriangleBorder extends ShapeBorder {
-  const _UpTriangleBorder();
+  const _UpTriangleBorder(this.color);
+
+  final Color color;
+
+  static const _stroke = 2.0;
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
@@ -1333,10 +1338,49 @@ class _UpTriangleBorder extends ShapeBorder {
   }
 
   @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    canvas.drawPath(
+      _inset(rect, _stroke),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _stroke
+        ..strokeJoin = StrokeJoin.miter,
+    );
+  }
+
+  /// A smaller triangle so the stroke stays inside the clipped shape.
+  Path _inset(Rect rect, double inset) {
+    final width = rect.width;
+    final height = rect.height;
+    final span = math.sqrt(math.pow(width / 2, 2) + math.pow(height, 2));
+    if (width <= inset * 2 || height <= inset * 2 || span == 0) {
+      return getOuterPath(rect);
+    }
+    final apexY = rect.top + inset * 2 * span / width;
+    final baseY = rect.bottom - inset;
+    final startX = rect.center.dx + inset * height / span;
+    final startY = rect.top + inset * (width / 2) / span;
+    final t = (baseY - startY) / height;
+    final leftX = startX - width / 2 * t;
+    final rightX = rect.right - (leftX - rect.left);
+    return Path()
+      ..moveTo(rect.center.dx, apexY)
+      ..lineTo(rightX, baseY)
+      ..lineTo(leftX, baseY)
+      ..close();
+  }
 
   @override
   ShapeBorder scale(double t) => this;
+
+  @override
+  bool operator ==(Object other) {
+    return other is _UpTriangleBorder && other.color == color;
+  }
+
+  @override
+  int get hashCode => color.hashCode;
 }
 
 /// Hits only the upward triangle, so the empty corners are not the button.

@@ -261,6 +261,23 @@ class MovementPage extends StatelessWidget {
                   movement.description,
                   style: TextStyle(color: ink, height: 1.4, fontSize: 16),
                 ),
+                if (movement.equipment.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    'Equipment',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final piece in movement.equipment)
+                    Text(
+                      '• ${piece.label}',
+                      style: TextStyle(color: ink, height: 1.4, fontSize: 16),
+                    ),
+                ],
                 const SizedBox(height: 24),
                 FilledButton(
                   key: const Key('add-to-routine'),
