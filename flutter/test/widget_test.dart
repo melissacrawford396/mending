@@ -9,6 +9,7 @@ import 'package:mending/domain/alert_mode.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/effective.dart';
+import 'package:mending/domain/text_size.dart';
 import 'package:mending/domain/movement_type.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/routine.dart';
@@ -1529,6 +1530,35 @@ void main() {
     expect(find.text('Main 11'), findsNothing);
     expect(find.byKey(const Key('home-main-break-10')), findsNothing);
     expect(find.byKey(const Key('home-main-break-5')), findsOneWidget);
+  });
+
+  testWidgets('see less acts on release and both labels follow the text size', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 2800));
+    await addNamed(model, [for (var i = 1; i <= 11; i++) 'Main $i']);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('home-main-more')));
+    await tester.pump();
+
+    final more = tester.getSize(find.text('See more')).height;
+    final less = tester.getSize(find.text('See less')).height;
+    await model.setTextSize(textSizeScales.length - 1);
+    await tester.pump();
+    expect(tester.getSize(find.text('See more')).height, greaterThan(more));
+    expect(tester.getSize(find.text('See less')).height, greaterThan(less));
+    expectLessOnBand(tester);
+
+    final point = tester.getCenter(find.byKey(const Key('home-main-less')));
+    final gesture = await tester.startGesture(point);
+    await gesture.moveTo(const Offset(4, 4));
+    await gesture.up();
+    await tester.pump();
+    expect(find.text('Main 6'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('home-main-less')));
+    await tester.pump();
+    expect(find.text('Main 6'), findsNothing);
   });
 
   testWidgets('search hides routines that do not match in every group', (

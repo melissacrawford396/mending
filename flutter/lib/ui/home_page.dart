@@ -999,6 +999,9 @@ class _AnimatedRoutine extends StatelessWidget {
   }
 }
 
+/// Space under a routine card. The batch dash is centered across this gap.
+const _cardBottomGap = 10.0;
+
 class _RoutineCard extends StatelessWidget {
   const _RoutineCard({
     required this.spot,
@@ -1022,7 +1025,7 @@ class _RoutineCard extends StatelessWidget {
       highlight.clamp(0.0, 1.0),
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: _cardBottomGap),
       child: _HomeOutline(
         color: wash,
         child: RoutineRow(
@@ -1136,17 +1139,16 @@ class _MainFold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final less = onLess == null ? null : _SeeLessTriangle(onPressed: onLess!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (onMore != null) _GreyFold(onPressed: onMore!, less: less),
-        if (onMore == null && less != null)
+        if (onMore != null) _GreyFold(onPressed: onMore!, onLess: onLess),
+        if (onMore == null && onLess != null)
           Align(
             alignment: Alignment.centerLeft,
             child: Padding(
               padding: const EdgeInsets.only(left: 16, bottom: 10),
-              child: less,
+              child: _SeeLessTriangle(onPressed: onLess!),
             ),
           ),
       ],
@@ -1156,101 +1158,150 @@ class _MainFold extends StatelessWidget {
 
 /// A grey lip under Main. See more sits on the middle of its bottom edge.
 class _GreyFold extends StatelessWidget {
-  const _GreyFold({required this.onPressed, this.less});
+  const _GreyFold({required this.onPressed, this.onLess});
 
   final VoidCallback onPressed;
-  final Widget? less;
+  final VoidCallback? onLess;
 
   static const _bandHeight = 32.0;
-  static const _buttonHeight = 40.0;
 
   @override
   Widget build(BuildContext context) {
     final ink = context.mending.ink;
+    final buttonHeight = MediaQuery.textScalerOf(context).scale(14) + 26;
+    final moreWidth = _scaledLabelWidth(context, 'See more', 14) + 32;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SizedBox(
-        height: _bandHeight + _buttonHeight / 2,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            SizedBox(
-              key: const Key('home-main-peek'),
-              height: _bandHeight,
-              width: double.infinity,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: ink.withValues(alpha: 0.14),
-                  borderRadius: const BorderRadius.only(
-                    bottomLeft: Radius.circular(12),
-                    bottomRight: Radius.circular(12),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: _bandHeight - _buttonHeight / 2,
-              height: _buttonHeight,
-              child: Center(
-                child: SizedBox(
-                  height: _buttonHeight,
-                  child: OutlinedButton(
-                    key: const Key('home-main-more'),
-                    onPressed: onPressed,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: ink,
-                      backgroundColor: context.mending.paper,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      side: BorderSide(color: ink.withValues(alpha: 0.45)),
-                      shape: const StadiumBorder(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final room = (constraints.maxWidth - moreWidth) / 2;
+          return SizedBox(
+            height: _bandHeight + buttonHeight / 2,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                SizedBox(
+                  key: const Key('home-main-peek'),
+                  height: _bandHeight,
+                  width: double.infinity,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: ink.withValues(alpha: 0.14),
+                      borderRadius: const BorderRadius.only(
+                        bottomLeft: Radius.circular(12),
+                        bottomRight: Radius.circular(12),
+                      ),
                     ),
-                    child: const Text('See more'),
                   ),
                 ),
-              ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: _bandHeight - buttonHeight / 2,
+                  height: buttonHeight,
+                  child: Center(
+                    child: OutlinedButton(
+                      key: const Key('home-main-more'),
+                      onPressed: onPressed,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: ink,
+                        backgroundColor: context.mending.paper,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.standard,
+                        minimumSize: Size(0, buttonHeight),
+                        maximumSize: Size(1000, buttonHeight),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                        shape: const StadiumBorder(),
+                        textStyle: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      child: const Text('See more'),
+                    ),
+                  ),
+                ),
+                if (onLess != null)
+                  Positioned(
+                    left: 0,
+                    top: -4,
+                    child: _SeeLessTriangle(
+                      onPressed: onLess!,
+                      maxWidth: room > 4 ? room - 4 : room,
+                    ),
+                  ),
+              ],
             ),
-            if (less != null) Positioned(left: 0, top: -4, child: less!),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 }
 
+double _scaledLabelWidth(BuildContext context, String text, double fontSize) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w500),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
 /// An upward triangle. See less sits along the base.
 class _SeeLessTriangle extends StatelessWidget {
-  const _SeeLessTriangle({required this.onPressed});
+  const _SeeLessTriangle({required this.onPressed, this.maxWidth});
 
   final VoidCallback onPressed;
+  final double? maxWidth;
 
-  static const width = 72.0;
-  static const height = 34.0;
+  static const _baseWidth = 100.0;
+  static const _baseHeight = 48.0;
 
   @override
   Widget build(BuildContext context) {
     final ink = context.mending.ink;
-    return GestureDetector(
-      key: const Key('home-main-less'),
-      onTap: onPressed,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: CustomPaint(
-          painter: _UpTrianglePainter(ink.withValues(alpha: 0.14)),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 1),
-              child: Text(
-                'See less',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    var width = _baseWidth * scale;
+    final height = _baseHeight * scale;
+    final cap = maxWidth;
+    if (cap != null && cap < width) width = cap < 0 ? 0 : cap;
+    const shape = _UpTriangleBorder();
+    return _TriangleHit(
+      child: Material(
+        key: const Key('home-main-less'),
+        color: context.mending.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: shape,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: shape,
+          hoverColor: ink.withValues(alpha: 0.08),
+          highlightColor: ink.withValues(alpha: 0.12),
+          splashColor: ink.withValues(alpha: 0.16),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+                child: Text(
+                  'See less',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -1261,24 +1312,55 @@ class _SeeLessTriangle extends StatelessWidget {
   }
 }
 
-class _UpTrianglePainter extends CustomPainter {
-  const _UpTrianglePainter(this.color);
-
-  final Color color;
+class _UpTriangleBorder extends ShapeBorder {
+  const _UpTriangleBorder();
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(size.width / 2, 0)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(path, Paint()..color = color);
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) {
+    return getOuterPath(rect, textDirection: textDirection);
   }
 
   @override
-  bool shouldRepaint(_UpTrianglePainter oldDelegate) {
-    return oldDelegate.color != color;
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    return Path()
+      ..moveTo(rect.center.dx, rect.top)
+      ..lineTo(rect.right, rect.bottom)
+      ..lineTo(rect.left, rect.bottom)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => this;
+}
+
+/// Hits only the upward triangle, so the empty corners are not the button.
+class _TriangleHit extends SingleChildRenderObjectWidget {
+  const _TriangleHit({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTriangleHit();
+}
+
+class _RenderTriangleHit extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position) || !_inTriangle(position)) return false;
+    return hitTestChildren(result, position: position);
+  }
+
+  bool _inTriangle(Offset point) {
+    final width = size.width;
+    final height = size.height;
+    if (width <= 0 || height <= 0) return false;
+    if (point.dy < 0 || point.dy > height) return false;
+    final half = point.dy / height * width / 2;
+    return (point.dx - width / 2).abs() <= half;
   }
 }
 
@@ -1366,12 +1448,18 @@ class _DashPainter extends CustomPainter {
     final paint = Paint()..color = color;
     const dash = 6.0;
     const gap = 4.0;
-    final y = size.height / 2;
+    const stroke = 3.0;
+    var top = (size.height - _cardBottomGap) / 2 - stroke / 2;
+    if (top < 0) top = 0;
+    if (top + stroke > size.height) {
+      top = size.height - stroke;
+      if (top < 0) top = 0;
+    }
     var x = 0.0;
     while (x < size.width) {
       final remaining = size.width - x;
       final width = remaining < dash ? remaining : dash;
-      canvas.drawRect(Rect.fromLTWH(x, y, width, 1), paint);
+      canvas.drawRect(Rect.fromLTWH(x, top, width, stroke), paint);
       x += dash + gap;
     }
   }
