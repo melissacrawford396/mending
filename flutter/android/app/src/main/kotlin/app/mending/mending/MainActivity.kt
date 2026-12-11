@@ -6,11 +6,14 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        ExerciseTimerBridge.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        ExerciseTimerBridge.attach(this, messenger)
+        ReminderBridge.attach(this, messenger)
     }
 
     override fun onDestroy() {
         ExerciseTimerBridge.detach()
+        ReminderBridge.detach()
         super.onDestroy()
     }
 
@@ -21,5 +24,6 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         ExerciseTimerBridge.onRequestPermissionsResult(requestCode, grantResults)
+        ReminderBridge.onRequestPermissionsResult(requestCode, grantResults)
     }
 }

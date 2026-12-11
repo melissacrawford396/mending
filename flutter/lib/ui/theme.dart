@@ -194,16 +194,18 @@ String monthDay(DateTime time) {
   return '${_months[local.month - 1]} ${local.day}';
 }
 
+String clockLabel(int hour, int minute, {bool use24Hour = true}) {
+  final paddedMinute = minute.toString().padLeft(2, '0');
+  if (use24Hour) {
+    return '${hour.toString().padLeft(2, '0')}:$paddedMinute';
+  }
+  final onDial = hour % 12 == 0 ? 12 : hour % 12;
+  final suffix = hour < 12 ? 'AM' : 'PM';
+  return '$onDial:$paddedMinute $suffix';
+}
+
 String shortDate(DateTime time, {bool use24Hour = true}) {
   final local = time.toLocal();
-  final minute = local.minute.toString().padLeft(2, '0');
-  final String clock;
-  if (use24Hour) {
-    clock = '${local.hour.toString().padLeft(2, '0')}:$minute';
-  } else {
-    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
-    final suffix = local.hour < 12 ? 'AM' : 'PM';
-    clock = '$hour:$minute $suffix';
-  }
+  final clock = clockLabel(local.hour, local.minute, use24Hour: use24Hour);
   return '${_months[local.month - 1]} ${local.day} · $clock';
 }

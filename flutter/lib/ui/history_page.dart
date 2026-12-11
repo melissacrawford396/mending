@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/effective.dart';
+import '../domain/movement_visual.dart';
 import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
 import 'history_editor.dart';
+import 'movement_visual_view.dart';
 import 'theme.dart';
 import 'track_feelings_page.dart';
 
@@ -49,7 +51,11 @@ const _shortMonths = [
 ];
 
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key});
+  const HistoryPage({super.key, required this.visit});
+
+  /// Bumps when History is opened from another tab. The calendar is rebuilt
+  /// at today, and the month, week, or last-3-days choice stays.
+  final ValueNotifier<int> visit;
 
   @override
   State<HistoryPage> createState() => _HistoryPageState();
@@ -65,20 +71,44 @@ const _viewLabels = {
 
 class _HistoryPageState extends State<HistoryPage> {
   var _view = _HistoryView.month;
-  final _scroll = ScrollController();
+  var _visit = 0;
+  var _scroll = ScrollController();
   var _showToday = false;
 
   @override
   void initState() {
     super.initState();
+    _visit = widget.visit.value;
     _scroll.addListener(_onCalendarScroll);
+    widget.visit.addListener(_onVisit);
+  }
+
+  @override
+  void didUpdateWidget(HistoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visit == widget.visit) return;
+    oldWidget.visit.removeListener(_onVisit);
+    widget.visit.addListener(_onVisit);
+    _onVisit();
   }
 
   @override
   void dispose() {
+    widget.visit.removeListener(_onVisit);
     _scroll.removeListener(_onCalendarScroll);
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onVisit() {
+    final next = widget.visit.value;
+    if (next == _visit) return;
+    _visit = next;
+    final old = _scroll;
+    old.removeListener(_onCalendarScroll);
+    _scroll = ScrollController()..addListener(_onCalendarScroll);
+    setState(() => _showToday = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 
   void _onCalendarScroll() {
@@ -192,7 +222,7 @@ class _HistoryPageState extends State<HistoryPage> {
         ),
         Expanded(
           child: _HistoryCalendar(
-            key: ValueKey(_view),
+            key: ValueKey('$_visit-${_view.name}'),
             view: _view,
             today: model.now(),
             byDay: byDay,
@@ -991,6 +1021,7 @@ class _SlowCalendarPhysics extends BouncingScrollPhysics {
 
 const _sidePad = 12.0;
 const _bandMarkBase = 32.0;
+const _monthMarkBase = 22.0;
 const _weekRule = 6.0;
 
 double _titleRow(BuildContext context) {
@@ -1395,7 +1426,8 @@ class _RoundedDay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = rowsFor[sessionKeyFor(day)] ?? const <Completion>[];
+    final logged = rowsFor[sessionKeyFor(day)] ?? const <Completion>[];
+    final marks = _onePerExercise(logged);
     final ink = context.mending.ink;
     final current = _sameDay(day, today);
     return SizedBox.expand(
@@ -1404,7 +1436,7 @@ class _RoundedDay extends StatelessWidget {
         child: InkWell(
           key: ValueKey('history-day-${sessionKeyFor(day)}'),
           borderRadius: BorderRadius.circular(16),
-          onTap: rows.isEmpty ? null : () => onDay(day, rows),
+          onTap: logged.isEmpty ? null : () => onDay(day, logged),
           child: Ink(
             decoration: BoxDecoration(
               color: current ? mendingBlue.withValues(alpha: 0.12) : null,
@@ -1442,12 +1474,14 @@ class _RoundedDay extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: rows.isEmpty
+                    child: marks.isEmpty
                         ? const SizedBox.shrink()
                         : _MarkRow(
-                            rows: rows,
+                            rows: marks,
                             markBase: markBase,
                             areaFor: (row) => _markArea(model, row),
+                            visualFor: (row) =>
+                                model.catalog.visualFor(row.movementId),
                           ),
                   ),
                 ],
@@ -1477,9 +1511,11 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = inSpan
+    final model = MendingScope.of(context);
+    final logged = inSpan
         ? (rowsFor[sessionKeyFor(day)] ?? const <Completion>[])
         : const <Completion>[];
+    final marks = _onePerExercise(logged);
     final ink = context.mending.ink;
     final current = inSpan && _sameDay(day, today);
     final body = Padding(
@@ -1500,11 +1536,15 @@ class _DayCell extends StatelessWidget {
           ),
           if (inSpan)
             Expanded(
-              child: rows.isEmpty
+              child: marks.isEmpty
                   ? const SizedBox.shrink()
-                  : _DayCount(
-                      count: _uniqueExercises(rows),
-                      dayKey: sessionKeyFor(day),
+                  : _MarkRow(
+                      rows: marks,
+                      markBase: _monthMarkBase,
+                      centered: true,
+                      areaFor: (row) => _markArea(model, row),
+                      visualFor: (row) =>
+                          model.catalog.visualFor(row.movementId),
                     ),
             ),
         ],
@@ -1521,7 +1561,7 @@ class _DayCell extends StatelessWidget {
       child: inSpan
           ? InkWell(
               key: ValueKey('history-day-${sessionKeyFor(day)}'),
-              onTap: rows.isEmpty ? null : () => onDay(day, rows),
+              onTap: logged.isEmpty ? null : () => onDay(day, logged),
               child: body,
             )
           : body,
@@ -1534,11 +1574,15 @@ class _MarkRow extends StatelessWidget {
     required this.rows,
     required this.markBase,
     required this.areaFor,
+    required this.visualFor,
+    this.centered = false,
   });
 
   final List<Completion> rows;
   final double markBase;
   final BodyArea? Function(Completion row) areaFor;
+  final MovementVisual Function(Completion row) visualFor;
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
@@ -1555,10 +1599,12 @@ class _MarkRow extends StatelessWidget {
         final cols = _markCols(width, side, gap);
         final rowCount = (count + cols - 1) ~/ cols;
         return Align(
-          alignment: Alignment.topLeft,
+          alignment: centered ? Alignment.topCenter : Alignment.topLeft,
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: centered
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
             children: [
               for (var row = 0; row < rowCount; row++) ...[
                 if (row > 0) const SizedBox(height: gap),
@@ -1589,65 +1635,41 @@ class _MarkRow extends StatelessWidget {
     return HistoryMark(
       key: ValueKey('history-mark-${row.id}'),
       area: areaFor(row),
+      visual: visualFor(row),
       size: side,
     );
   }
 }
 
-class _DayCount extends StatelessWidget {
-  const _DayCount({required this.count, required this.dayKey});
-
-  final int count;
-  final String dayKey;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final room = constraints.maxWidth < constraints.maxHeight
-            ? constraints.maxWidth
-            : constraints.maxHeight;
-        final size = room < 36 ? room : 36.0;
-        if (size < 8) return const SizedBox.shrink();
-        final blue = context.mending.blue;
-        return Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox.square(
-            key: ValueKey('history-count-$dayKey'),
-            dimension: size,
-            child: DecoratedBox(
-              decoration: BoxDecoration(shape: BoxShape.circle, color: blue),
-              child: Center(
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    color: context.mending.isDark ? mendingInk : Colors.white,
-                    fontSize: size * 0.46,
-                    fontWeight: FontWeight.w800,
-                    height: 1,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-int _uniqueExercises(List<Completion> rows) {
-  return rows.map((row) => row.movementId).toSet().length;
+/// The first log of each exercise, in the order they were done.
+List<Completion> _onePerExercise(List<Completion> rows) {
+  final seen = <String>{};
+  return [
+    for (final row in rows)
+      if (seen.add(row.movementId)) row,
+  ];
 }
 
 class HistoryMark extends StatelessWidget {
-  const HistoryMark({super.key, required this.area, required this.size});
+  const HistoryMark({
+    super.key,
+    required this.area,
+    required this.size,
+    this.visual,
+  });
 
   final BodyArea? area;
   final double size;
+  final MovementVisual? visual;
 
   @override
   Widget build(BuildContext context) {
+    final icon = area == null
+        ? null
+        : Padding(
+            padding: EdgeInsets.all(size * 0.12),
+            child: BodyAreaIcon(area: area!, size: size * 0.76),
+          );
     return SizedBox.square(
       dimension: size,
       child: DecoratedBox(
@@ -1660,13 +1682,28 @@ class HistoryMark extends StatelessWidget {
             ).colorScheme.onSurface.withValues(alpha: 0.2),
           ),
         ),
-        child: area == null
-            ? null
-            : Padding(
-                padding: EdgeInsets.all(size * 0.12),
-                child: BodyAreaIcon(area: area!, size: size * 0.76),
-              ),
+        child: _still(icon) ?? icon,
       ),
+    );
+  }
+
+  /// A photo on the device wins over the bundled still. No still means the
+  /// body-part icon stays.
+  Widget? _still(Widget? fallback) {
+    final picture = visual;
+    if (picture == null) return null;
+    final local = picture.localThumbnail;
+    final thumbnail = picture.thumbnail;
+    if (local == null && thumbnail == null) return null;
+    final backup = fallback ?? const SizedBox.shrink();
+    return ClipOval(
+      child: local != null
+          ? buildLocalStill(local, backup)
+          : Image.asset(
+              assetFor(thumbnail!),
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => backup,
+            ),
     );
   }
 }
