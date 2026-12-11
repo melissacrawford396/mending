@@ -1934,7 +1934,7 @@ void main() {
     expect(model.completions, hasLength(2));
   });
 
-  testWidgets('a sided routine slot plays both pages or one side', (
+  testWidgets('a routine slot starts with no side and plays one page', (
     tester,
   ) async {
     final model = await start(tester, size: const Size(390, 1400));
@@ -1952,22 +1952,27 @@ void main() {
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
 
-    expect(madeRoutines(model).single.slots.last.side, SlotSide.both);
-    expect(find.text('Both'), findsOneWidget);
+    expect(madeRoutines(model).single.slots.last.side, isNull);
+    expect(find.text('Both'), findsNothing);
     expect(find.text('45 s'), findsOneWidget);
 
     await tester.tap(find.text('Step up'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('slot-side-both')), findsOneWidget);
+    expect(find.byKey(const Key('slot-side-left')), findsOneWidget);
+    expect(find.byKey(const Key('slot-side-right')), findsOneWidget);
     await tester.tap(find.byKey(const Key('slot-side-left')));
     await tester.pump();
     expect(madeRoutines(model).single.slots.last.side, SlotSide.left);
-    await tester.tap(find.byKey(const Key('slot-side-both')));
+    await tester.tap(find.byKey(const Key('slot-side-left')));
     await tester.pump();
-    expect(madeRoutines(model).single.slots.last.side, SlotSide.both);
+    expect(madeRoutines(model).single.slots.last.side, isNull);
+    await tester.tap(find.byKey(const Key('slot-side-left')));
+    await tester.pump();
+    expect(madeRoutines(model).single.slots.last.side, SlotSide.left);
     await tester.tapAt(const Offset(8, 8));
     await tester.pumpAndSettle();
-    expect(find.text('Both'), findsOneWidget);
+    expect(find.text('Left'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('routine-play')));
     await tester.pump();
@@ -1985,11 +1990,36 @@ void main() {
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
-    expect(find.text('Right side'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Right side'), findsNothing);
     expect(find.text('Left side'), findsNothing);
-    expect(find.text('Rest'), findsNothing);
-    expect(find.text('Target 0:45'), findsOneWidget);
-    _expectSideCorner(tester, 'Right side');
+    expect(
+      model.completions.single.side,
+      SlotSide.left,
+    );
+  });
+
+  testWidgets('every routine slot can set a side', (tester) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+
+    expect(madeRoutines(model).single.slots.last.side, isNull);
+    await tester.tap(find.text('Toe flex'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('slot-side-both')), findsOneWidget);
+    expect(find.byKey(const Key('slot-side-left')), findsOneWidget);
+    expect(find.byKey(const Key('slot-side-right')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('slot-side-right')));
+    await tester.pump();
+    expect(madeRoutines(model).single.slots.last.side, SlotSide.right);
   });
 
   testWidgets('play stays centered while choosing a subset', (tester) async {

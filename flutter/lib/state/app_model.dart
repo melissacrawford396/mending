@@ -380,6 +380,7 @@ class AppModel extends ChangeNotifier {
     required int sets,
     required int reps,
     List<int>? setReps,
+    SlotSide? side,
   }) async {
     final row = Completion(
       id: newCompletionId(),
@@ -389,6 +390,7 @@ class AppModel extends ChangeNotifier {
       sets: sets,
       reps: reps,
       setReps: setReps,
+      side: side,
     );
     await store.appendCompletion(row);
     completions = [...completions, row];

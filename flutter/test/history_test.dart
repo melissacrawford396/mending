@@ -6,6 +6,7 @@ import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/review_prompt.dart';
+import 'package:mending/domain/routine.dart';
 import 'package:mending/domain/sensation.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
@@ -368,5 +369,44 @@ void main() {
       tester.getSize(find.byKey(const Key('history-toolbar'))).height,
       toolbar.height,
     );
+  });
+
+  testWidgets('a day stays one exercise and marks left and right', (
+    tester,
+  ) async {
+    Completion sided(SlotSide? side, int hour) {
+      return Completion(
+        user: currentUser,
+        movementId: 'toe-flex',
+        completedAt: DateTime(2026, 11, 25, hour),
+        sets: 1,
+        reps: 10,
+        side: side,
+      );
+    }
+
+    await start(
+      tester,
+      logged([
+        sided(SlotSide.left, 8),
+        sided(SlotSide.right, 9),
+        sided(SlotSide.both, 10),
+        sided(null, 11),
+      ]),
+    );
+    await openHistory(tester);
+    await tester.tap(find.byKey(const ValueKey('history-day-2026-11-25')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byKey(const Key('history-expand-toe-flex')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history-expand-toe-flex')));
+    await tester.pump();
+    expect(find.text('l'), findsOneWidget);
+    expect(find.text('r'), findsOneWidget);
+    expect(find.text('08:00'), findsOneWidget);
+    expect(find.text('09:00'), findsOneWidget);
+    expect(find.text('10:00'), findsOneWidget);
+    expect(find.text('11:00'), findsOneWidget);
   });
 }

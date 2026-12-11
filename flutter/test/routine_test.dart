@@ -48,6 +48,42 @@ void main() {
     );
   });
 
+  test('schema 3 drops a both side and schema 4 keeps one', () {
+    final old = StoreData.fromJson({
+      'schemaVersion': 3,
+      'initialized': true,
+      'routines': [
+        {
+          'id': 'mine',
+          'name': 'Mine',
+          'slots': [
+            {'id': 'a', 'movementId': 'step-up', 'side': 'both'},
+            {'id': 'b', 'movementId': 'step-up', 'side': 'left'},
+          ],
+        },
+      ],
+    });
+    expect(old.routines.single.slots[0].side, isNull);
+    expect(old.routines.single.slots[1].side, SlotSide.left);
+
+    final kept = StoreData.fromJson({
+      'schemaVersion': 4,
+      'initialized': true,
+      'routines': [
+        {
+          'id': 'mine',
+          'name': 'Mine',
+          'slots': [
+            {'id': 'a', 'movementId': 'step-up', 'side': 'both'},
+            {'id': 'b', 'movementId': 'step-up', 'side': 'right'},
+          ],
+        },
+      ],
+    });
+    expect(kept.routines.single.slots[0].side, SlotSide.both);
+    expect(kept.routines.single.slots[1].side, SlotSide.right);
+  });
+
   test('schema 3 with no routines stays empty', () {
     final data = StoreData.fromJson({
       'schemaVersion': 3,
@@ -119,11 +155,18 @@ void main() {
     expect(again.slots.last.isRest, isTrue);
     expect(again.slots.first.side, isNull);
     expect(saved.slots.first.toJson().containsKey('side'), isFalse);
+    final cleared = const RoutineSlot.exercise(
+      id: 'slot-1',
+      movementId: 'toe-flex',
+      side: SlotSide.left,
+    ).copyWith(side: null);
+    expect(cleared.side, isNull);
+    expect(cleared.toJson().containsKey('side'), isFalse);
     final timed = saved.slots.first.copyWith(timed: true);
     expect(RoutineSlot.fromJson(timed.toJson()).timed, isTrue);
   });
 
-  test('a sided slot keeps its side and plays one page or two', () {
+  test('a slot keeps its side and plays one page', () {
     final stepUp = MovementType(
       id: 'step-up',
       name: 'Step up',
@@ -173,21 +216,25 @@ void main() {
     );
     expect(steps.map((step) => step.isRest), [
       false,
-      false,
       true,
       false,
       false,
     ]);
     expect(steps.map((step) => step.side), [
-      'Left side',
-      'Right side',
+      null,
       null,
       'Right side',
       null,
     ]);
+    expect(steps.map((step) => step.playedSide), [
+      SlotSide.both,
+      null,
+      SlotSide.right,
+      null,
+    ]);
     expect(steps[0].reps, 45);
-    expect(steps[1].reps, 45);
-    expect(steps[2].restSeconds, 30);
+    expect(steps[2].reps, 45);
+    expect(steps[1].restSeconds, 30);
     expect(steps[0].setCount, 1);
     expect(
       routineDurationSeconds(
@@ -206,7 +253,7 @@ void main() {
         movementFor: find,
         exerciseFor: (_) => null,
       ),
-      (45 + 45 + 30) * 2,
+      (45 + 30) * 2,
     );
   });
 

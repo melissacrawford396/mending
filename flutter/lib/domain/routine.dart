@@ -11,6 +11,8 @@ const restStepSeconds = 15;
 
 var _nextRoutine = 0;
 
+const _keep = Object();
+
 String newRoutineId() {
   _nextRoutine += 1;
   return 'routine-${DateTime.now().microsecondsSinceEpoch}-$_nextRoutine';
@@ -21,7 +23,7 @@ String newRoutineSlotId() {
   return 'slot-${DateTime.now().microsecondsSinceEpoch}-$_nextRoutine';
 }
 
-/// Which side a sided exercise uses in one routine slot.
+/// Which side one routine slot uses. A missing side means none, and is not stored.
 enum SlotSide {
   both,
   left,
@@ -31,6 +33,13 @@ enum SlotSide {
     SlotSide.both => 'Both',
     SlotSide.left => 'Left',
     SlotSide.right => 'Right',
+  };
+
+  /// "l" or "r" beside a logged time. Both has no letter.
+  String? get mark => switch (this) {
+    SlotSide.left => 'l',
+    SlotSide.right => 'r',
+    SlotSide.both => null,
   };
 
   static SlotSide? parse(Object? value) {
@@ -65,7 +74,7 @@ class RoutineSlot {
   final int? count;
   final int? seconds;
 
-  /// Both sides, or one side, for a sided movement. Empty for the rest.
+  /// Both, left, or right. Empty means none, including a rest.
   final SlotSide? side;
 
   /// Hold for time, or count reps. Empty uses the exercise's own choice.
@@ -78,10 +87,11 @@ class RoutineSlot {
     return value < minRestSeconds ? minRestSeconds : value;
   }
 
+  /// Pass null for [side] to clear it. Leave [side] out to keep the current one.
   RoutineSlot copyWith({
     int? count,
     int? seconds,
-    SlotSide? side,
+    Object? side = _keep,
     bool? timed,
   }) {
     if (isRest) {
@@ -91,7 +101,7 @@ class RoutineSlot {
       id: id,
       movementId: movementId!,
       count: count ?? this.count,
-      side: side ?? this.side,
+      side: identical(side, _keep) ? this.side : side as SlotSide?,
       timed: timed ?? this.timed,
     );
   }

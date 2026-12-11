@@ -245,9 +245,6 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         RoutineSlot.exercise(
           id: newRoutineSlotId(),
           movementId: movementId,
-          side: model.catalog.find(movementId)?.sided == true
-              ? SlotSide.both
-              : null,
         ),
     ]);
   }
@@ -437,7 +434,10 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     if (routine == null) return;
     await _commit([
       for (final item in routine.slots)
-        if (item.id != slotId) item else item.copyWith(side: side),
+        if (item.id != slotId)
+          item
+        else
+          item.copyWith(side: item.side == side ? null : side),
     ]);
   }
 
@@ -1751,7 +1751,7 @@ class _SlotSheet extends StatelessWidget {
               ),
             ],
           ),
-          if (movement?.sided == true && slot != null) ...[
+          if (slot != null && !slot.isRest) ...[
             const SizedBox(height: 8),
             Row(
               children: [

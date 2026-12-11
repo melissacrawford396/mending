@@ -654,11 +654,28 @@ class _SetLine extends StatelessWidget {
           InkWell(
             key: Key('history-set-${row.id}-$index'),
             onTap: onOpen,
-            child: Text(
-              index == 0
-                  ? _clock(local.hour, local.minute)
-                  : 'Set ${index + 1}',
-              style: TextStyle(color: ink, fontSize: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  index == 0
+                      ? _clock(local.hour, local.minute)
+                      : 'Set ${index + 1}',
+                  style: TextStyle(color: ink, fontSize: 16),
+                ),
+                if (index == 0)
+                  if (row.side?.mark case final mark?) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      mark,
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+              ],
             ),
           ),
           const Spacer(),

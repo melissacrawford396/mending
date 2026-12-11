@@ -192,13 +192,41 @@ class StoreData {
 /// Layout written by this build. Bump it and add a step to [_migrate] when a
 /// saved field is renamed or changes meaning. Added fields only need a default
 /// in their `fromJson`.
-const storeSchemaVersion = 3;
+const storeSchemaVersion = 4;
 
 Map<String, dynamic> _migrate(Map<String, dynamic> json) {
   var data = json;
   if ((data['schemaVersion'] as int? ?? 1) < 2) data = _namesToIds(data);
   if ((data['schemaVersion'] as int? ?? 1) < 3) data = _addHipCircuit(data);
+  if ((data['schemaVersion'] as int? ?? 1) < 4) data = _dropOldBoth(data);
   return data;
+}
+
+/// Version 3 used "both" for left, then right, and that was the default.
+/// Drop it once. A both saved after this means both sides at the same time.
+Map<String, dynamic> _dropOldBoth(Map<String, dynamic> json) {
+  final raw = json['routines'];
+  if (raw is! List) return {...json, 'schemaVersion': 4};
+  final routines = <Object?>[];
+  for (final row in raw) {
+    if (row is! Map) {
+      routines.add(row);
+      continue;
+    }
+    final routine = Map<String, dynamic>.from(row);
+    final slots = routine['slots'];
+    if (slots is List) {
+      routine['slots'] = [
+        for (final slot in slots)
+          if (slot is Map && slot['side'] == 'both')
+            (Map<String, dynamic>.from(slot)..remove('side'))
+          else
+            slot,
+      ];
+    }
+    routines.add(routine);
+  }
+  return {...json, 'schemaVersion': 4, 'routines': routines};
 }
 
 /// Version 2 stored the hip moves as one movement. A slot on that id becomes

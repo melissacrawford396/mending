@@ -1,5 +1,6 @@
 import 'effective.dart';
 import 'my_exercise.dart';
+import 'routine.dart';
 
 var _nextCompletion = 0;
 
@@ -22,6 +23,7 @@ class Completion {
     required int sets,
     required int reps,
     List<int>? setReps,
+    this.side,
   }) : reps = reps,
        setReps = List.unmodifiable(setReps ?? List<int>.filled(sets, reps)),
        sets = (setReps ?? List<int>.filled(sets, reps)).length;
@@ -40,6 +42,9 @@ class Completion {
   /// Reps finished in each set, in order.
   final List<int> setReps;
 
+  /// Both, left, or right. Empty means none, and is left out of the save.
+  final SlotSide? side;
+
   Completion copyWith({
     String? id,
     DateTime? completedAt,
@@ -55,6 +60,7 @@ class Completion {
       sets: nextSetReps.length,
       reps: reps ?? this.reps,
       setReps: nextSetReps,
+      side: side,
     );
   }
 
@@ -66,6 +72,7 @@ class Completion {
     'sets': sets,
     'reps': reps,
     'setReps': setReps,
+    if (side != null) 'side': side!.name,
   };
 
   factory Completion.fromJson(Map<String, dynamic> json) {
@@ -85,6 +92,7 @@ class Completion {
       sets: sets,
       reps: reps,
       setReps: parsed.isEmpty ? null : parsed,
+      side: SlotSide.parse(json['side']),
     );
   }
 }

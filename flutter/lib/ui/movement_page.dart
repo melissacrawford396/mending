@@ -83,11 +83,10 @@ class MovementPage extends StatelessWidget {
     if (routine == null) return;
     await model.reorderSlots(routineId, [
       ...routine.slots,
-      RoutineSlot.exercise(
-        id: newRoutineSlotId(),
-        movementId: movement.id,
-        side: movement.sided ? SlotSide.both : null,
-      ),
+        RoutineSlot.exercise(
+          id: newRoutineSlotId(),
+          movementId: movement.id,
+        ),
     ]);
   }
 

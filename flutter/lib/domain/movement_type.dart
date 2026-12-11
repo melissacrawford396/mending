@@ -90,7 +90,7 @@ class MovementType {
   /// Walk [steps] on the left, then the same list on the right.
   final bool bothSides;
 
-  /// A routine slot can run both sides, or the left or the right alone.
+  /// Recorded on the movement. A slot's own side decides the page.
   final bool sided;
 
   /// Gear this movement needs. Empty means none.

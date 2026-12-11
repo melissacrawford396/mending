@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/data/store.dart';
 import 'package:mending/domain/body_area.dart';
+import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/effective.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/readiness.dart';
@@ -286,5 +287,33 @@ void main() {
     );
     expect(gone.deleted, isEmpty);
     expect(gone.completions, isEmpty);
+  });
+
+  test('a logged side is saved and a missing side is left out', () async {
+    final store = MemoryMendingStore();
+    final model = await load(store: store);
+    await model.complete(
+      movementId: 'arch-roll',
+      sets: 1,
+      reps: 10,
+      side: SlotSide.left,
+    );
+    await model.complete(movementId: 'toe-flex', sets: 1, reps: 10);
+    final left = model.completions[0];
+    final none = model.completions[1];
+    expect(left.side, SlotSide.left);
+    expect(left.toJson()['side'], 'left');
+    expect(none.side, isNull);
+    expect(none.toJson().containsKey('side'), isFalse);
+    expect(Completion.fromJson(left.toJson()).side, SlotSide.left);
+    final deleted = DeletedCompletion.fromJson({
+      ...left.toJson(),
+      'deletedAt': '2026-11-25T14:00:00.000Z',
+    });
+    expect(deleted.completion.side, SlotSide.left);
+
+    final again = await load(store: store);
+    expect(again.completions[0].side, SlotSide.left);
+    expect(again.completions[1].side, isNull);
   });
 }

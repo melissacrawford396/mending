@@ -48,6 +48,7 @@ class SessionPlanStep {
     this.roundCount = 1,
     this.side,
     this.slotId,
+    this.playedSide,
   }) : restSeconds = 0;
 
   const SessionPlanStep.rest(
@@ -60,7 +61,8 @@ class SessionPlanStep {
        timed = false,
        setNumber = 1,
        setCount = 1,
-       side = null;
+       side = null,
+       playedSide = null;
 
   final MovementType? movement;
   final int reps;
@@ -78,6 +80,9 @@ class SessionPlanStep {
 
   /// "Left side" or "Right side" when this page is one side of a slot.
   final String? side;
+
+  /// The slot side to save. Empty when the slot has no side.
+  final SlotSide? playedSide;
 
   bool get isRest => movement == null;
 }
@@ -109,18 +114,18 @@ List<SessionPlanStep> exerciseSteps({
   return steps;
 }
 
-/// Page labels for one slot. A null entry is a page with no side.
-List<String?> slotPages(MovementType movement, SlotSide? side) {
-  if (!movement.sided) return const [null];
-  return switch (side ?? SlotSide.both) {
-    SlotSide.both => const ['Left side', 'Right side'],
+/// One page for a slot. Left and right name the corner. Both and a missing
+/// side do not.
+List<String?> slotPages(SlotSide? side) {
+  return switch (side) {
     SlotSide.left => const ['Left side'],
     SlotSide.right => const ['Right side'],
+    SlotSide.both || null => const [null],
   };
 }
 
-/// Walks a routine. A sided slot on both is a left page, then a right page,
-/// with no rest between them. Each page uses that slot's count.
+/// Walks a routine. Each slot is one page. Left and right label a corner.
+/// Each page uses that slot's count.
 List<SessionPlanStep> routinePlaySteps({
   required List<RoutineSlot> slots,
   required int rounds,
@@ -150,7 +155,7 @@ List<SessionPlanStep> routinePlaySteps({
       final reps = timed
           ? raw.clamp(minHoldSeconds, maxHoldSeconds)
           : raw.clamp(1, maxReps);
-      for (final side in slotPages(movement, slot.side)) {
+      for (final side in slotPages(slot.side)) {
         steps.add(
           SessionPlanStep.exercise(
             movement: movement,
@@ -161,6 +166,7 @@ List<SessionPlanStep> routinePlaySteps({
             round: round,
             roundCount: count,
             side: side,
+            playedSide: slot.side,
             slotId: slot.id,
           ),
         );
@@ -171,7 +177,7 @@ List<SessionPlanStep> routinePlaySteps({
 }
 
 /// Seconds a full play takes. Rests and holds count. Reps do not.
-/// Both sides count twice. [rounds] multiplies the whole list.
+/// [rounds] multiplies the whole list.
 int routineDurationSeconds({
   required List<RoutineSlot> slots,
   required int rounds,
@@ -190,7 +196,7 @@ int routineDurationSeconds({
     if (!(slot.timed ?? effectiveTimed(movement, exercise))) continue;
     final raw = slot.count ?? effectiveReps(movement, exercise);
     final hold = raw.clamp(minHoldSeconds, maxHoldSeconds);
-    seconds += hold * slotPages(movement, slot.side).length;
+    seconds += hold;
   }
   final count = rounds < 1 ? 1 : rounds;
   return seconds * count;
@@ -245,6 +251,7 @@ class _LiveStep {
       round = plan.round,
       roundCount = plan.roundCount,
       side = plan.side,
+      playedSide = plan.playedSide,
       slotId = plan.slotId;
 
   final MovementType? movement;
@@ -257,6 +264,7 @@ class _LiveStep {
   final int round;
   final int roundCount;
   final String? side;
+  final SlotSide? playedSide;
   final String? slotId;
   Duration elapsed = Duration.zero;
   DateTime? runningSince;
@@ -628,6 +636,7 @@ class _SessionPageState extends State<SessionPage>
           sets: 1,
           reps: step.reps,
           setReps: [step.reps],
+          side: step.playedSide,
         );
       }
     } else {
