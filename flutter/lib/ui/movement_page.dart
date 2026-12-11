@@ -292,41 +292,63 @@ class MovementPage extends StatelessWidget {
                   child: const Text('Add to routine'),
                 ),
                 const SizedBox(height: 28),
-                Text(
-                  'Routines',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (routines.isEmpty)
-                  Text(
-                    'Not in a routine yet.',
-                    style: TextStyle(color: ink.withValues(alpha: 0.72)),
-                  )
-                else
-                  for (final routine in routines)
-                    ListTile(
-                      key: Key('exercise-routine-${routine.id}'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        routine.name,
-                        style: TextStyle(
-                          color: ink,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      trailing: Icon(Icons.chevron_right, color: ink),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              RoutineEditPage(routineId: routine.id),
-                        ),
+                Material(
+                  color: context.mending.paper,
+                  borderRadius: BorderRadius.circular(12),
+                  clipBehavior: Clip.antiAlias,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: ink.withValues(alpha: 0.35)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Routines',
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (routines.isEmpty)
+                            Text(
+                              'Not in a routine yet.',
+                              style: TextStyle(
+                                color: ink.withValues(alpha: 0.72),
+                              ),
+                            )
+                          else
+                            for (final routine in routines)
+                              ListTile(
+                                key: Key('exercise-routine-${routine.id}'),
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  routine.name,
+                                  style: TextStyle(
+                                    color: ink,
+                                    fontSize: 16,
+                                    height: 1.4,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                                trailing: Icon(Icons.chevron_right, color: ink),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        RoutineEditPage(routineId: routine.id),
+                                  ),
+                                ),
+                              ),
+                        ],
                       ),
                     ),
+                  ),
+                ),
               ]),
             ),
           ),

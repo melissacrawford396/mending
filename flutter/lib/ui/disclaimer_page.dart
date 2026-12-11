@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'collapsing_title_bar.dart';
 import 'theme.dart';
@@ -38,7 +39,7 @@ class DisclaimerCopy extends StatelessWidget {
   }
 }
 
-/// First open. [onAgree] is the only way off this screen.
+/// First open. [onAgree] enters the app. I decline asks, then exits.
 class LiabilityWaiver extends StatefulWidget {
   const LiabilityWaiver({super.key, required this.onAgree});
 
@@ -56,10 +57,34 @@ class _LiabilityWaiverState extends State<LiabilityWaiver> {
     await widget.onAgree();
   }
 
+  Future<void> _decline() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: const Text('This will exit the app.'),
+        actions: [
+          TextButton(
+            key: const Key('decline-stay'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Stay'),
+          ),
+          TextButton(
+            key: const Key('decline-exit'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Exit'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) await SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ink = context.mending.ink;
     final label = MediaQuery.textScalerOf(context).scale(17);
     final height = label + 28;
+    final buttonHeight = height < 52 ? 52.0 : height;
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -72,7 +97,7 @@ class _LiabilityWaiverState extends State<LiabilityWaiver> {
               ),
               const SizedBox(height: 24),
               SizedBox(
-                height: height < 52 ? 52 : height,
+                height: buttonHeight,
                 width: double.infinity,
                 child: FilledButton(
                   key: const Key('liability-agree'),
@@ -84,6 +109,25 @@ class _LiabilityWaiverState extends State<LiabilityWaiver> {
                     ),
                   ),
                   child: const Text('I agree'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: buttonHeight,
+                width: double.infinity,
+                child: OutlinedButton(
+                  key: const Key('liability-decline'),
+                  onPressed: _busy ? null : _decline,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: ink,
+                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Text('I decline'),
                 ),
               ),
             ],

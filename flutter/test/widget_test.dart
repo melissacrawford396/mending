@@ -115,6 +115,23 @@ void main() {
     expect(find.text('Frequency'), findsNothing);
   });
 
+  testWidgets('a listed routine sits in from the heading', (tester) async {
+    await start(tester, size: const Size(390, 1600));
+    await openMovement(tester, 'Fire hydrant');
+    final page = find.byType(MovementPage);
+    final heading = find.descendant(of: page, matching: find.text('Routines'));
+    final name = find.descendant(of: page, matching: find.text('Hip circuit'));
+    await tester.scrollUntilVisible(
+      name,
+      200,
+      scrollable: find.descendant(of: page, matching: find.byType(Scrollable)),
+    );
+    expect(tester.getTopLeft(name).dx, tester.getTopLeft(heading).dx);
+    final style = tester.widget<Text>(name).style;
+    expect(style?.fontSize, 16);
+    expect(style?.fontWeight, FontWeight.w400);
+  });
+
   testWidgets('equipment sits below the description', (tester) async {
     await start(
       tester,

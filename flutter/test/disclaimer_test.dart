@@ -25,6 +25,23 @@ void main() {
     );
     expect(find.text('Home'), findsNothing);
     expect(find.byKey(const Key('liability-agree')), findsOneWidget);
+    expect(find.byKey(const Key('liability-decline')), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('liability-agree'))).dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const Key('liability-decline'))).dy,
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('liability-decline')));
+    await tester.pumpAndSettle();
+    expect(find.text('This will exit the app.'), findsOneWidget);
+    expect(find.byKey(const Key('decline-exit')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('decline-stay')));
+    await tester.pumpAndSettle();
+    expect(find.text('This will exit the app.'), findsNothing);
+    expect(find.text('I am not a Doctor.'), findsOneWidget);
+    expect(model.liabilityAgreed, isFalse);
 
     await tester.tap(find.byKey(const Key('liability-agree')));
     await tester.pumpAndSettle();
@@ -59,6 +76,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('I agree'), findsNothing);
+    expect(find.text('I decline'), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
     expect(find.byType(Switch), findsNothing);
   });
