@@ -429,4 +429,41 @@ void main() {
     );
     expect(tester.widget<Text>(dayNumber).style?.color, MendingColors.dark.ink);
   });
+
+  testWidgets('the month hides the extra week and snaps by one week', (
+    tester,
+  ) async {
+    await start(tester, logged(const []));
+    await openHistory(tester);
+    final november = find.byKey(const ValueKey('history-month-2026-11'));
+    expect(
+      find.descendant(of: november, matching: find.text('6')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: november, matching: find.text('1')),
+      findsNWidgets(2),
+    );
+
+    final calendar = find.byType(CustomScrollView);
+    final weekRow = tester
+        .getSize(find.byKey(const ValueKey('history-day-2026-11-01')))
+        .height;
+    final title = tester.getTopLeft(find.text('November 2026')).dy;
+    await tester.timedDrag(
+      calendar,
+      Offset(0, weekRow / 0.6 * 0.75),
+      const Duration(milliseconds: 1000),
+    );
+    await tester.pumpAndSettle();
+
+    final scroll = tester.widget<CustomScrollView>(calendar).controller!;
+    expect(scroll.offset, closeTo(-weekRow, 8));
+    expect(find.text('November 2026'), findsOneWidget);
+    final viewTop = tester.getTopLeft(calendar).dy;
+    final viewBottom = viewTop + tester.getSize(calendar).height;
+    final novemberTop = tester.getTopLeft(find.text('November 2026')).dy;
+    expect(novemberTop, greaterThan(title));
+    expect(novemberTop, inInclusiveRange(viewTop - 1, viewBottom));
+  });
 }
