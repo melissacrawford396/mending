@@ -1505,8 +1505,8 @@ class _AnchoredSlotEditor extends StatelessWidget {
         final fullHeight = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : media.height;
-        const topLimit = 8.0;
-        final bottomLimit = fullHeight - 8;
+        const topLimit = 16.0;
+        final bottomLimit = fullHeight - 16;
         return SizedBox(
           width: width,
           height: fullHeight,
@@ -1629,8 +1629,18 @@ class _SlotSheet extends StatelessWidget {
         : counting
         ? 'Reps: $seconds reps'
         : 'Duration: ${_minutesAndSeconds(seconds)}';
+    final titleStyle = TextStyle(
+      color: ink,
+      fontSize: 22,
+      fontWeight: FontWeight.w800,
+    );
+    final lineStyle = TextStyle(
+      color: ink,
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+    );
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1642,11 +1652,7 @@ class _SlotSheet extends StatelessWidget {
                   title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: titleStyle,
                 ),
               ),
               if (movement != null)
@@ -1679,17 +1685,10 @@ class _SlotSheet extends StatelessWidget {
           ),
           if (movement != null) ...[
             const SizedBox(height: 8),
+            Text('Duration Type:', style: lineStyle),
+            const SizedBox(height: 8),
             Row(
               children: [
-                Text(
-                  'Duration Type:',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: _DurationTypeButton(
                     buttonKey: const Key('slot-type-time'),
@@ -1726,11 +1725,7 @@ class _SlotSheet extends StatelessWidget {
             onTap: bounds == null ? null : onType,
             child: Text(
               lengthLine,
-              style: TextStyle(
-                color: ink,
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-              ),
+              style: lineStyle,
             ),
           ),
           const SizedBox(height: 8),
@@ -1853,7 +1848,7 @@ class _DurationTypeButton extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
         textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
         side: WidgetStatePropertyAll(
           BorderSide(
@@ -1864,7 +1859,12 @@ class _DurationTypeButton extends StatelessWidget {
           ),
         ),
       ),
-      child: Text(label, maxLines: 1, softWrap: false),
+      child: Text(
+        label,
+        maxLines: 1,
+        softWrap: false,
+        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+      ),
     );
   }
 }

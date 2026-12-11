@@ -440,6 +440,60 @@ void main() {
     expect(find.byKey(const Key('set-ready')), findsNothing);
   });
 
+  testWidgets('the slot editor pads its labels and follows the text size', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pumpAndSettle();
+
+    final sheet = find.ancestor(
+      of: find.byKey(const Key('slot-duration')),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(
+      tester.widget<SingleChildScrollView>(sheet).padding,
+      const EdgeInsets.all(16),
+    );
+
+    double fontSize(Finder finder) {
+      return tester.widget<Text>(finder).style?.fontSize ?? -1;
+    }
+
+    final name = find.descendant(
+      of: sheet,
+      matching: find.text('Ankle stretch'),
+    );
+    final length = find.descendant(
+      of: find.byKey(const Key('slot-duration')),
+      matching: find.byType(Text),
+    );
+    expect(fontSize(name), fontSize(find.text('Duration Type:')));
+    expect(fontSize(name), fontSize(find.text('Reps')));
+    expect(fontSize(name), fontSize(length));
+
+    final nameHeight = tester.getSize(name).height;
+    final typeHeight = tester.getSize(find.text('Duration Type:')).height;
+    final lengthHeight = tester.getSize(length).height;
+    await model.setTextSize(textSizeScales.length - 1);
+    await tester.pump();
+    expect(tester.getSize(name).height, greaterThan(nameHeight));
+    expect(
+      tester.getSize(find.text('Duration Type:')).height,
+      greaterThan(typeHeight),
+    );
+    expect(tester.getSize(length).height, greaterThan(lengthHeight));
+  });
+
   testWidgets('a finished hold marks the screen and shifts Done', (
     tester,
   ) async {
