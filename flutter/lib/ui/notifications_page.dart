@@ -723,15 +723,29 @@ class _ClockChoice<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DropdownButton<T>(
-      value: value,
-      isDense: true,
-      underline: const SizedBox.shrink(),
-      style: style,
-      items: items,
-      onChanged: (picked) {
-        if (picked != null) onChanged(picked);
-      },
+    final colors = context.mending;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: colors.paper,
+        shape: StadiumBorder(
+          side: BorderSide(color: colors.ink.withValues(alpha: 0.25)),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: DropdownButton<T>(
+          value: value,
+          isDense: true,
+          icon: const SizedBox.shrink(),
+          iconSize: 0,
+          underline: const SizedBox.shrink(),
+          style: style,
+          items: items,
+          onChanged: (picked) {
+            if (picked != null) onChanged(picked);
+          },
+        ),
+      ),
     );
   }
 }
