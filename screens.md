@@ -2,7 +2,7 @@
 
 How you move through Mending. A generic back is one pop, so these diagrams leave it out. Previous and Next move between the steps of a workout, and each step's clock pauses when you leave it.
 
-The Home, Exercises, and History bar stays on every signed-in screen. It hides only while Session is the top page. Login has no bar.
+The Home, Exercises, and History bar stays on every signed-in screen. It hides only while Session is the top page. Login has no bar. The liability waiver is the first screen until I agree, and it has no bar. I decline asks, then Exit closes the app.
 
 Profile is a placeholder, not accounts. Login is one button labeled Melissa. The menu opens a page that shows that name and days logged. Saved rows use a hardcoded user id, `me`. There is no profile list, edit, or switch.
 
@@ -12,10 +12,15 @@ Delete confirmations are dialogs, not screens. Movement can delete an added exer
 
 ```mermaid
 flowchart TD
+  waiver[Liability waiver]
   login[Login]
   home[Home]
   exercises[Exercises]
   history[History]
+  exitApp[App closes]
+  waiver -->|I agree, signed in| home
+  waiver -->|I agree, signed out| login
+  waiver -->|I decline then Exit| exitApp
   login -->|Sign in| home
   home -->|Log out| login
   exercises -->|Log out| login
@@ -34,10 +39,12 @@ flowchart TD
   notifications[Notifications]
   animations[Animations]
   colorEditor[Color editor]
+  disclaimer[Disclaimer]
   trash[Trash]
   tab -->|Profile| profile
   tab -->|Notifications| notifications
   tab -->|Animations| animations
+  tab -->|Legal then Disclaimer| disclaimer
   animations -->|Tap a color| colorEditor
   colorEditor -->|Cancel or Apply| animations
   tab -->|Advanced then Trash| trash

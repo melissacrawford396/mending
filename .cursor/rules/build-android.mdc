@@ -59,6 +59,7 @@ adb is `~/Library/Android/sdk/platform-tools/adb`. It is not on the agent shell'
 ```bash
 ~/Library/Android/sdk/platform-tools/adb devices -l
 flutter devices
+flutter emulators
 ```
 
 `emulator-5554` with state `device` means the emulator is up. Repeating `flutter run` attaches and then drops again on the same dead debug port.
@@ -66,8 +67,11 @@ flutter devices
 Restart adb, quit the emulator window, launch it again, wait until the home screen is up, then run once:
 
 ```bash
+adb devices
+
 adb kill-server
 adb start-server
+
 flutter emulators --launch Pixel_8_API_35
 flutter run -d emulator-5554
 ```
