@@ -121,18 +121,6 @@ class _AppMenuState extends State<_AppMenu> {
                         );
                       },
                     ),
-                    SwitchListTile(
-                      key: const Key('use-24-hour'),
-                      title: Text('24-hour time', style: TextStyle(color: ink)),
-                      value: model.use24Hour,
-                      onChanged: model.setUse24Hour,
-                    ),
-                    SwitchListTile(
-                      key: const Key('dark-mode'),
-                      title: Text('Dark mode', style: TextStyle(color: ink)),
-                      value: model.darkMode,
-                      onChanged: model.setDarkMode,
-                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
                       child: Row(
@@ -189,16 +177,6 @@ class _AppMenuState extends State<_AppMenu> {
                       ),
                     ),
                     ListTile(
-                      key: const Key('vibrate'),
-                      leading: AlertMark(mode: model.alert),
-                      title: Text('Hold alert', style: TextStyle(color: ink)),
-                      subtitle: Text(
-                        model.alert.label,
-                        style: TextStyle(color: ink.withValues(alpha: 0.72)),
-                      ),
-                      onTap: model.cycleAlert,
-                    ),
-                    ListTile(
                       key: const Key('menu-notifications'),
                       title: Text(
                         'Notifications',
@@ -216,6 +194,16 @@ class _AppMenuState extends State<_AppMenu> {
                       },
                     ),
                     ListTile(
+                      key: const Key('vibrate'),
+                      leading: AlertMark(mode: model.alert),
+                      title: Text('Hold alert', style: TextStyle(color: ink)),
+                      subtitle: Text(
+                        model.alert.label,
+                        style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                      ),
+                      onTap: model.cycleAlert,
+                    ),
+                    ListTile(
                       key: const Key('menu-animations'),
                       title: Text('Animations', style: TextStyle(color: ink)),
                       trailing: Icon(Icons.chevron_right, color: ink),
@@ -229,19 +217,17 @@ class _AppMenuState extends State<_AppMenu> {
                         );
                       },
                     ),
-                    ListTile(
-                      key: const Key('menu-legal'),
-                      title: Text('Legal', style: TextStyle(color: ink)),
-                      trailing: Icon(Icons.chevron_right, color: ink),
-                      onTap: () {
-                        final navigator = Navigator.of(context);
-                        widget.onClose();
-                        navigator.push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const DisclaimerPage(),
-                          ),
-                        );
-                      },
+                    SwitchListTile(
+                      key: const Key('dark-mode'),
+                      title: Text('Dark mode', style: TextStyle(color: ink)),
+                      value: model.darkMode,
+                      onChanged: model.setDarkMode,
+                    ),
+                    SwitchListTile(
+                      key: const Key('use-24-hour'),
+                      title: Text('24-hour time', style: TextStyle(color: ink)),
+                      value: model.use24Hour,
+                      onChanged: model.setUse24Hour,
                     ),
                     ListTile(
                       key: const Key('menu-advanced'),
@@ -308,6 +294,20 @@ class _AppMenuState extends State<_AppMenu> {
                         ),
                       ),
                     ],
+                    ListTile(
+                      key: const Key('menu-legal'),
+                      title: Text('Legal', style: TextStyle(color: ink)),
+                      trailing: Icon(Icons.chevron_right, color: ink),
+                      onTap: () {
+                        final navigator = Navigator.of(context);
+                        widget.onClose();
+                        navigator.push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const DisclaimerPage(),
+                          ),
+                        );
+                      },
+                    ),
                     ListTile(
                       key: const Key('menu-log-out'),
                       title: Text('Log out', style: TextStyle(color: ink)),
