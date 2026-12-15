@@ -917,7 +917,7 @@ class _SessionPageState extends State<SessionPage>
       child: Column(
         children: [
           _setHeading(step),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
           Flexible(
             flex: 4,
             child: _timerWithNudges(
@@ -1009,9 +1009,13 @@ class _SessionPageState extends State<SessionPage>
 
   Widget _targetLabel(_LiveStep step) {
     final aim = step.timed ? _clock(step.reps) : '${step.reps}';
+    return _aimLabel('Target $aim', const Key('session-target'));
+  }
+
+  Widget _aimLabel(String text, Key key) {
     return Text(
-      'Target $aim',
-      key: const Key('session-target'),
+      text,
+      key: key,
       textAlign: TextAlign.center,
       style: TextStyle(
         color: context.mending.ink,
@@ -1028,6 +1032,11 @@ class _SessionPageState extends State<SessionPage>
     required double progress,
     required bool canRemove,
     required bool canAdd,
+    Key clockKey = const Key('set-elapsed'),
+    Key removeKey = const Key('session-reps-remove'),
+    Key addKey = const Key('session-reps-add'),
+    VoidCallback? onRemove,
+    VoidCallback? onAdd,
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1096,7 +1105,7 @@ class _SessionPageState extends State<SessionPage>
                   child: _timerCircle(
                     elapsed: elapsed,
                     progress: progress,
-                    clockKey: const Key('set-elapsed'),
+                    clockKey: clockKey,
                     forced: diameter,
                   ),
                 ),
@@ -1104,20 +1113,22 @@ class _SessionPageState extends State<SessionPage>
                   left: 0,
                   top: nudgeTop,
                   child: _RoundIcon(
-                    buttonKey: const Key('session-reps-remove'),
+                    buttonKey: removeKey,
                     icon: Icons.remove,
                     size: button,
-                    onPressed: canRemove ? () => _changeCount(-1) : null,
+                    onPressed: canRemove
+                        ? (onRemove ?? () => _changeCount(-1))
+                        : null,
                   ),
                 ),
                 Positioned(
                   right: 0,
                   top: nudgeTop,
                   child: _RoundIcon(
-                    buttonKey: const Key('session-reps-add'),
+                    buttonKey: addKey,
                     icon: Icons.add,
                     size: button,
-                    onPressed: canAdd ? () => _changeCount(1) : null,
+                    onPressed: canAdd ? (onAdd ?? () => _changeCount(1)) : null,
                   ),
                 ),
               ],
@@ -1297,52 +1308,35 @@ class _SessionPageState extends State<SessionPage>
     final progress = step.restSeconds == 0
         ? 0.0
         : elapsed.inMilliseconds / (step.restSeconds * 1000);
-    final canTrim = step.restSeconds > 0;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      children: [
-        _restHeading(),
-        const SizedBox(height: 12),
-        _timerCircle(
-          elapsed: elapsed,
-          progress: progress,
-          clockKey: const Key('rest-elapsed'),
-        ),
-        const SizedBox(height: 48),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _RestNudge(
-              buttonKey: const Key('remove-rest'),
-              label: '-10s',
-              onPressed: canTrim ? () => _changeRest(-10) : null,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      child: Column(
+        children: [
+          _restHeading(),
+          const SizedBox(height: 20),
+          Flexible(
+            flex: 4,
+            child: _timerWithNudges(
+              elapsed: elapsed,
+              progress: progress,
+              canRemove: step.restSeconds > 0,
+              canAdd: step.restSeconds < 3600,
+              clockKey: const Key('rest-elapsed'),
+              removeKey: const Key('remove-rest'),
+              addKey: const Key('add-rest'),
+              onRemove: () => _changeRest(-10),
+              onAdd: () => _changeRest(10),
             ),
-            const SizedBox(width: 28),
-            SizedBox(
-              height: 84,
-              child: Center(
-                child: Text(
-                  _clock(step.restSeconds),
-                  key: const Key('rest-target'),
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 28),
-            _RestNudge(
-              buttonKey: const Key('add-rest'),
-              label: '+10s',
-              onPressed: () => _changeRest(10),
-            ),
-          ],
-        ),
-      ],
+          ),
+          const SizedBox(height: 12),
+          _aimLabel(
+            'Target ${_clock(step.restSeconds)}',
+            const Key('rest-target'),
+          ),
+          const SizedBox(height: 16),
+          const Expanded(flex: 5, child: SizedBox.shrink()),
+        ],
+      ),
     );
   }
 
@@ -1599,49 +1593,6 @@ class _VibrateButton extends StatelessWidget {
       tooltip: model.alert.label,
       onPressed: model.cycleAlert,
       icon: AlertMark(mode: model.alert),
-    );
-  }
-}
-
-/// A circle labeled −10s or +10s.
-class _RestNudge extends StatelessWidget {
-  const _RestNudge({
-    required this.buttonKey,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final Key buttonKey;
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = context.mending.ink;
-    final enabled = onPressed != null;
-    final color = enabled ? ink : ink.withValues(alpha: 0.35);
-    return GestureDetector(
-      key: buttonKey,
-      onTap: onPressed,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        width: 84,
-        height: 84,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: color.withValues(alpha: 0.45)),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            height: 1,
-          ),
-        ),
-      ),
     );
   }
 }

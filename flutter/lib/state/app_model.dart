@@ -13,6 +13,7 @@ import '../domain/effective.dart';
 import '../domain/exercise_bundle.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
+import '../domain/profile.dart';
 import '../domain/reminders.dart';
 import '../domain/review_prompt.dart' as prompt;
 import '../domain/review_row.dart';
@@ -47,6 +48,8 @@ class AppModel extends ChangeNotifier {
   List<DeletedCustomExercise> deletedExercises = [];
   List<ReviewRow> reviews = [];
   List<Routine> routines = [];
+  List<Profile> profiles = const [melissaProfile];
+  String activeProfileId = melissaProfileId;
   String? skippedReviewSession;
   var use24Hour = true;
   var darkMode = false;
@@ -99,6 +102,8 @@ class AppModel extends ChangeNotifier {
     exerciseTimer = data.exerciseTimer;
     timerLockScreen = data.timerLockScreen;
     timerStatusBar = data.timerStatusBar;
+    profiles = data.profiles;
+    activeProfileId = data.activeProfileId;
     signedIn = data.signedIn;
     liabilityAgreed = data.liabilityAgreed;
     hold = data.hold;
@@ -210,7 +215,7 @@ class AppModel extends ChangeNotifier {
   int daysLogged() {
     final days = <String>{
       for (final row in completions)
-        if (row.user == currentUser) prompt.sessionKeyFor(row.completedAt),
+        if (row.user == activeProfileId) prompt.sessionKeyFor(row.completedAt),
     };
     return days.length;
   }
@@ -265,7 +270,61 @@ class AppModel extends ChangeNotifier {
 
   Future<void> signOut() => _saveSettings(signedIn: false);
 
-  Future<void> signIn() => _saveSettings(signedIn: true);
+  Future<void> signIn() => signInAs(activeProfileId);
+
+  /// Opens [id] and signs in. An unknown id keeps the profile that is open.
+  Future<void> signInAs(String id) async {
+    if (profiles.any((profile) => profile.id == id)) {
+      activeProfileId = id;
+      await store.saveProfiles(profiles: profiles, activeProfileId: id);
+    }
+    await _saveSettings(signedIn: true);
+  }
+
+  Profile get activeProfile {
+    for (final profile in profiles) {
+      if (profile.id == activeProfileId) return profile;
+    }
+    return profiles.first;
+  }
+
+  /// Routines that belong to the open profile.
+  List<Routine> get ownRoutines => [
+    for (final routine in routines)
+      if (routine.profileId == activeProfileId) routine,
+  ];
+
+  Future<void> switchProfile(String id) async {
+    if (id == activeProfileId) return;
+    if (!profiles.any((profile) => profile.id == id)) return;
+    activeProfileId = id;
+    await store.saveProfiles(profiles: profiles, activeProfileId: id);
+    notifyListeners();
+  }
+
+  /// Adds a person, starts them on the chosen routines, and opens that profile.
+  /// Their list does not copy anyone else's routines.
+  Future<void> addProfile({
+    required String name,
+    bool hipCircuit = false,
+    bool absOfSteel = false,
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    final profile = Profile(id: newProfileId(), name: trimmed);
+    profiles = [...profiles, profile];
+    activeProfileId = profile.id;
+    final added = <Routine>[
+      if (hipCircuit) starterHipCircuit(profile.id),
+      if (absOfSteel) starterAbsOfSteel(profile.id),
+    ];
+    if (added.isNotEmpty) {
+      routines = [...routines, ...added];
+      await store.saveRoutines(routines);
+    }
+    await store.saveProfiles(profiles: profiles, activeProfileId: profile.id);
+    notifyListeners();
+  }
 
   Future<void> agreeToLiability() async {
     await _saveSettings(liabilityAgreed: true);
@@ -357,7 +416,8 @@ class AppModel extends ChangeNotifier {
 
   MyExercise? findExercise(String movementId) {
     for (final exercise in exercises) {
-      if (exercise.user == currentUser && exercise.movementId == movementId) {
+      if (exercise.user == activeProfileId &&
+          exercise.movementId == movementId) {
         return exercise;
       }
     }
@@ -367,7 +427,7 @@ class AppModel extends ChangeNotifier {
   prompt.PendingReview? pendingReview() {
     return prompt.pendingReview(
       now: now(),
-      user: currentUser,
+      user: activeProfileId,
       completions: completions,
       reviews: reviews,
       skippedSessionKey: skippedReviewSession,
@@ -413,7 +473,9 @@ class AppModel extends ChangeNotifier {
     MovementType movement,
     MyExercise Function(MyExercise current) change,
   ) async {
-    final current = findExercise(movement.id) ?? MyExercise.from(movement);
+    final current =
+        findExercise(movement.id) ??
+        MyExercise.from(movement, user: activeProfileId);
     await _saveExercise(change(current));
   }
 
@@ -426,7 +488,7 @@ class AppModel extends ChangeNotifier {
   }) async {
     final row = Completion(
       id: newCompletionId(),
-      user: currentUser,
+      user: activeProfileId,
       movementId: movementId,
       completedAt: now(),
       sets: sets,
@@ -468,7 +530,7 @@ class AppModel extends ChangeNotifier {
   /// go to Trash. Sessions that come back are taken out of Trash.
   Future<void> setDayCompletions(String dayKey, List<Completion> next) async {
     bool onDay(Completion row) {
-      return row.user == currentUser &&
+      return row.user == activeProfileId &&
           prompt.sessionKeyFor(row.completedAt) == dayKey;
     }
 
@@ -612,10 +674,15 @@ class AppModel extends ChangeNotifier {
     return null;
   }
 
+  Iterable<String> get _ownNames => [
+    for (final routine in ownRoutines) routine.name,
+  ];
+
   Future<Routine> createRoutine() async {
     final routine = Routine(
       id: newRoutineId(),
-      name: nextRoutineName([for (final routine in routines) routine.name]),
+      name: nextRoutineName(_ownNames),
+      profileId: activeProfileId,
     );
     await _saveRoutines([...routines, routine]);
     return routine;
@@ -640,9 +707,8 @@ class AppModel extends ChangeNotifier {
     if (current == null) return null;
     final copy = Routine(
       id: newRoutineId(),
-      name: copiedRoutineName(current.name, [
-        for (final routine in routines) routine.name,
-      ]),
+      name: copiedRoutineName(current.name, _ownNames),
+      profileId: current.profileId,
       sets: current.sets,
       kind: current.kind,
       frequencyDays: current.frequencyDays,
@@ -673,16 +739,27 @@ class AppModel extends ChangeNotifier {
   /// Puts [id] at [index] in [kind]'s order and sets that kind. [index] equal
   /// to the kind's length puts it last. Skips the write when nothing changed.
   Future<void> moveRoutine(String id, RoutineKind kind, int index) async {
-    final next = placeRoutine(routines, id, kind, index);
-    if (next.length == routines.length) {
+    final mine = ownRoutines;
+    final nextMine = placeRoutine(mine, id, kind, index);
+    if (nextMine.length == mine.length) {
       var same = true;
-      for (var i = 0; i < next.length; i++) {
-        if (next[i].id != routines[i].id || next[i].kind != routines[i].kind) {
+      for (var i = 0; i < nextMine.length; i++) {
+        if (nextMine[i].id != mine[i].id || nextMine[i].kind != mine[i].kind) {
           same = false;
           break;
         }
       }
       if (same) return;
+    }
+    final next = <Routine>[];
+    var at = 0;
+    for (final routine in routines) {
+      if (routine.profileId == activeProfileId) {
+        next.add(nextMine[at]);
+        at++;
+      } else {
+        next.add(routine);
+      }
     }
     await _saveRoutines(next);
   }

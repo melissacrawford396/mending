@@ -7,6 +7,7 @@ import 'package:mending/domain/data_export.dart';
 import 'package:mending/domain/tab_icon_size.dart';
 import 'package:mending/domain/text_size.dart';
 import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/routine.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/home_page.dart';
@@ -239,13 +240,8 @@ void main() {
     expect(find.text('Dark mode'), findsOneWidget);
     expect(find.text('Hold alert'), findsOneWidget);
     expect(model.alert, AlertMode.vibrate);
-    final notifications = tester.getTopLeft(
-      find.byKey(const Key('menu-notifications')),
-    );
-    final alertSound = tester.getTopLeft(
-      find.byKey(const Key('menu-alert-sound')),
-    );
-    expect(alertSound.dy, greaterThan(notifications.dy));
+    expect(find.byKey(const Key('menu-notifications')), findsOneWidget);
+    expect(find.byKey(const Key('menu-alert-sound')), findsNothing);
 
     await tester.tap(find.byKey(const Key('vibrate')));
     await tester.pumpAndSettle();
@@ -292,15 +288,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('timer-unavailable')), findsOneWidget);
     expect(find.byKey(const Key('exercise-timer')), findsNothing);
+    expect(find.text('Alert sound'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('notifications-alert-sound'))).dy,
+      lessThan(tester.getTopLeft(find.text('During a workout')).dy),
+    );
+    final during = tester.widget<Text>(find.text('During a workout'));
+    final reminders = tester.widget<Text>(find.text('Reminders'));
+    expect(during.style?.fontSize, reminders.style?.fontSize);
+    expect(during.style?.fontWeight, reminders.style?.fontWeight);
     expect(find.text('During a workout'), findsOneWidget);
     expect(find.text('Reminders'), findsOneWidget);
-    expect(
-      find.text('Send reminders to help your MiMi move'),
-      findsOneWidget,
-    );
+    expect(find.text('Send reminders to help your MiMi move'), findsOneWidget);
     expect(find.text('Schedule'), findsOneWidget);
     expect(find.text('message'), findsOneWidget);
-    expect(find.text('Default'), findsOneWidget);
+    expect(find.text('Default'), findsNWidgets(2));
     expect(find.text('Custom'), findsOneWidget);
     expect(find.text('Reminder 1'), findsNothing);
     expect(
@@ -324,7 +326,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('reminder-enabled')));
     await tester.tap(find.byKey(const Key('reminder-enabled')));
     await tester.pumpAndSettle();
-    expect(find.text('Default'), findsNothing);
+    expect(find.text('Default'), findsOneWidget);
     expect(find.text('Custom'), findsNothing);
     expect(find.text('Schedule'), findsNothing);
     expect(find.byKey(const Key('reminder-message')), findsNothing);
@@ -518,13 +520,157 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('menu-alert-sound')));
+    await tester.tap(find.byKey(const Key('menu-notifications')));
     await tester.pumpAndSettle();
-    expect(find.text('Alert sound'), findsOneWidget);
-    expect(find.text('Default'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('notifications-alert-sound')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Alert sound'), findsOneWidget);
+    expect(find.byKey(const Key('alert-sound-default')), findsOneWidget);
     await tester.tap(find.byKey(const Key('alert-sound-default')));
     await tester.pump();
     expect(model.alertSound, isEmpty);
     expect(model.alertSoundTitle, 'Default');
+  });
+
+  test('a save without profiles keeps Melissa', () {
+    final data = StoreData.fromJson({
+      'schemaVersion': 4,
+      'initialized': true,
+      'exercises': [],
+      'completions': [],
+      'reviews': [],
+    });
+    expect(data.profiles.single.id, currentUser);
+    expect(data.profiles.single.name, 'Melissa');
+    expect(data.activeProfileId, currentUser);
+    final routine = Routine.fromJson({'id': 'old', 'name': 'Old', 'slots': []});
+    expect(routine.profileId, currentUser);
+  });
+
+  testWidgets('a second profile keeps its own starters', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = AppModel(
+      store: MemoryMendingStore(
+        StoreData(
+          initialized: true,
+          exercises: const [],
+          completions: [
+            Completion(
+              user: currentUser,
+              movementId: 'arch-roll',
+              completedAt: DateTime(2026, 11, 2, 8),
+              sets: 1,
+              reps: 10,
+            ),
+          ],
+          reviews: const [],
+          skippedReviewSession: null,
+          routines: const [
+            Routine(id: 'morning', name: 'Morning', profileId: currentUser),
+          ],
+        ),
+      ),
+      catalog: testCatalog,
+      now: () => DateTime(2026, 11, 2, 20),
+    );
+    await model.load();
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('app-menu')));
+    await tester.pumpAndSettle();
+    final profile = tester.getRect(find.byKey(const Key('menu-profile')));
+    final logout = tester.getRect(find.byKey(const Key('menu-log-out')));
+    final textSize = tester.getRect(find.text('Text size'));
+    expect(profile.bottom, lessThanOrEqualTo(logout.top + 1));
+    expect(logout.bottom, lessThanOrEqualTo(textSize.top + 1));
+
+    await tester.tap(find.byKey(const Key('menu-profile')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Profiles are only saved on this phone for now.'),
+      findsOneWidget,
+    );
+    expect(find.text('1 day'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('new-profile')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('profile-name')), 'Sam');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('starter-hip')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('starter-abs')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('save-profile')));
+    await tester.tap(find.byKey(const Key('save-profile')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 days'), findsOneWidget);
+    expect(model.activeProfile.name, 'Sam');
+    expect(model.daysLogged(), 0);
+    expect(model.routines.map((routine) => routine.name), contains('Morning'));
+    final hip = model.ownRoutines.firstWhere(
+      (routine) => routine.name == 'Hip circuit',
+    );
+    final abs = model.ownRoutines.firstWhere(
+      (routine) => routine.name == 'Abs of steel',
+    );
+    expect(model.ownRoutines, hasLength(2));
+    expect(hip.sets, 1);
+    expect(hip.slots, hasLength(8));
+    expect(hip.slots.map((slot) => slot.movementId), [
+      ...hipCircuitMovementIds,
+      ...hipCircuitMovementIds,
+    ]);
+    expect(
+      hip.slots.take(4).every((slot) => slot.side == SlotSide.right),
+      isTrue,
+    );
+    expect(
+      hip.slots.skip(4).every((slot) => slot.side == SlotSide.left),
+      isTrue,
+    );
+    final absIds = abs.slots.map((slot) => slot.movementId).toList();
+    expect(abs.sets, 1);
+    expect(absIds, absOfSteelMovementIds);
+    for (final slot in [...hip.slots, ...abs.slots]) {
+      expect(slot.count, 30);
+      expect(slot.timed, isTrue);
+      expect(slot.isRest, isFalse);
+    }
+    expect(abs.slots.every((slot) => slot.side == null), isTrue);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Morning'), findsNothing);
+    expect(find.text('Hip circuit'), findsOneWidget);
+    expect(find.text('Abs of steel'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu-profile')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-$currentUser')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 day'), findsOneWidget);
+    expect(model.ownRoutines.single.name, 'Morning');
+    expect(model.daysLogged(), 1);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Morning'), findsOneWidget);
+    expect(find.text('Hip circuit'), findsNothing);
+    expect(find.text('Abs of steel'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('app-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu-log-out')));
+    await tester.pumpAndSettle();
+    expect(find.text('Melissa'), findsOneWidget);
+    expect(find.text('Sam'), findsOneWidget);
+    expect(find.byKey(const Key('login-melissa')), findsOneWidget);
+    final sam = model.profiles.firstWhere((profile) => profile.name == 'Sam');
+    expect(find.byKey(Key('login-${sam.id}')), findsOneWidget);
   });
 }

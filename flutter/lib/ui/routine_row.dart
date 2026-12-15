@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../domain/rank.dart';
 import '../domain/routine.dart';
 import 'routine_marks.dart';
 import 'theme.dart';
@@ -28,76 +29,86 @@ class RoutineRow extends StatelessWidget {
     final done = context.mending.isDark
         ? const Color(0xFF8EE0B0)
         : const Color(0xFF1B7A45);
+    final times = routine.playedAt.length;
+    final rank = routineRank(times);
     return ListTile(
       key: Key('routine-${routine.id}'),
-      title: Row(
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (checked) ...[
-            Icon(
-              Icons.check_rounded,
-              key: Key('routine-check-${routine.id}'),
-              color: done,
-              size: 22,
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Text(
-              routine.name,
+          Row(
+            children: [
+              if (checked) ...[
+                Icon(
+                  Icons.check_rounded,
+                  key: Key('routine-check-${routine.id}'),
+                  color: done,
+                  size: 32,
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  routine.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (rank != null) ...[
+                const SizedBox(width: 8),
+                Semantics(
+                  key: Key('routine-rank-${routine.id}'),
+                  label: routineRankLabel(times),
+                  excludeSemantics: true,
+                  child: Text(
+                    rank,
+                    style: TextStyle(
+                      color: ink.withValues(alpha: 0.72),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: RoutineMarks(
+                  key: Key('routine-marks-${routine.id}'),
+                  slots: routine.slots,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right,
+                key: Key('routine-open-${routine.id}'),
+                color: ink.withValues(alpha: 0.45),
+              ),
+            ],
+          ),
+          if (waiting != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              waiting!,
+              key: Key('routine-ready-${routine.id}'),
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: ink,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+                color: ink.withValues(alpha: 0.72),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ),
+          ],
         ],
       ),
-      subtitle: _MarksLine(
-        slots: routine.slots,
-        waiting: waiting,
-        waitingId: routine.id,
-      ),
-      trailing: Icon(Icons.chevron_right, color: ink.withValues(alpha: 0.45)),
       onTap: onTap,
-    );
-  }
-}
-
-/// Exercise marks, with the time until ready on the line under them.
-class _MarksLine extends StatelessWidget {
-  const _MarksLine({
-    required this.slots,
-    required this.waitingId,
-    this.waiting,
-  });
-
-  final List<RoutineSlot> slots;
-  final String waitingId;
-  final String? waiting;
-
-  @override
-  Widget build(BuildContext context) {
-    final marks = RoutineMarks(slots: slots);
-    if (waiting == null) return marks;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        marks,
-        const SizedBox(height: 4),
-        Text(
-          waiting!,
-          key: Key('routine-ready-$waitingId'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.mending.ink.withValues(alpha: 0.72),
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 }

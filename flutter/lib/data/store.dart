@@ -8,6 +8,7 @@ import '../domain/text_size.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
 import '../domain/my_exercise.dart';
+import '../domain/profile.dart';
 import '../domain/review_row.dart';
 import '../domain/reminders.dart';
 import '../domain/routine.dart';
@@ -39,6 +40,8 @@ class StoreData {
     this.hold = const HoldSettings(),
     this.reminders = ReminderSettings.standard,
     this.reminderPrompted = false,
+    this.profiles = const [melissaProfile],
+    this.activeProfileId = melissaProfileId,
   });
 
   static const empty = StoreData(
@@ -95,6 +98,10 @@ class StoreData {
   /// The notification prompt has already been shown for reminders.
   final bool reminderPrompted;
 
+  /// People saved on this phone, and which one is open.
+  final List<Profile> profiles;
+  final String activeProfileId;
+
   StoreData copyWith({
     bool? initialized,
     List<MyExercise>? exercises,
@@ -118,6 +125,8 @@ class StoreData {
     HoldSettings? hold,
     ReminderSettings? reminders,
     bool? reminderPrompted,
+    List<Profile>? profiles,
+    String? activeProfileId,
   }) {
     return StoreData(
       initialized: initialized ?? this.initialized,
@@ -144,6 +153,8 @@ class StoreData {
       hold: hold ?? this.hold,
       reminders: reminders ?? this.reminders,
       reminderPrompted: reminderPrompted ?? this.reminderPrompted,
+      profiles: profiles ?? this.profiles,
+      activeProfileId: activeProfileId ?? this.activeProfileId,
     );
   }
 
@@ -172,10 +183,13 @@ class StoreData {
     'hold': hold.toJson(),
     'reminders': reminders.toJson(),
     'reminderPrompted': reminderPrompted,
+    'profiles': [for (final profile in profiles) profile.toJson()],
+    'activeProfileId': activeProfileId,
   };
 
   factory StoreData.fromJson(Map<String, dynamic> raw) {
     final json = _migrate(raw);
+    final profiles = _profiles(json['profiles']);
     return StoreData(
       initialized: json['initialized'] as bool? ?? false,
       exercises: _rows(json['exercises'], MyExercise.fromJson),
@@ -202,8 +216,31 @@ class StoreData {
       hold: HoldSettings.fromJson(json['hold']),
       reminders: ReminderSettings.fromJson(json['reminders']),
       reminderPrompted: json['reminderPrompted'] as bool? ?? false,
+      profiles: profiles,
+      activeProfileId: _activeProfile(json['activeProfileId'], profiles),
     );
   }
+}
+
+/// A missing or empty list is the one profile that already existed.
+List<Profile> _profiles(Object? raw) {
+  final rows = <Profile>[];
+  for (final row in raw is List ? raw : const []) {
+    if (row is! Map) continue;
+    final id = row['id'];
+    final name = row['name'];
+    if (id is! String || id.isEmpty) continue;
+    if (name is! String || name.trim().isEmpty) continue;
+    if (rows.any((profile) => profile.id == id)) continue;
+    rows.add(Profile(id: id, name: name.trim()));
+  }
+  if (rows.isEmpty) return const [melissaProfile];
+  return rows;
+}
+
+String _activeProfile(Object? raw, List<Profile> profiles) {
+  if (raw is String && profiles.any((profile) => profile.id == raw)) return raw;
+  return profiles.first.id;
 }
 
 /// Layout written by this build. Bump it and add a step to [_migrate] when a
@@ -358,6 +395,11 @@ abstract class MendingStore {
     required ReminderSettings reminders,
     required bool reminderPrompted,
   });
+
+  Future<void> saveProfiles({
+    required List<Profile> profiles,
+    required String activeProfileId,
+  });
 }
 
 /// In-memory store for tests and the first frame before prefs load.
@@ -457,6 +499,18 @@ class MemoryMendingStore implements MendingStore {
     );
   }
 
+  @override
+  Future<void> saveProfiles({
+    required List<Profile> profiles,
+    required String activeProfileId,
+  }) async {
+    _guard();
+    _cache = _cache.copyWith(
+      profiles: List.of(profiles),
+      activeProfileId: activeProfileId,
+    );
+  }
+
   void _guard() {
     if (!_loaded) {
       throw StateError('Call load before writing the store');
@@ -488,6 +542,8 @@ StoreData _copy(StoreData data) {
     hold: data.hold,
     reminders: data.reminders,
     reminderPrompted: data.reminderPrompted,
+    profiles: List.of(data.profiles),
+    activeProfileId: data.activeProfileId,
   );
 }
 
@@ -602,6 +658,19 @@ class PrefsMendingStore implements MendingStore {
       hold: hold,
       reminders: reminders,
       reminderPrompted: reminderPrompted,
+    );
+    await _write();
+  }
+
+  @override
+  Future<void> saveProfiles({
+    required List<Profile> profiles,
+    required String activeProfileId,
+  }) async {
+    _guard();
+    _cache = _cache.copyWith(
+      profiles: List.of(profiles),
+      activeProfileId: activeProfileId,
     );
     await _write();
   }

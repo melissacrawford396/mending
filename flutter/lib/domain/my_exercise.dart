@@ -1,7 +1,10 @@
 import 'body_area.dart';
 import 'movement_type.dart';
+import 'profile.dart';
 
-const currentUser = 'me';
+/// The id of the profile that already existed. A missing user on an old row
+/// means this same profile.
+const currentUser = melissaProfileId;
 
 const _keep = Object();
 
