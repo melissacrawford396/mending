@@ -5,11 +5,9 @@ import '../domain/completion.dart';
 import '../domain/exercise_bundle.dart';
 import '../domain/movement_type.dart';
 import '../domain/movement_visual.dart';
+import '../domain/media_kind.dart';
 import '../domain/my_exercise.dart';
 import 'catalog.dart';
-
-const mediaKindImage = 'image';
-const mediaKindVideo = 'video';
 
 /// Movements added on this device, separate from the bundled catalog.
 class CustomCatalogData {
@@ -41,7 +39,7 @@ abstract class CustomCatalogStore {
   Future<void> save(
     MovementType movement, {
     String? mediaPath,
-    String? mediaKind,
+    MediaKind? mediaKind,
   });
 
   Future<List<BundleMedia>> exportMedia();
@@ -134,14 +132,13 @@ class _DeletedRecord {
   };
 }
 
-bool _knownKind(String? kind) =>
-    kind == mediaKindImage || kind == mediaKindVideo;
+bool _knownKind(String? kind) => MediaKind.parse(kind) != null;
 
 String _mediaExtension(String path, String kind) {
   final dot = path.lastIndexOf('.');
   final raw = dot >= 0 ? path.substring(dot).toLowerCase() : '';
   if (RegExp(r'^\.[a-z0-9]+$').hasMatch(raw)) return raw;
-  return kind == mediaKindVideo ? '.mp4' : '.jpg';
+  return kind == MediaKind.video.name ? '.mp4' : '.jpg';
 }
 
 class _CatalogFile {
@@ -261,8 +258,8 @@ class FileCustomCatalogStore implements CustomCatalogStore {
     final path = '${_media.path}/${visual.file}';
     return MovementVisual(
       movementId: visual.movementId,
-      localRepresentation: visual.kind == mediaKindVideo ? path : null,
-      localThumbnail: visual.kind == mediaKindImage ? path : null,
+      localRepresentation: visual.kind == MediaKind.video.name ? path : null,
+      localThumbnail: visual.kind == MediaKind.image.name ? path : null,
     );
   }
 
@@ -279,13 +276,14 @@ class FileCustomCatalogStore implements CustomCatalogStore {
   Future<void> save(
     MovementType movement, {
     String? mediaPath,
-    String? mediaKind,
+    MediaKind? mediaKind,
   }) async {
     final current = await _read();
     var visuals = current.visuals;
-    if (mediaPath != null && _knownKind(mediaKind)) {
+    final storedKind = mediaKind?.name;
+    if (mediaPath != null && storedKind != null) {
       final fileName =
-          '${movement.id}${_mediaExtension(mediaPath, mediaKind!)}';
+          '${movement.id}${_mediaExtension(mediaPath, storedKind)}';
       await _media.create(recursive: true);
       _StoredVisual? previous;
       for (final visual in visuals) {
@@ -299,7 +297,7 @@ class FileCustomCatalogStore implements CustomCatalogStore {
       await File(mediaPath).copy('${_media.path}/$fileName');
       visuals = _replacedVisual(
         visuals,
-        _StoredVisual(movementId: movement.id, file: fileName, kind: mediaKind),
+        _StoredVisual(movementId: movement.id, file: fileName, kind: storedKind),
       );
     }
     final deleted = [
@@ -480,8 +478,12 @@ class MemoryCustomCatalogStore implements CustomCatalogStore {
           if (row.path != null && _knownKind(row.kind))
             MovementVisual(
               movementId: row.movement.id,
-              localRepresentation: row.kind == mediaKindVideo ? row.path : null,
-              localThumbnail: row.kind == mediaKindImage ? row.path : null,
+              localRepresentation: row.kind == MediaKind.video.name
+                  ? row.path
+                  : null,
+              localThumbnail: row.kind == MediaKind.image.name
+                  ? row.path
+                  : null,
             ),
       ],
     );
@@ -491,14 +493,14 @@ class MemoryCustomCatalogStore implements CustomCatalogStore {
   Future<void> save(
     MovementType movement, {
     String? mediaPath,
-    String? mediaKind,
+    MediaKind? mediaKind,
   }) async {
-    var kind = mediaKind;
+    var kind = mediaKind?.name;
     var path = mediaPath;
     String? fileName;
     List<int>? bytes;
-    if (mediaPath != null && _knownKind(mediaKind)) {
-      fileName = '${movement.id}${_mediaExtension(mediaPath, mediaKind!)}';
+    if (mediaPath != null && kind != null) {
+      fileName = '${movement.id}${_mediaExtension(mediaPath, kind)}';
     } else {
       final previous = _find(movement.id);
       kind = previous?.kind;

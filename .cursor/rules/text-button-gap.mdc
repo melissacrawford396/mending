@@ -1,0 +1,15 @@
+---
+description: Keep a gap between text and a nearby button
+alwaysApply: true
+---
+
+# Text and buttons
+
+Leave at least 4px between text and a button. That is the gap between the back arrow and the title.
+
+A larger gap, such as 8px before a label, is fine.
+
+```text
+❌ IconButton flush against the title
+✅ SizedBox(width: 4) between the title and the info icon
+```

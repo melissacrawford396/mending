@@ -1,0 +1,13 @@
+---
+description: A change a person can see, or a change to a saved value, waits for a yes.
+alwaysApply: true
+---
+
+# Keep behavior
+
+A change a person can see, or a change to a saved value, waits for a yes. Say what would change. Renaming a Dart name is fine. A stored JSON key stays, so an old save still loads. Do not "fix" a difference the tests lock on purpose, such as readiness at 4 AM and history on a calendar day.
+
+```text
+❌ Rename cooldownDays because the Dart field is now frequencyDays
+✅ Keep cooldownDays in the JSON. Rename the Dart field.
+```

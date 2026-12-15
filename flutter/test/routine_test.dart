@@ -6,8 +6,9 @@ import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/exercise_order.dart';
 import 'package:mending/domain/movement_type.dart';
 import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/rank.dart';
 import 'package:mending/domain/routine.dart';
-import 'package:mending/ui/session_page.dart';
+import 'package:mending/domain/session_plan.dart';
 
 void main() {
   MovementType movement(String id, String name, BodyArea area) {
@@ -23,6 +24,27 @@ void main() {
       description: name,
     );
   }
+
+  test('a routine ranks up with how often it is finished', () {
+    expect(routineRank(0), isNull);
+    expect(routineRank(1), 'Private');
+    expect(routineRank(4), 'Private');
+    expect(routineRank(5), 'Corporal');
+    expect(routineRank(9), 'Corporal');
+    expect(routineRank(10), 'Sergeant');
+    expect(routineRank(24), 'Sergeant');
+    expect(routineRank(25), 'Lieutenant');
+    expect(routineRank(49), 'Lieutenant');
+    expect(routineRank(50), 'Captain');
+    expect(routineRank(99), 'Captain');
+    expect(routineRank(100), 'Major');
+    expect(routineRank(199), 'Major');
+    expect(routineRank(200), 'Colonel');
+    expect(routineRank(364), 'Colonel');
+    expect(routineRank(365), 'General');
+    expect(routineRankLabel(1), 'Private, 1 time');
+    expect(routineRankLabel(12), 'Sergeant, 12 times');
+  });
 
   test('an old save with no routines gains the hip circuit', () {
     final data = StoreData.fromJson({
@@ -232,8 +254,8 @@ void main() {
       SlotSide.right,
       null,
     ]);
-    expect(steps[0].reps, 45);
-    expect(steps[2].reps, 45);
+    expect(steps[0].count, 45);
+    expect(steps[2].count, 45);
     expect(steps[1].restSeconds, 30);
     expect(steps[0].setCount, 1);
     expect(

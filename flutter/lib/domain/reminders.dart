@@ -324,17 +324,6 @@ List<ScheduledReminder> upcomingReminders({
   return upcoming;
 }
 
-/// "Every day", or the selected names in Sunday-first order.
-String reminderDaysLabel(Set<int> weekdays) {
-  if (weekdays.containsAll(allWeekdays)) return 'Every day';
-  final names = <String>[
-    for (var index = 0; index < weekdayOrder.length; index++)
-      if (weekdays.contains(weekdayOrder[index])) weekdayNames[index],
-  ];
-  if (names.isEmpty) return 'No days';
-  return names.join(', ');
-}
-
 bool _sameDay(DateTime a, DateTime b) {
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }

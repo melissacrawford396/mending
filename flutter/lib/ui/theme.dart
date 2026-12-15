@@ -194,6 +194,12 @@ String monthDay(DateTime time) {
   return '${_months[local.month - 1]} ${local.day}';
 }
 
+/// Calendar day with the year, such as `Jan 1, 2026`.
+String monthDayYear(DateTime time) {
+  final local = time.toLocal();
+  return '${_months[local.month - 1]} ${local.day}, ${local.year}';
+}
+
 String clockLabel(int hour, int minute, {bool use24Hour = true}) {
   final paddedMinute = minute.toString().padLeft(2, '0');
   if (use24Hour) {

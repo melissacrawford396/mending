@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../domain/completion.dart';
 import '../domain/effective.dart';
-import '../domain/my_exercise.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'note.dart';
@@ -30,14 +29,14 @@ class _TrashPageState extends State<TrashPage> {
     final model = MendingScope.of(context);
     final items = <_TrashRow>[
       for (final row in model.deleted)
-        if (row.completion.user == currentUser)
+        if (row.completion.user == model.activeProfileId)
           _TrashRow(
             deletedAt: row.deletedAt,
             title:
                 model.catalog.find(row.completion.movementId)?.name ??
                 row.completion.movementId,
             subtitle:
-                '${shortDate(row.completion.completedAt)} · ${setsRepsLabel(row.completion.setReps, seconds: _loggedSeconds(model, row.completion.movementId))}',
+                '${shortDate(row.completion.completedAt, use24Hour: model.use24Hour)} · ${setsRepsLabel(row.completion.setReps, seconds: _loggedSeconds(model, row.completion.movementId))}',
             onRestore: () {
               model.restoreCompletion(row.completion.id);
               showNote(

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
-import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/profile.dart';
 import 'package:mending/domain/review_prompt.dart';
 import 'package:mending/domain/review_row.dart';
 import 'package:mending/domain/sensation.dart';
@@ -10,7 +10,7 @@ void main() {
   final now = DateTime(2026, 11, 25, 8);
   Completion row(String id, DateTime at) {
     return Completion(
-      user: currentUser,
+      user: melissaProfileId,
       movementId: id,
       completedAt: at,
       sets: 1,
@@ -32,7 +32,7 @@ void main() {
   }) {
     return pendingReview(
       now: now,
-      user: currentUser,
+      user: melissaProfileId,
       completions: completions,
       reviews: reviews ?? const [],
       skippedSessionKey: skipped,
@@ -66,7 +66,7 @@ void main() {
       [toe, arch],
       reviews: [
         ReviewRow(
-          user: currentUser,
+          user: melissaProfileId,
           movementId: 'toe-flex',
           area: BodyArea.feet,
           reviewedAt: now,
@@ -80,7 +80,7 @@ void main() {
       [toe, arch, row('ankle-stretch', DateTime(2026, 11, 24, 10))],
       reviews: [
         ReviewRow(
-          user: currentUser,
+          user: melissaProfileId,
           movementId: '',
           area: BodyArea.feet,
           reviewedAt: now,

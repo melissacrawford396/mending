@@ -1,5 +1,10 @@
 import 'dart:math';
 
+import 'effective.dart';
+import 'movement_type.dart';
+import 'my_exercise.dart';
+import 'profile.dart';
+
 /// Seconds a new rest slot starts at.
 const defaultRestSeconds = 30;
 
@@ -157,12 +162,27 @@ enum RoutineKind {
   }
 }
 
+/// The length shown under a slot. A rest keeps its own seconds. An exercise
+/// shows its saved count, or the exercise's own hold or reps.
+String routineSlotLength(
+  RoutineSlot slot,
+  MovementType? movement,
+  MyExercise? exercise,
+) {
+  if (slot.isRest) return '${slot.restSeconds}s';
+  if (movement == null) return '';
+  final count = slot.count ?? effectiveReps(movement, exercise);
+  if (slot.timed ?? effectiveTimed(movement, exercise)) return restLabel(count);
+  return count == 1 ? '1 rep' : '$count reps';
+}
+
 /// A named playlist of exercises and rests. [sets] is how many times Play
 /// walks the whole list.
 class Routine {
   const Routine({
     required this.id,
     required this.name,
+    this.profileId = melissaProfileId,
     this.sets = 1,
     this.kind = RoutineKind.main,
     this.frequencyDays = 1,
@@ -173,6 +193,9 @@ class Routine {
 
   final String id;
   final String name;
+
+  /// Who this playlist belongs to. A missing id on an old save is Melissa.
+  final String profileId;
   final int sets;
   final RoutineKind kind;
 
@@ -181,6 +204,12 @@ class Routine {
 
   /// Repeats on the same day. Above 1, [frequencyDays] stays 1.
   final int frequencyPerDay;
+
+  /// How often this routine is due. Several times a day waits one day.
+  Frequency get frequency => Frequency(
+    days: frequencyPerDay > 1 ? 1 : frequencyDays,
+    perDay: frequencyPerDay,
+  );
   final List<RoutineSlot> slots;
 
   /// Each time this routine was saved as finished, oldest first.
@@ -188,6 +217,7 @@ class Routine {
 
   Routine copyWith({
     String? name,
+    String? profileId,
     int? sets,
     RoutineKind? kind,
     int? frequencyDays,
@@ -198,6 +228,7 @@ class Routine {
     return Routine(
       id: id,
       name: name ?? this.name,
+      profileId: profileId ?? this.profileId,
       sets: sets ?? this.sets,
       kind: kind ?? this.kind,
       frequencyDays: frequencyDays ?? this.frequencyDays,
@@ -210,6 +241,7 @@ class Routine {
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
+    'profileId': profileId,
     'sets': sets,
     'kind': kind.name,
     'frequencyDays': frequencyDays,
@@ -244,6 +276,7 @@ class Routine {
     return Routine(
       id: json['id'] as String,
       name: json['name'] as String? ?? 'Routine',
+      profileId: json['profileId'] as String? ?? melissaProfileId,
       sets: sets < 1 ? 1 : sets,
       kind: RoutineKind.parse(json['kind']),
       frequencyPerDay: perDay < 1 ? 1 : perDay,
@@ -337,11 +370,56 @@ List<RoutineSlot> hipCircuitSlots({bool freshIds = false}) {
 }
 
 /// One walk of the hip moves, every day, with no rest between them.
+///
+/// Counts stay empty so a hip circuit already saved keeps its own length.
+/// A new profile uses [starterHipCircuit], which holds each step for 30 seconds.
 Routine hipCircuitRoutine() {
   return Routine(
     id: hipCircuitRoutineId,
     name: 'Hip circuit',
+    profileId: melissaProfileId,
     slots: hipCircuitSlots(),
+  );
+}
+
+/// The four core moves, in order, with no side.
+const absOfSteelMovementIds = [
+  'high-plank',
+  'forearm-plank',
+  'dead-bug',
+  'leg-raises',
+];
+
+/// Hip circuit for a new profile: one round, each step a 30 second hold.
+Routine starterHipCircuit(String profileId) {
+  return Routine(
+    id: newRoutineId(),
+    name: 'Hip circuit',
+    profileId: profileId,
+    sets: 1,
+    slots: [
+      for (final slot in hipCircuitSlots(freshIds: true))
+        slot.copyWith(count: 30, timed: true),
+    ],
+  );
+}
+
+/// Abs of steel for a new profile: one round, each step a 30 second hold.
+Routine starterAbsOfSteel(String profileId) {
+  return Routine(
+    id: newRoutineId(),
+    name: 'Abs of steel',
+    profileId: profileId,
+    sets: 1,
+    slots: [
+      for (final movementId in absOfSteelMovementIds)
+        RoutineSlot.exercise(
+          id: newRoutineSlotId(),
+          movementId: movementId,
+          count: 30,
+          timed: true,
+        ),
+    ],
   );
 }
 
@@ -360,33 +438,43 @@ RoutineSlot copiedSlot(RoutineSlot slot) {
 }
 
 /// Moves [movingIds] as one block so the block starts at [overIndex] in the
-/// original list. [overIndex] equal to [slots.length] puts the block last.
-/// The block keeps the order those ids already have.
+/// original list. [overIndex] past the end puts the block last. The block
+/// keeps the order those ids already have.
+List<T> placeBlock<T>(
+  List<T> rows,
+  List<String> movingIds,
+  int overIndex,
+  String Function(T row) idOf,
+) {
+  if (movingIds.isEmpty) return List.of(rows);
+  final movingSet = movingIds.toSet();
+  final moving = <T>[];
+  for (final id in movingIds) {
+    for (final row in rows) {
+      if (idOf(row) == id) moving.add(row);
+    }
+  }
+  if (moving.isEmpty) return List.of(rows);
+  var insertAt = 0;
+  final end = overIndex < 0 ? 0 : overIndex;
+  for (var i = 0; i < rows.length && i < end; i++) {
+    if (!movingSet.contains(idOf(rows[i]))) insertAt++;
+  }
+  final rest = [
+    for (final row in rows)
+      if (!movingSet.contains(idOf(row))) row,
+  ];
+  final at = insertAt.clamp(0, rest.length);
+  return [...rest.take(at), ...moving, ...rest.skip(at)];
+}
+
+/// Moves routine slots with [placeBlock].
 List<RoutineSlot> placeSlots(
   List<RoutineSlot> slots,
   List<String> movingIds,
   int overIndex,
 ) {
-  if (movingIds.isEmpty) return List.of(slots);
-  final movingSet = movingIds.toSet();
-  final moving = <RoutineSlot>[];
-  for (final id in movingIds) {
-    for (final slot in slots) {
-      if (slot.id == id) moving.add(slot);
-    }
-  }
-  if (moving.isEmpty) return List.of(slots);
-  var insertAt = 0;
-  final end = overIndex < 0 ? 0 : overIndex;
-  for (var i = 0; i < slots.length && i < end; i++) {
-    if (!movingSet.contains(slots[i].id)) insertAt++;
-  }
-  final rest = [
-    for (final slot in slots)
-      if (!movingSet.contains(slot.id)) slot,
-  ];
-  final at = insertAt.clamp(0, rest.length);
-  return [...rest.take(at), ...moving, ...rest.skip(at)];
+  return placeBlock(slots, movingIds, overIndex, (slot) => slot.id);
 }
 
 /// Moves [id] into [kind] so it sits at [overIndex] in that kind's order.

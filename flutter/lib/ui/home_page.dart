@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
-import '../domain/effective.dart';
-import '../domain/tab_icon_size.dart';
+import '../domain/home_list.dart';
 import '../domain/readiness.dart';
 import '../domain/routine.dart';
+import '../domain/tab_icon_size.dart';
 import '../state/mending_scope.dart';
 import 'app_menu.dart';
 import 'history_page.dart';
@@ -311,11 +311,17 @@ class HomeList extends StatefulWidget {
 
 enum _Arrival { grey, notice, leaving, arriving }
 
+/// A routine opened from Waiting dissolves there instead of moving through Main.
+enum _WaitPhase { hold, leaving, arriving }
+
 class _HomeListState extends State<HomeList> {
   String? _arrivingId;
   var _notice = false;
   var _moved = false;
+  _WaitPhase? _waitPhase;
+  _RoutineOrigin? _origin;
   final _arrivalTimers = <Timer>[];
+  final _originKey = GlobalKey();
   final _arrivingKey = GlobalKey();
   final _scroll = ScrollController();
   String? _draggingId;
@@ -341,44 +347,102 @@ class _HomeListState extends State<HomeList> {
     for (final timer in _arrivalTimers) {
       timer.cancel();
     }
-    _arrivalTimers
-      ..clear()
-      ..add(
-        Timer(const Duration(milliseconds: 800), () {
-          if (!mounted) return;
-          setState(() => _notice = true);
-        }),
-      )
-      ..add(
-        Timer(const Duration(milliseconds: 2800), () {
-          if (!mounted) return;
-          setState(() => _moved = true);
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => _revealArriving(const Duration(milliseconds: 1100)),
-          );
-        }),
-      )
-      ..add(
-        Timer(const Duration(milliseconds: 4200), () {
-          if (!mounted) return;
-          setState(() => _arrivingId = null);
-          MendingScope.of(context).clearJustCompleted();
-        }),
-      );
+    _arrivalTimers.clear();
+    final origin = _origin;
+    final fromWaiting = origin != null && origin.id == id && origin.waiting;
+    if (!fromWaiting &&
+        origin != null &&
+        origin.id == id &&
+        origin.index >= _mainShown) {
+      _mainShown = origin.index + 1;
+    }
+    if (fromWaiting) {
+      _arrivalTimers
+        ..add(
+          Timer(const Duration(milliseconds: 800), () {
+            if (!mounted) return;
+            setState(() => _waitPhase = _WaitPhase.leaving);
+          }),
+        )
+        ..add(
+          Timer(const Duration(milliseconds: 1500), () {
+            if (!mounted) return;
+            setState(() => _waitPhase = _WaitPhase.arriving);
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _revealArriving(const Duration(milliseconds: 1100)),
+            );
+          }),
+        )
+        ..add(
+          Timer(const Duration(milliseconds: 2700), () {
+            if (!mounted) return;
+            setState(() {
+              _arrivingId = null;
+              _waitPhase = null;
+            });
+            MendingScope.of(context).clearJustCompleted();
+          }),
+        );
+    } else {
+      _arrivalTimers
+        ..add(
+          Timer(const Duration(milliseconds: 800), () {
+            if (!mounted) return;
+            setState(() => _notice = true);
+          }),
+        )
+        ..add(
+          Timer(const Duration(milliseconds: 2800), () {
+            if (!mounted) return;
+            setState(() => _moved = true);
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _revealArriving(const Duration(milliseconds: 1100)),
+            );
+          }),
+        )
+        ..add(
+          Timer(const Duration(milliseconds: 4200), () {
+            if (!mounted) return;
+            setState(() => _arrivingId = null);
+            MendingScope.of(context).clearJustCompleted();
+          }),
+        );
+    }
     _arrivingId = id;
     _notice = false;
     _moved = false;
+    _waitPhase = fromWaiting ? _WaitPhase.hold : null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealOrigin());
+  }
+
+  void _revealOrigin({bool retry = true}) {
+    if (!mounted) return;
+    if (!_centerOn(_originKey, Duration.zero) && retry) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _revealOrigin(retry: false),
+      );
+    }
   }
 
   void _revealArriving(Duration duration) {
-    final target = _arrivingKey.currentContext;
-    if (!mounted || target == null) return;
+    _centerOn(_arrivingKey, duration);
+  }
+
+  /// Scrolls [key] to the middle of the list. False when it is not laid out.
+  bool _centerOn(GlobalKey key, Duration duration) {
+    final target = key.currentContext;
+    if (!mounted || target == null) return false;
+    final object = target.findRenderObject();
+    if (object == null || RenderAbstractViewport.maybeOf(object) == null) {
+      return false;
+    }
     Scrollable.ensureVisible(
       target,
+      alignment: 0.5,
       duration: duration,
       curve: Curves.easeOutCubic,
-      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
+    return true;
   }
 
   @override
@@ -472,7 +536,8 @@ class _HomeListState extends State<HomeList> {
     await MendingScope.of(context).moveRoutine(id, kind, overIndex);
   }
 
-  void _open(Routine routine) {
+  void _open(Routine routine, {required bool inWaiting, required int index}) {
+    _origin = _RoutineOrigin(id: routine.id, waiting: inWaiting, index: index);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RoutineEditPage(routineId: routine.id),
@@ -480,49 +545,78 @@ class _HomeListState extends State<HomeList> {
     );
   }
 
+  int _indexIn(List<_RoutineSpot> spots, String id) {
+    final at = spots.indexWhere((spot) => spot.routine.id == id);
+    return at < 0 ? 0 : at;
+  }
+
+  /// Where a Main routine sits while it is shown leaving Main.
+  ///
+  /// No saved origin means it was not opened from Home, so it stays at the end.
+  int _mainSlot(int length) {
+    final origin = _origin;
+    if (origin == null || origin.id != _arrivingId || origin.waiting) {
+      return length;
+    }
+    final at = origin.index;
+    if (at <= 0) return 0;
+    if (at >= length) return length;
+    return at;
+  }
+
+  Key? _returnKey(_RoutineSpot spot) {
+    if (spot.routine.id != _arrivingId) return null;
+    if (spot.arrival == _Arrival.arriving) return _arrivingKey;
+    if (spot.arrival == _Arrival.leaving) return null;
+    return _originKey;
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     final ink = context.mending.ink;
-    final ready = <_RoutineSpot>[];
-    final waiting = <_RoutineSpot>[];
-    final warmups = <_RoutineSpot>[];
-    final cooldowns = <_RoutineSpot>[];
-    for (final routine in model.routines) {
-      final status = exerciseStatus(
-        now: model.now(),
-        completedTimes: routine.playedAt,
-        cooldown: Frequency(
-          days: routine.frequencyPerDay > 1 ? 1 : routine.frequencyDays,
-          perDay: routine.frequencyPerDay,
-        ),
-      );
-      final spot = _RoutineSpot(routine: routine, status: status);
-      switch (routine.kind) {
-        case RoutineKind.main:
-          if (status.ready) {
-            ready.add(spot);
-          } else {
-            waiting.add(spot);
-          }
-        case RoutineKind.warmup:
-          warmups.add(spot);
-        case RoutineKind.cooldown:
-          cooldowns.add(spot);
-      }
-    }
-    waiting.sort(_byLastPlay);
+    final listed = homeListPlan(
+      routines: model.ownRoutines,
+      now: model.now(),
+    );
+    final ready = [for (final row in listed.ready) _spot(row)];
+    final waiting = [for (final row in listed.waiting) _spot(row)];
+    final warmups = [for (final row in listed.warmups) _spot(row)];
+    final cooldowns = [for (final row in listed.cooldowns) _spot(row)];
     final arrivingIndex = waiting.indexWhere(
       (spot) => spot.routine.id == _arrivingId,
     );
-    if (arrivingIndex >= 0) {
+    final origin = _origin;
+    final fromWaiting =
+        origin != null && origin.id == _arrivingId && origin.waiting;
+    if (arrivingIndex >= 0 && fromWaiting) {
+      final spot = waiting.removeAt(arrivingIndex);
+      if (_waitPhase == _WaitPhase.arriving) {
+        final dest = arrivingIndex > waiting.length
+            ? waiting.length
+            : arrivingIndex;
+        waiting.insert(dest, spot.withArrival(_Arrival.arriving));
+      } else {
+        var at = origin.index;
+        if (at < 0) at = 0;
+        if (at > waiting.length) at = waiting.length;
+        final phase = _waitPhase == _WaitPhase.leaving
+            ? _Arrival.leaving
+            : _Arrival.grey;
+        waiting.insert(at, spot.withArrival(phase));
+      }
+    } else if (arrivingIndex >= 0) {
       final spot = waiting[arrivingIndex];
+      final at = _mainSlot(ready.length);
       if (_moved) {
-        ready.add(spot.withArrival(_Arrival.leaving));
+        ready.insert(at, spot.withArrival(_Arrival.leaving));
         waiting[arrivingIndex] = spot.withArrival(_Arrival.arriving);
       } else {
         waiting.removeAt(arrivingIndex);
-        ready.add(spot.withArrival(_notice ? _Arrival.notice : _Arrival.grey));
+        ready.insert(
+          at,
+          spot.withArrival(_notice ? _Arrival.notice : _Arrival.grey),
+        );
       }
     }
     bool matches(Routine routine) {
@@ -573,27 +667,16 @@ class _HomeListState extends State<HomeList> {
       required bool cap,
       required int visible,
     }) {
-      final group = [
-        for (final routine in model.routines)
-          if (routine.kind == kind) routine,
-      ];
-      int atId(String id) {
-        final at = group.indexWhere((routine) => routine.id == id);
-        return at < 0 ? group.length : at;
-      }
-
-      if (visible < shown.length) return atId(shown[visible].routine.id);
-      if (cap) {
-        for (final spot in source) {
-          if (!shown.any((row) => row.routine.id == spot.routine.id)) {
-            return atId(spot.routine.id);
-          }
-        }
-        return group.length;
-      }
-      if (shown.isEmpty) return group.length;
-      final at = atId(shown.last.routine.id);
-      return at >= group.length ? group.length : at + 1;
+      return homeDropIndex(
+        group: [
+          for (final routine in model.ownRoutines)
+            if (routine.kind == kind) routine,
+        ],
+        shown: [for (final spot in shown) spot.routine],
+        source: [for (final spot in source) spot.routine],
+        cap: cap,
+        visible: visible,
+      );
     }
 
     int mainKindIndex(int visible) {
@@ -696,7 +779,7 @@ class _HomeListState extends State<HomeList> {
                   ),
                 ),
               ),
-            if (model.routines.isEmpty)
+            if (model.ownRoutines.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
                 child: Text(
@@ -712,6 +795,7 @@ class _HomeListState extends State<HomeList> {
               kind: RoutineKind.main,
               title: 'Main',
               spots: mainVisible,
+              order: ready,
               kindIndex: mainKindIndex,
               checked: (_) => false,
               batchBreaks: true,
@@ -728,9 +812,13 @@ class _HomeListState extends State<HomeList> {
               const _SectionTitle('Waiting', compact: true),
               for (final spot in matchedWaiting)
                 _AnimatedRoutine(
-                  key: spot.arrival == _Arrival.arriving ? _arrivingKey : null,
+                  key: _returnKey(spot),
                   spot: spot,
-                  onTap: () => _open(spot.routine),
+                  onTap: () => _open(
+                    spot.routine,
+                    inWaiting: true,
+                    index: _indexIn(waiting, spot.routine.id),
+                  ),
                   checked: true,
                 ),
             ],
@@ -739,6 +827,7 @@ class _HomeListState extends State<HomeList> {
                 kind: RoutineKind.warmup,
                 title: 'Warmup',
                 spots: matchedWarmups,
+                order: warmups,
                 kindIndex: warmupIndex,
                 checked: (spot) => !spot.status.ready,
               ),
@@ -749,6 +838,7 @@ class _HomeListState extends State<HomeList> {
                 kind: RoutineKind.cooldown,
                 title: 'Cooldown',
                 spots: matchedCooldowns,
+                order: cooldowns,
                 kindIndex: cooldownIndex,
                 checked: (spot) => !spot.status.ready,
               ),
@@ -783,6 +873,7 @@ class _HomeListState extends State<HomeList> {
     required RoutineKind kind,
     required String title,
     required List<_RoutineSpot> spots,
+    required List<_RoutineSpot> order,
     required int Function(int visible) kindIndex,
     required bool Function(_RoutineSpot spot) checked,
     Widget? footer,
@@ -798,6 +889,7 @@ class _HomeListState extends State<HomeList> {
               spot: spots[i],
               kind: kind,
               index: i,
+              sectionIndex: _indexIn(order, spots[i].routine.id),
               kindIndex: kindIndex,
               checked: checked(spots[i]),
             ),
@@ -808,6 +900,7 @@ class _HomeListState extends State<HomeList> {
             spot: spots[i],
             kind: kind,
             index: i,
+            sectionIndex: _indexIn(order, spots[i].routine.id),
             kindIndex: kindIndex,
             checked: checked(spots[i]),
           ),
@@ -825,13 +918,15 @@ class _HomeListState extends State<HomeList> {
     required _RoutineSpot spot,
     required RoutineKind kind,
     required int index,
+    required int sectionIndex,
     required int Function(int visible) kindIndex,
     required bool checked,
   }) {
-    Widget card() {
+    Widget card({bool keyed = true}) {
       return _AnimatedRoutine(
+        key: keyed ? _returnKey(spot) : null,
         spot: spot,
-        onTap: () => _open(spot.routine),
+        onTap: () => _open(spot.routine, inWaiting: false, index: sectionIndex),
         checked: checked,
       );
     }
@@ -858,7 +953,10 @@ class _HomeListState extends State<HomeList> {
                 maxSimultaneousDrags: 1,
                 dragAnchorStrategy: pointerDragAnchorStrategy,
                 feedback: _DragFeedback(name: spot.routine.name),
-                childWhenDragging: Opacity(opacity: 0.35, child: card()),
+                childWhenDragging: Opacity(
+                  opacity: 0.35,
+                  child: card(keyed: false),
+                ),
                 onDragStarted: () {
                   if (!mounted) return;
                   setState(() => _draggingId = spot.routine.id);
@@ -898,14 +996,29 @@ class _HomeListState extends State<HomeList> {
   }
 }
 
-int _byLastPlay(_RoutineSpot a, _RoutineSpot b) {
-  return a.routine.playedAt.last.compareTo(b.routine.playedAt.last);
+_RoutineSpot _spot(HomeRoutine row) {
+  return _RoutineSpot(routine: row.routine, status: row.status);
 }
 
 class _RoutineDrop {
   const _RoutineDrop(this.kind, this.index);
 
   final RoutineKind kind;
+  final int index;
+}
+
+/// Where a routine sat in Home when it was opened.
+class _RoutineOrigin {
+  const _RoutineOrigin({
+    required this.id,
+    required this.waiting,
+    required this.index,
+  });
+
+  final String id;
+
+  /// True when the row was in Waiting, not Main, Warmup, or Cooldown.
+  final bool waiting;
   final int index;
 }
 

@@ -4,9 +4,11 @@ How you move through Mending. A generic back is one pop, so these diagrams leave
 
 The Home, Exercises, and History bar stays on every signed-in screen. It hides only while Session is the top page. Login has no bar. The liability waiver is the first screen until I agree, and it has no bar. I decline asks, then Exit closes the app.
 
-Profile is a placeholder, not accounts. Login is one button labeled Melissa. The menu opens a page that shows that name and days logged. Saved rows use a hardcoded user id, `me`. There is no profile list, edit, or switch.
+Login lists each profile on this phone. Choosing one calls `signInAs` and opens Home. The menu opens that profile's page, which switches profiles or pushes New profile. Log out only sets `signedIn` to false and returns to the list.
 
-`AreaMovementsPanel` is unused. The photo library opened from Add exercise is the system picker, not an app screen.
+Routines, exercises, history, reviews, and days logged follow the open profile. Theme, text size, the 24-hour clock, reminders, and hold colors stay on the phone and do not change when the profile changes. A new profile starts with only the starter routines that were checked. An old row with no user belongs to Melissa, `melissaProfileId` (`me`).
+
+The exercise list is Pick exercise. `AreaMovementsPanel` is gone. The photo library opened from Add exercise is the system picker, not an app screen.
 
 Delete confirmations are dialogs, not screens. Movement can delete an added exercise or revert its defaults. Routine edit can delete a slot. The history editor can delete a logged session. Each one asks first, and cancel leaves you where you were.
 
@@ -35,7 +37,7 @@ Log out swaps back to Login. It does not pop. The menu sits on whichever tab is 
 ```mermaid
 flowchart TD
   tab[Current tab]
-  profile["Profile placeholder"]
+  profile[Profile]
   notifications[Notifications]
   animations[Animations]
   colorEditor[Color editor]
@@ -50,52 +52,24 @@ flowchart TD
   tab -->|Advanced then Trash| trash
 ```
 
-```mermaid
-flowchart TD
-  home[Home]
-  review[Review]
-  starred[Starred exercises]
-  addExercise[Add exercise]
-  movement[Movement]
-  markDone[Mark done sheet]
-  session[Session]
-  endDialog[End exercise dialog]
-  celebration[Celebration]
-  routine[Routine edit]
-  home -->|Pending review on open| review
-  review -->|Skip or Save| home
-  home -->|Starred single exercises| starred
-  starred -->|Add exercise| addExercise
-  addExercise -->|Save| starred
-  starred -->|Tap an exercise| movement
-  movement -->|Start exercise| session
-  movement -->|Mark done| markDone
-  markDone -->|Save| celebration
-  session -->|Back| endDialog
-  endDialog -->|Stay| session
-  endDialog -->|End without saving| movement
-  endDialog -->|Save| celebration
-  celebration -->|Back to list| starred
-  home -->|Tap a routine| routine
-```
+Home can open Review when a feeling is still pending. Skip or Save returns to Home.
 
-The Session Back arrow is the end-exercise dialog, not a one-page pop. It asks on a set and on a rest. Previous and Next are the step controls. The first step shows only Next. Next on the last step finishes the run. Celebration's Back to list jumps to Starred, or to Home when Starred is not underneath.
-
-Rest is a step inside Session. Its large number counts up only while that rest is on screen, and the ring fills against the prescribed length. Next moves on. Coming back resumes each clock from the time already spent there.
-
-Home and Exercises open the same routine editor. Play opens one session for the slots, repeated for the routine's set count. Previous and Next move through those steps, including rest. The tab bar stays hidden for the whole run.
+Play walks a routine. Home or Exercises opens the routine editor. Play walks that routine's slots, including rest. Previous and Next move between those steps, and each step's clock pauses when you leave it. The first step shows only Next. Next on the last step finishes the run and opens celebration. Celebration's Back to list returns to the routine editor. The tab bar stays hidden for the whole run. The Session Back arrow asks whether to keep the steps already reached. Duration stays on the routine editor. There is no separate slot-length screen, and the movement page does not start a session.
 
 ```mermaid
 flowchart TD
   home[Home]
   exercises[Exercises]
+  review[Review]
   routine[Routine edit]
   pick[Pick exercise]
   filterSheet[Filter sheet]
   bodyFold[Body fold]
-  slotLength[Slot length]
   session[Session]
+  endDialog[End session dialog]
   celebration[Celebration]
+  home -->|Pending review on open| review
+  review -->|Skip or Save| home
   home -->|Tap a routine| routine
   exercises -->|Tap a routine or Make new routine| routine
   routine -->|Add then Exercise| pick
@@ -103,9 +77,10 @@ flowchart TD
   pick -->|Filter| filterSheet
   filterSheet -->|Body fold| bodyFold
   bodyFold -->|Done| pick
-  routine -->|Tap a slot length| slotLength
-  slotLength -->|Apply| routine
   routine -->|Play| session
+  session -->|Back| endDialog
+  endDialog -->|Stay| session
+  endDialog -->|End without saving| routine
   session -->|Next on the last step| celebration
   celebration -->|Back to list| routine
 ```
@@ -118,9 +93,8 @@ flowchart TD
   editor[History editor]
   history -->|Exercise menu| choice
   choice -->|All or one exercise| history
-  history -->|Day with one session| editor
-  history -->|Day with several sessions| day
-  day -->|Tap a session| editor
+  history -->|Day with sessions| day
+  day -->|Tap a time| editor
 ```
 
-The editor closes onto the calendar or the day page that opened it.
+The editor closes onto the day page. History, the history editor, and Trash print the time with the menu's 24-hour switch. The history editor date keeps the year. History groups by calendar day. Readiness still starts a day at 4 AM.

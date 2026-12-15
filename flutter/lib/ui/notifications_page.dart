@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../data/exercise_timer.dart';
-import '../data/reminders.dart';
 import '../domain/exercise_timer.dart';
 import '../domain/reminders.dart';
 import '../state/mending_scope.dart';
+import 'alert_sound_page.dart';
 import 'collapsing_title_bar.dart';
 import 'theme.dart';
 
@@ -25,7 +26,9 @@ class _NotificationsPageState extends State<NotificationsPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_load());
+    });
   }
 
   @override
@@ -40,7 +43,7 @@ class _NotificationsPageState extends State<NotificationsPage>
   }
 
   Future<void> _load() async {
-    final caps = await exerciseTimerCapabilities();
+    final caps = await MendingScope.of(context).timerCapabilities();
     if (!mounted) return;
     setState(() => _caps = caps);
   }
@@ -50,6 +53,8 @@ class _NotificationsPageState extends State<NotificationsPage>
     final caps = _caps;
     final colors = context.mending;
     final ink = colors.ink;
+    final model = MendingScope.of(context);
+    final width = MediaQuery.sizeOf(context).width;
     return Scaffold(
       appBar: AppBar(title: const Text('Notifications')),
       body: caps == null
@@ -57,7 +62,37 @@ class _NotificationsPageState extends State<NotificationsPage>
           : ListView(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
               children: [
-                _SectionTitle('During a workout'),
+                ListTile(
+                  key: const Key('notifications-alert-sound'),
+                  title: Text('Alert sound', style: TextStyle(color: ink)),
+                  subtitle: Text(
+                    model.alertSoundTitle,
+                    style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                  ),
+                  trailing: Icon(Icons.chevron_right, color: ink),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AlertSoundPage(),
+                      ),
+                    );
+                  },
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: _DottedRule(color: ink.withValues(alpha: 0.45)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Text(
+                    'During a workout',
+                    style: TextStyle(
+                      color: ink,
+                      fontWeight: FontWeight.w700,
+                      fontSize: exerciseTitleSize(width),
+                    ),
+                  ),
+                ),
                 if (caps.available)
                   _TimerControls(caps: caps, onChanged: _load)
                 else
@@ -136,7 +171,7 @@ class _TimerControls extends StatelessWidget {
               await model.setExerciseTimer(false);
               return;
             }
-            final allowed = await requestExerciseTimerPermission();
+            final allowed = await model.askTimerPermission();
             if (!context.mounted) return;
             await model.setExerciseTimer(allowed);
             await onChanged();
@@ -180,8 +215,18 @@ class _TimerControls extends StatelessWidget {
             'Turn notification permission off for Mending',
             style: TextStyle(color: ink.withValues(alpha: 0.72)),
           ),
-          trailing: Icon(Icons.open_in_new, color: ink),
-          onTap: openExerciseTimerSettings,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Switch(
+                key: const Key('timer-notifications-allowed'),
+                value: caps.notificationsAllowed,
+                onChanged: (_) => model.openTimerSettings(),
+              ),
+              Icon(Icons.open_in_new, color: ink),
+            ],
+          ),
+          onTap: () => model.openTimerSettings(),
         ),
       ],
     );
@@ -207,7 +252,6 @@ class _RemindersSectionState extends State<_RemindersSection>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _messageFocus.addListener(_onMessageFocus);
-    _loadPermission();
   }
 
   @override
@@ -217,6 +261,7 @@ class _RemindersSectionState extends State<_RemindersSection>
     if (!_sawModel) {
       _message.text = message;
       _sawModel = true;
+      unawaited(_loadPermission());
       return;
     }
     if (!_messageFocus.hasFocus && _message.text != message) {
@@ -249,7 +294,7 @@ class _RemindersSectionState extends State<_RemindersSection>
   }
 
   Future<void> _loadPermission() async {
-    final allowed = await reminderNotificationsAllowed();
+    final allowed = await MendingScope.of(context).remindersAllowed();
     if (!mounted) return;
     setState(() => _allowed = allowed);
   }
@@ -333,7 +378,7 @@ class _RemindersSectionState extends State<_RemindersSection>
             key: const Key('reminder-permission'),
             title: Text('Notifications are off for Mending', style: title),
             trailing: Icon(Icons.open_in_new, color: ink),
-            onTap: openReminderSettings,
+            onTap: () => MendingScope.of(context).openReminderSettingsPage(),
           ),
         if (settings.enabled) ...[
           _SectionTitle('Schedule'),

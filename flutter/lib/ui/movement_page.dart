@@ -16,28 +16,18 @@ import 'figure_layout.dart';
 import 'movement_visual_view.dart';
 import 'note.dart';
 import 'routine_edit_page.dart';
+import 'confirm_delete.dart';
 import 'theme.dart';
 
 Future<void> _confirmDeleteExercise(
   BuildContext context,
   MovementType movement,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete this exercise?'),
-      content: const Text('You can restore it from Trash for 7 days.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  final confirmed = await confirmDelete(
+    context,
+    title: 'Delete this exercise?',
+    message: 'You can restore it from Trash for 7 days.',
+    outlined: false,
   );
   if (confirmed != true || !context.mounted) return;
   await MendingScope.of(context).deleteExercise(movement.id);
@@ -83,10 +73,7 @@ class MovementPage extends StatelessWidget {
     if (routine == null) return;
     await model.reorderSlots(routineId, [
       ...routine.slots,
-        RoutineSlot.exercise(
-          id: newRoutineSlotId(),
-          movementId: movement.id,
-        ),
+      RoutineSlot.exercise(id: newRoutineSlotId(), movementId: movement.id),
     ]);
   }
 
@@ -157,7 +144,7 @@ class MovementPage extends StatelessWidget {
     );
     final canDelete = model.isAddedExercise(movement.id);
     final routines = [
-      for (final routine in model.routines)
+      for (final routine in model.ownRoutines)
         if (routine.slots.any((slot) => slot.movementId == movement.id))
           routine,
     ];

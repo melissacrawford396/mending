@@ -5,7 +5,7 @@ import 'package:mending/data/store.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/effective.dart';
-import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/profile.dart';
 import 'package:mending/domain/readiness.dart';
 import 'package:mending/domain/review_row.dart';
 import 'package:mending/domain/routine.dart';
@@ -63,7 +63,7 @@ void main() {
     ]);
     expect(again.completions.every((row) => row.id.isNotEmpty), isTrue);
     expect(
-      latestCompletionAt(again.completions, currentUser, 'arch-roll'),
+      latestCompletionAt(again.completions, melissaProfileId, 'arch-roll'),
       second,
     );
     expect(
@@ -71,10 +71,10 @@ void main() {
         now: DateTime(2026, 11, 22, 8),
         completedTimes: completionTimes(
           again.completions,
-          currentUser,
+          melissaProfileId,
           'arch-roll',
         ),
-        cooldown: const Frequency(days: 2),
+        frequency: const Frequency(days: 2),
       ).ready,
       isFalse,
     );
@@ -165,7 +165,7 @@ void main() {
       ],
     });
     final exercise = data.exercises.single;
-    expect(exercise.user, currentUser);
+    expect(exercise.user, melissaProfileId);
     expect(exercise.starred, isFalse);
     expect(exercise.setsOverride, isNull);
     expect(exercise.perDayOverride, isNull);
@@ -193,7 +193,7 @@ void main() {
       final original = model.completions.single;
       await model.addReviews([
         ReviewRow(
-          user: currentUser,
+          user: melissaProfileId,
           movementId: 'toe-flex',
           area: BodyArea.feet,
           reviewedAt: DateTime(2026, 11, 25, 8),
@@ -265,7 +265,7 @@ void main() {
     expect(model.completions, isEmpty);
     expect(model.deleted.single.completion.id, id);
     expect(
-      completionTimes(model.completions, currentUser, 'arch-roll'),
+      completionTimes(model.completions, melissaProfileId, 'arch-roll'),
       isEmpty,
     );
 

@@ -16,23 +16,23 @@ DateTime dayStartOf(DateTime time) {
 /// Every N days waits [Frequency.gapHours] after the latest completion.
 /// Two or three times a day also wait that gap, but once the day's limit is
 /// reached they wait for the next 4 AM instead.
-DateTime? readyAt(Iterable<DateTime> completedTimes, Frequency cooldown) {
+DateTime? readyAt(Iterable<DateTime> completedTimes, Frequency frequency) {
   DateTime? latest;
   for (final time in completedTimes) {
     if (latest == null || time.isAfter(latest)) latest = time;
   }
   if (latest == null) return null;
-  final afterGap = latest.add(Duration(hours: cooldown.gapHours));
-  if (cooldown.perDay <= 1) return afterGap;
+  final afterGap = latest.add(Duration(hours: frequency.gapHours));
+  if (frequency.perDay <= 1) return afterGap;
   final day = dayStartOf(latest);
   final doneThatDay = completedTimes.where((t) => dayStartOf(t) == day).length;
   final reset = DateTime(
     day.year,
     day.month,
-    day.day + cooldown.days,
+    day.day + frequency.days,
     dayStartHour,
   );
-  if (doneThatDay < cooldown.perDay) {
+  if (doneThatDay < frequency.perDay) {
     return afterGap.isBefore(reset) ? afterGap : reset;
   }
   return reset;
@@ -41,9 +41,9 @@ DateTime? readyAt(Iterable<DateTime> completedTimes, Frequency cooldown) {
 bool isReady(
   DateTime now,
   Iterable<DateTime> completedTimes,
-  Frequency cooldown,
+  Frequency frequency,
 ) {
-  final at = readyAt(completedTimes, cooldown);
+  final at = readyAt(completedTimes, frequency);
   if (at == null) return true;
   return !now.isBefore(at);
 }
@@ -78,34 +78,12 @@ class ExerciseStatus {
   final String label;
 }
 
-/// How much of the current cooldown has passed, from 0 to 1.
-///
-/// 1 means it was never logged or it is ready again. 0 means it was just
-/// finished. The span runs from the latest completion to [readyAt].
-double frequencyProgress({
-  required DateTime now,
-  required Iterable<DateTime> completedTimes,
-  required Frequency cooldown,
-}) {
-  final end = readyAt(completedTimes, cooldown);
-  if (end == null || !now.isBefore(end)) return 1;
-  DateTime? start;
-  for (final time in completedTimes) {
-    if (start == null || time.isAfter(start)) start = time;
-  }
-  if (start == null || !end.isAfter(start)) return 0;
-  final total = end.difference(start).inMilliseconds;
-  if (total <= 0) return 0;
-  final elapsed = now.difference(start).inMilliseconds;
-  return (elapsed / total).clamp(0.0, 1.0);
-}
-
 ExerciseStatus exerciseStatus({
   required DateTime now,
   required Iterable<DateTime> completedTimes,
-  required Frequency cooldown,
+  required Frequency frequency,
 }) {
-  final at = readyAt(completedTimes, cooldown);
+  final at = readyAt(completedTimes, frequency);
   if (at == null || !now.isBefore(at)) {
     return const ExerciseStatus(ready: true, label: 'Ready');
   }
@@ -117,7 +95,7 @@ ExerciseStatus exerciseStatus({
 
 String _remaining(Duration remaining) {
   if (remaining.inHours >= 24) {
-    // Round up to the next hour so a fresh 2-day cooldown reads "2 days".
+    // Round up to the next hour so a fresh 2-day wait reads "2 days".
     final hours = (remaining.inMinutes + 59) ~/ 60;
     final days = hours ~/ 24;
     final rest = hours % 24;

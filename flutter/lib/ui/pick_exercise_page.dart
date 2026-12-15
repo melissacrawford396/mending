@@ -4,7 +4,6 @@ import '../domain/body_area.dart';
 import '../domain/effective.dart';
 import '../domain/exercise_order.dart';
 import '../domain/movement_type.dart';
-import '../domain/my_exercise.dart';
 import '../domain/readiness.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
@@ -91,7 +90,8 @@ class _PickExercisePageState extends State<PickExercisePage> {
         order: _order,
         catalogIndex: model.catalog.indexOf,
         starred: (id) => model.findExercise(id)?.starred ?? false,
-        latest: (id) => latestCompletionAt(model.completions, currentUser, id),
+        latest: (id) =>
+            latestCompletionAt(model.completions, model.activeProfileId, id),
         areaOf: (movement) =>
             effectiveArea(movement, model.findExercise(movement.id)),
       ),

@@ -78,61 +78,62 @@ class CollapsingTitleDelegate extends SliverPersistentHeaderDelegate {
   ) {
     final current = (maxExtent - shrinkOffset).clamp(minExtent, maxExtent);
     final line = _measure.first;
-    return SizedBox(
-      key: const Key('collapsing-title'),
-      height: current,
-      child: ColoredBox(
-        color: background,
-        child: ClipRect(
-          child: OverflowBox(
-            alignment: Alignment.topLeft,
-            minHeight: maxExtent,
-            maxHeight: maxExtent,
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: topInset + _above,
-                left: _edge,
-                right: _edge,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: _backSlot,
-                    height: line,
-                    child: IconButton(
-                      tooltip: 'Back',
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      constraints: BoxConstraints.tightFor(
-                        width: _backSlot,
-                        height: line,
-                      ),
-                      onPressed: () => Navigator.maybePop(context),
-                      icon: Icon(
-                        Icons.arrow_back,
-                        color: style.color,
-                        size: math.min(24, line),
-                      ),
+    final bar = ColoredBox(
+      color: background,
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minHeight: maxExtent,
+          maxHeight: maxExtent,
+          child: Padding(
+            padding: EdgeInsets.only(
+              top: topInset + _above,
+              left: _edge,
+              right: _edge,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: _backSlot,
+                  height: line,
+                  child: IconButton(
+                    tooltip: 'Back',
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints: BoxConstraints.tightFor(
+                      width: _backSlot,
+                      height: line,
+                    ),
+                    onPressed: () => Navigator.maybePop(context),
+                    icon: Icon(
+                      Icons.arrow_back,
+                      color: style.color,
+                      size: math.min(24, line),
                     ),
                   ),
-                  const SizedBox(width: _gap),
-                  Expanded(child: title),
-                  const SizedBox(width: _gap),
-                  SizedBox(
-                    width: trailingWidth,
-                    height: line,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: trailingBuilder(line),
-                    ),
+                ),
+                const SizedBox(width: _gap),
+                Expanded(child: title),
+                const SizedBox(width: _gap),
+                SizedBox(
+                  width: trailingWidth,
+                  height: line,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: trailingBuilder(line),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
+    );
+    return SizedBox(
+      key: const Key('collapsing-title'),
+      height: current,
+      child: bar,
     );
   }
 

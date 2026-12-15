@@ -1,7 +1,6 @@
 import 'body_area.dart';
 import 'movement_type.dart';
-
-const currentUser = 'me';
+import 'profile.dart';
 
 const _keep = Object();
 
@@ -25,7 +24,7 @@ class MyExercise {
 
   factory MyExercise.from(
     MovementType movement, {
-    String user = currentUser,
+    String user = melissaProfileId,
     bool starred = false,
   }) {
     return MyExercise(user: user, movementId: movement.id, starred: starred);
@@ -110,7 +109,7 @@ class MyExercise {
 
   factory MyExercise.fromJson(Map<String, dynamic> json) {
     return MyExercise(
-      user: json['user'] as String? ?? currentUser,
+      user: json['user'] as String? ?? melissaProfileId,
       movementId: json['movementId'] as String,
       setsOverride: json['setsOverride'] as int?,
       repsOverride: json['repsOverride'] as int?,
