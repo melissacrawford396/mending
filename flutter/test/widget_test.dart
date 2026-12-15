@@ -627,21 +627,21 @@ void main() {
 
       expect(
         tester.widget<Text>(find.byKey(const Key('rest-target'))).data,
-        '0:30',
+        'Target 0:30',
       );
       await tester.tap(find.byKey(const Key('add-rest')));
       await tester.pump();
       expect(find.text('0:31'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('rest-target'))).data,
-        '0:40',
+        'Target 0:40',
       );
       expect(ring(), closeTo(31.5 / 40, 0.02));
       await tester.tap(find.byKey(const Key('remove-rest')));
       await tester.pump();
       expect(
         tester.widget<Text>(find.byKey(const Key('rest-target'))).data,
-        '0:30',
+        'Target 0:30',
       );
       expect(ring(), closeTo(1, 0.01));
 
@@ -2707,7 +2707,7 @@ void main() {
     expect(skipButton.style?.shape?.resolve({}), isA<RoundedRectangleBorder>());
     final ring = tester.getRect(find.byType(CircularProgressIndicator));
     final pause = tester.getRect(find.byKey(const Key('session-pause')));
-    expect(pause.width, greaterThan(ring.width * 0.8));
+    expect(pause.width, greaterThanOrEqualTo(ring.width - 10));
     final clock = tester.getRect(find.byKey(const Key('set-elapsed')));
     expect((clock.center.dy - ring.center.dy).abs(), lessThan(2));
     final mark = tester.getRect(find.byKey(const Key('session-pause-mark')));
