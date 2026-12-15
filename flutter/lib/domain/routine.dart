@@ -1,5 +1,8 @@
 import 'dart:math';
 
+import 'effective.dart';
+import 'movement_type.dart';
+import 'my_exercise.dart';
 import 'profile.dart';
 
 /// Seconds a new rest slot starts at.
@@ -159,6 +162,20 @@ enum RoutineKind {
   }
 }
 
+/// The length shown under a slot. A rest keeps its own seconds. An exercise
+/// shows its saved count, or the exercise's own hold or reps.
+String routineSlotLength(
+  RoutineSlot slot,
+  MovementType? movement,
+  MyExercise? exercise,
+) {
+  if (slot.isRest) return '${slot.restSeconds}s';
+  if (movement == null) return '';
+  final count = slot.count ?? effectiveReps(movement, exercise);
+  if (slot.timed ?? effectiveTimed(movement, exercise)) return restLabel(count);
+  return count == 1 ? '1 rep' : '$count reps';
+}
+
 /// A named playlist of exercises and rests. [sets] is how many times Play
 /// walks the whole list.
 class Routine {
@@ -187,6 +204,12 @@ class Routine {
 
   /// Repeats on the same day. Above 1, [frequencyDays] stays 1.
   final int frequencyPerDay;
+
+  /// How often this routine is due. Several times a day waits one day.
+  Frequency get frequency => Frequency(
+    days: frequencyPerDay > 1 ? 1 : frequencyDays,
+    perDay: frequencyPerDay,
+  );
   final List<RoutineSlot> slots;
 
   /// Each time this routine was saved as finished, oldest first.
@@ -415,33 +438,43 @@ RoutineSlot copiedSlot(RoutineSlot slot) {
 }
 
 /// Moves [movingIds] as one block so the block starts at [overIndex] in the
-/// original list. [overIndex] equal to [slots.length] puts the block last.
-/// The block keeps the order those ids already have.
+/// original list. [overIndex] past the end puts the block last. The block
+/// keeps the order those ids already have.
+List<T> placeBlock<T>(
+  List<T> rows,
+  List<String> movingIds,
+  int overIndex,
+  String Function(T row) idOf,
+) {
+  if (movingIds.isEmpty) return List.of(rows);
+  final movingSet = movingIds.toSet();
+  final moving = <T>[];
+  for (final id in movingIds) {
+    for (final row in rows) {
+      if (idOf(row) == id) moving.add(row);
+    }
+  }
+  if (moving.isEmpty) return List.of(rows);
+  var insertAt = 0;
+  final end = overIndex < 0 ? 0 : overIndex;
+  for (var i = 0; i < rows.length && i < end; i++) {
+    if (!movingSet.contains(idOf(rows[i]))) insertAt++;
+  }
+  final rest = [
+    for (final row in rows)
+      if (!movingSet.contains(idOf(row))) row,
+  ];
+  final at = insertAt.clamp(0, rest.length);
+  return [...rest.take(at), ...moving, ...rest.skip(at)];
+}
+
+/// Moves routine slots with [placeBlock].
 List<RoutineSlot> placeSlots(
   List<RoutineSlot> slots,
   List<String> movingIds,
   int overIndex,
 ) {
-  if (movingIds.isEmpty) return List.of(slots);
-  final movingSet = movingIds.toSet();
-  final moving = <RoutineSlot>[];
-  for (final id in movingIds) {
-    for (final slot in slots) {
-      if (slot.id == id) moving.add(slot);
-    }
-  }
-  if (moving.isEmpty) return List.of(slots);
-  var insertAt = 0;
-  final end = overIndex < 0 ? 0 : overIndex;
-  for (var i = 0; i < slots.length && i < end; i++) {
-    if (!movingSet.contains(slots[i].id)) insertAt++;
-  }
-  final rest = [
-    for (final slot in slots)
-      if (!movingSet.contains(slot.id)) slot,
-  ];
-  final at = insertAt.clamp(0, rest.length);
-  return [...rest.take(at), ...moving, ...rest.skip(at)];
+  return placeBlock(slots, movingIds, overIndex, (slot) => slot.id);
 }
 
 /// Moves [id] into [kind] so it sits at [overIndex] in that kind's order.

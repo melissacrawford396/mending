@@ -1,5 +1,5 @@
 import 'body_area.dart';
-import 'my_exercise.dart';
+import 'profile.dart';
 import 'sensation.dart';
 
 /// One append-only answer about an earlier completion.
@@ -42,7 +42,7 @@ class ReviewRow {
 
   factory ReviewRow.fromJson(Map<String, dynamic> json) {
     return ReviewRow(
-      user: json['user'] as String? ?? currentUser,
+      user: json['user'] as String? ?? melissaProfileId,
       movementId: json['movementId'] as String,
       area: BodyArea.parse(json['area'] as String),
       reviewedAt: DateTime.parse(json['reviewedAt'] as String),

@@ -8,7 +8,7 @@ import 'package:mending/domain/movement_type.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/rank.dart';
 import 'package:mending/domain/routine.dart';
-import 'package:mending/ui/session_page.dart';
+import 'package:mending/domain/session_plan.dart';
 
 void main() {
   MovementType movement(String id, String name, BodyArea area) {
@@ -254,8 +254,8 @@ void main() {
       SlotSide.right,
       null,
     ]);
-    expect(steps[0].reps, 45);
-    expect(steps[2].reps, 45);
+    expect(steps[0].count, 45);
+    expect(steps[2].count, 45);
     expect(steps[1].restSeconds, 30);
     expect(steps[0].setCount, 1);
     expect(

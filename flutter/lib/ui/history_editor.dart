@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../domain/completion.dart';
 import '../domain/effective.dart';
 import '../state/mending_scope.dart';
+import 'confirm_delete.dart';
 import 'theme.dart';
 
 /// Opens the editor for one logged session.
@@ -124,22 +125,11 @@ class _HistoryEditorState extends State<_HistoryEditor> {
 
   Future<void> _delete() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this exercise?'),
-        content: const Text('You can restore it from Trash for 7 days.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDelete(
+      context,
+      title: 'Delete this exercise?',
+      message: 'You can restore it from Trash for 7 days.',
+      outlined: false,
     );
     if (!mounted || confirmed != true) return;
     setState(() => _busy = true);
@@ -151,6 +141,7 @@ class _HistoryEditorState extends State<_HistoryEditor> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const SizedBox(height: 48);
+    final use24Hour = MendingScope.of(context).use24Hour;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 12, 16),
@@ -180,12 +171,16 @@ class _HistoryEditorState extends State<_HistoryEditor> {
             ),
             _PickerRow(
               label: 'Date',
-              value: _dateLabel(_date),
+              value: monthDayYear(_date),
               onTap: _pickDate,
             ),
             _PickerRow(
               label: 'Time',
-              value: _clock(_time.hour, _time.minute),
+              value: clockLabel(
+                _time.hour,
+                _time.minute,
+                use24Hour: use24Hour,
+              ),
               onTap: _pickTime,
             ),
             _StepperRow(
@@ -286,26 +281,3 @@ class _StepperRow extends StatelessWidget {
 }
 
 const _labelStyle = TextStyle(color: mendingInk, fontWeight: FontWeight.w700);
-
-const _shortMonths = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _dateLabel(DateTime date) {
-  return '${_shortMonths[date.month - 1]} ${date.day}, ${date.year}';
-}
-
-String _clock(int hour, int minute) {
-  return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
-}

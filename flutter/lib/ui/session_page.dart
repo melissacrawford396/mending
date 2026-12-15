@@ -3,226 +3,25 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../data/exercise_timer.dart';
 import '../domain/effective.dart';
 import '../domain/exercise_timer.dart';
 import '../domain/hold_look.dart';
 import '../domain/movement_type.dart';
-import '../domain/my_exercise.dart';
 import '../domain/routine.dart';
+import '../domain/session_plan.dart';
+import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'alert_mark.dart';
 import 'body_area_icon.dart';
-import 'buzz.dart';
-import 'celebration_page.dart';
 import 'movement_visual_view.dart';
 import 'theme.dart';
 
 /// Route name for a guided exercise. The tab bar hides while this is on top.
 const sessionRouteName = 'session';
 
-/// A finished exercise inside a routine. The page pops this instead of a
-/// celebration. Cancelling pops nothing.
-class SessionStepResult {
-  const SessionStepResult({
-    required this.movementId,
-    required this.movementName,
-    required this.setReps,
-  });
-
-  final String movementId;
-  final String movementName;
-  final List<int> setReps;
-}
-
-/// One exercise or rest in a run. [reps] is the count to log. A rest has no
-/// movement.
-class SessionPlanStep {
-  const SessionPlanStep.exercise({
-    required this.movement,
-    required this.reps,
-    required this.timed,
-    required this.setNumber,
-    required this.setCount,
-    this.round = 0,
-    this.roundCount = 1,
-    this.side,
-    this.slotId,
-    this.playedSide,
-  }) : restSeconds = 0;
-
-  const SessionPlanStep.rest(
-    this.restSeconds, {
-    this.round = 0,
-    this.roundCount = 1,
-    this.slotId,
-  }) : movement = null,
-       reps = 0,
-       timed = false,
-       setNumber = 1,
-       setCount = 1,
-       side = null,
-       playedSide = null;
-
-  final MovementType? movement;
-  final int reps;
-  final bool timed;
-  final int restSeconds;
-  final int setNumber;
-  final int setCount;
-
-  /// The routine slot this page came from, when the run is a routine.
-  final String? slotId;
-
-  /// Which time through a routine this step belongs to, starting at 0.
-  final int round;
-  final int roundCount;
-
-  /// "Left side" or "Right side" when this page is one side of a slot.
-  final String? side;
-
-  /// The slot side to save. Empty when the slot has no side.
-  final SlotSide? playedSide;
-
-  bool get isRest => movement == null;
-}
-
-/// Sets of one exercise, with a rest between them when [restSeconds] is above
-/// 0.
-List<SessionPlanStep> exerciseSteps({
-  required MovementType movement,
-  required int sets,
-  required int reps,
-  required int restSeconds,
-  required bool timed,
-}) {
-  final steps = <SessionPlanStep>[];
-  for (var set = 1; set <= sets; set++) {
-    if (set > 1 && restSeconds > 0) {
-      steps.add(SessionPlanStep.rest(restSeconds));
-    }
-    steps.add(
-      SessionPlanStep.exercise(
-        movement: movement,
-        reps: reps,
-        timed: timed,
-        setNumber: set,
-        setCount: sets,
-      ),
-    );
-  }
-  return steps;
-}
-
-/// One page for a slot. Left and right name the corner. Both and a missing
-/// side do not.
-List<String?> slotPages(SlotSide? side) {
-  return switch (side) {
-    SlotSide.left => const ['Left side'],
-    SlotSide.right => const ['Right side'],
-    SlotSide.both || null => const [null],
-  };
-}
-
-/// Walks a routine. Each slot is one page. Left and right label a corner.
-/// Each page uses that slot's count.
-List<SessionPlanStep> routinePlaySteps({
-  required List<RoutineSlot> slots,
-  required int rounds,
-  required MovementType? Function(String id) movementFor,
-  required MyExercise? Function(MovementType movement) exerciseFor,
-}) {
-  final steps = <SessionPlanStep>[];
-  final count = rounds < 1 ? 1 : rounds;
-  for (var round = 0; round < count; round++) {
-    for (final slot in slots) {
-      if (slot.isRest) {
-        steps.add(
-          SessionPlanStep.rest(
-            slot.restSeconds,
-            round: round,
-            roundCount: count,
-            slotId: slot.id,
-          ),
-        );
-        continue;
-      }
-      final movement = movementFor(slot.movementId!);
-      if (movement == null) continue;
-      final exercise = exerciseFor(movement);
-      final timed = slot.timed ?? effectiveTimed(movement, exercise);
-      final raw = slot.count ?? effectiveReps(movement, exercise);
-      final reps = timed
-          ? raw.clamp(minHoldSeconds, maxHoldSeconds)
-          : raw.clamp(1, maxReps);
-      for (final side in slotPages(slot.side)) {
-        steps.add(
-          SessionPlanStep.exercise(
-            movement: movement,
-            reps: reps,
-            timed: timed,
-            setNumber: 1,
-            setCount: 1,
-            round: round,
-            roundCount: count,
-            side: side,
-            playedSide: slot.side,
-            slotId: slot.id,
-          ),
-        );
-      }
-    }
-  }
-  return steps;
-}
-
-/// Seconds a full play takes. Rests and holds count. Reps do not.
-/// [rounds] multiplies the whole list.
-int routineDurationSeconds({
-  required List<RoutineSlot> slots,
-  required int rounds,
-  required MovementType? Function(String id) movementFor,
-  required MyExercise? Function(MovementType movement) exerciseFor,
-}) {
-  var seconds = 0;
-  for (final slot in slots) {
-    if (slot.isRest) {
-      seconds += slot.restSeconds;
-      continue;
-    }
-    final movement = movementFor(slot.movementId!);
-    if (movement == null) continue;
-    final exercise = exerciseFor(movement);
-    if (!(slot.timed ?? effectiveTimed(movement, exercise))) continue;
-    final raw = slot.count ?? effectiveReps(movement, exercise);
-    final hold = raw.clamp(minHoldSeconds, maxHoldSeconds);
-    seconds += hold;
-  }
-  final count = rounds < 1 ? 1 : rounds;
-  return seconds * count;
-}
-
 /// Walks exercise and rest steps. Previous and Next keep each step's clock.
 /// Leaving can save the steps already reached, or log nothing.
 class SessionPage extends StatefulWidget {
-  SessionPage({
-    super.key,
-    required MovementType movement,
-    required int sets,
-    required int reps,
-    required int restSeconds,
-    required bool timed,
-  }) : routineRun = false,
-       routineName = '',
-       routineId = null,
-       steps = exerciseSteps(
-         movement: movement,
-         sets: sets,
-         reps: reps,
-         restSeconds: restSeconds,
-         timed: timed,
-       );
-
   const SessionPage.routine({
     super.key,
     required this.steps,
@@ -242,8 +41,8 @@ class SessionPage extends StatefulWidget {
 class _LiveStep {
   _LiveStep.fromPlan(SessionPlanStep plan)
     : movement = plan.movement,
-      reps = plan.reps,
-      target = plan.reps,
+      reps = plan.count,
+      target = plan.count,
       timed = plan.timed,
       restSeconds = plan.restSeconds,
       setNumber = plan.setNumber,
@@ -290,8 +89,15 @@ class _SessionPageState extends State<SessionPage>
   var _alertArmed = false;
   var _lifecycle = AppLifecycleState.resumed;
   late final AnimationController _skipX;
+  late AppModel _devices;
 
   _LiveStep get _step => _steps[_index];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _devices = MendingScope.of(context);
+  }
 
   bool get _resting => _step.isRest;
 
@@ -327,8 +133,8 @@ class _SessionPageState extends State<SessionPage>
     WidgetsBinding.instance.removeObserver(this);
     _skipX.dispose();
     _ticker?.dispose();
-    unawaited(showExerciseTimer(null));
-    unawaited(cancelHoldAlert());
+    unawaited(_devices.showTimer(null));
+    unawaited(_devices.clearHoldAlert());
     super.dispose();
   }
 
@@ -365,7 +171,7 @@ class _SessionPageState extends State<SessionPage>
       statusBar: model.timerStatusBar,
     );
     unawaited(
-      showExerciseTimer(request).then((denied) {
+      _devices.showTimer(request).then((denied) {
         if (denied && mounted) model.setExerciseTimer(false);
       }),
     );
@@ -424,7 +230,7 @@ class _SessionPageState extends State<SessionPage>
 
   Future<void> _onNext() async {
     if (_finishing || _skipping || _steps.isEmpty) return;
-    unawaited(cancelHoldAlert());
+    unawaited(_devices.clearHoldAlert());
     _pause(_index);
     final step = _step;
     final last = _index >= _steps.length - 1;
@@ -442,7 +248,7 @@ class _SessionPageState extends State<SessionPage>
 
   void _onPrevious() {
     if (_finishing || _skipping || _index == 0) return;
-    unawaited(cancelHoldAlert());
+    unawaited(_devices.clearHoldAlert());
     _pause(_index);
     setState(() {
       _visualLarge = false;
@@ -461,8 +267,8 @@ class _SessionPageState extends State<SessionPage>
 
   void _syncTimer() {
     if (_step.runningSince == null) {
-      unawaited(showExerciseTimer(null));
-      unawaited(cancelHoldAlert());
+      unawaited(_devices.showTimer(null));
+      unawaited(_devices.clearHoldAlert());
       return;
     }
     _pushTimer();
@@ -472,8 +278,8 @@ class _SessionPageState extends State<SessionPage>
     if (_finishing || _skipping) return;
     if (_step.runningSince != null) {
       _pause(_index);
-      unawaited(showExerciseTimer(null));
-      unawaited(cancelHoldAlert());
+      unawaited(_devices.showTimer(null));
+      unawaited(_devices.clearHoldAlert());
     } else {
       _resume(_index);
       _pushTimer();
@@ -513,8 +319,8 @@ class _SessionPageState extends State<SessionPage>
   void _onSkip() {
     if (_finishing || _skipping || _steps.isEmpty) return;
     _pause(_index);
-    unawaited(showExerciseTimer(null));
-    unawaited(cancelHoldAlert());
+    unawaited(_devices.showTimer(null));
+    unawaited(_devices.clearHoldAlert());
     final step = _step;
     step.skipped = true;
     var next = _index + 1;
@@ -575,9 +381,9 @@ class _SessionPageState extends State<SessionPage>
     step.buzzed = true;
     final alert = MendingScope.of(context);
     if (!alert.alert.buzzes) return;
-    buzzPhone();
-    if (alert.alert.playsSound) unawaited(playAlertSound(alert.alertSound));
-    unawaited(cancelHoldAlert());
+    unawaited(_devices.buzz());
+    if (alert.alert.playsSound) unawaited(_devices.playSound(alert.alertSound));
+    unawaited(_devices.clearHoldAlert());
   }
 
   Future<void> _armAlert() async {
@@ -597,7 +403,7 @@ class _SessionPageState extends State<SessionPage>
       _alertArmed = false;
       return;
     }
-    final armed = await scheduleHoldAlert(
+    final armed = await _devices.armHoldAlert(
       endsAt: _now().add(left),
       name: _workName(step),
       vibrate: true,
@@ -609,7 +415,7 @@ class _SessionPageState extends State<SessionPage>
   }
 
   Future<void> _onForeground() async {
-    await cancelHoldAlert();
+    await _devices.clearHoldAlert();
     if (!mounted) return;
     final step = _step;
     final finished =
@@ -629,42 +435,24 @@ class _SessionPageState extends State<SessionPage>
       return;
     }
     final model = MendingScope.of(context);
-    if (widget.routineRun) {
-      for (final step in logged) {
-        await model.complete(
-          movementId: step.movement!.id,
-          sets: 1,
-          reps: step.reps,
-          setReps: [step.reps],
-          side: step.playedSide,
-        );
-      }
-    } else {
-      final reps = [for (final step in logged) step.reps];
+    final navigator = Navigator.of(context);
+    for (final step in logged) {
       await model.complete(
-        movementId: logged.first.movement!.id,
-        sets: reps.length,
-        reps: reps.first,
-        setReps: reps,
+        movementId: step.movement!.id,
+        sets: 1,
+        reps: step.reps,
+        setReps: [step.reps],
+        side: step.playedSide,
       );
     }
-    if (!mounted) return;
+    unawaited(_devices.showTimer(null));
+    unawaited(_devices.clearHoldAlert());
     final last = logged.last;
-    if (widget.routineRun) {
-      Navigator.of(context).pop(
-        SessionStepResult(
-          movementId: last.movement!.id,
-          movementName: last.movement!.name,
-          setReps: [last.reps],
-        ),
-      );
-      return;
-    }
-    await Navigator.of(context).pushReplacement(
-      celebrationRoute(
+    navigator.pop(
+      SessionStepResult(
         movementId: last.movement!.id,
         movementName: last.movement!.name,
-        setReps: [for (final step in logged) step.reps],
+        setReps: [last.reps],
       ),
     );
   }
@@ -1446,7 +1234,10 @@ class _StepMark extends StatelessWidget {
     );
     final picture = switch (place) {
       _Mark.done => ColorFiltered(
-        colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn),
+        colorFilter: ColorFilter.mode(
+          context.mending.isDark ? ink : Colors.black,
+          BlendMode.srcIn,
+        ),
         child: icon,
       ),
       _Mark.ahead => ColorFiltered(

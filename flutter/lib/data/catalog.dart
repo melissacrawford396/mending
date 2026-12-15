@@ -1,4 +1,3 @@
-import '../domain/body_area.dart';
 import '../domain/movement_type.dart';
 import '../domain/movement_visual.dart';
 import '../domain/my_exercise.dart';
@@ -50,13 +49,6 @@ class MovementCatalog {
       if (movements[i].id == id) return i;
     }
     return -1;
-  }
-
-  List<MovementType> forArea(BodyArea area) {
-    return [
-      for (final movement in movements)
-        if (movement.area == area) movement,
-    ];
   }
 
   MovementVisual visualFor(String id) {

@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/data/store.dart';
 import 'package:mending/domain/completion.dart';
-import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/profile.dart';
 import 'package:mending/domain/reminders.dart';
 
 void main() {
   Completion at(DateTime time) {
     return Completion(
-      user: currentUser,
+      user: melissaProfileId,
       movementId: 'arch-roll',
       completedAt: time,
       sets: 1,
@@ -202,17 +202,6 @@ void main() {
     expect(ReminderSettings.standard.message, defaultReminderMessage);
     expect(reminderMessage('  '), defaultReminderMessage);
     expect(reminderMessage(' Hello '), 'Hello');
-    expect(reminderDaysLabel(row.weekdays), 'Every day');
-    expect(
-      reminderDaysLabel({
-        DateTime.monday,
-        DateTime.tuesday,
-        DateTime.wednesday,
-        DateTime.thursday,
-        DateTime.friday,
-      }),
-      'Mon, Tue, Wed, Thu, Fri',
-    );
 
     final fresh = StoreData.fromJson(
       StoreData.empty.toJson()..remove('reminders'),

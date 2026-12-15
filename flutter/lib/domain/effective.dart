@@ -74,16 +74,9 @@ class Frequency {
   int get hashCode => Object.hash(days, perDay, gapHours);
 }
 
-/// Most sets the stepper allows. A circuit stops at the end of its walk.
-int setCap(MovementType type) =>
-    type.steps.isEmpty ? maxSets : type.walkSets.clamp(1, maxSets);
-
 /// Catalog body part, unless this person picked another.
 BodyArea effectiveArea(MovementType type, MyExercise? exercise) =>
     exercise?.areaOverride ?? type.area;
-
-int effectiveSets(MovementType type, MyExercise? exercise) =>
-    (exercise?.setsOverride ?? type.defaultSets).clamp(1, setCap(type));
 
 /// The movement default, unless this exercise chose time or counts.
 bool effectiveTimed(MovementType type, MyExercise? exercise) =>
@@ -96,12 +89,6 @@ int effectiveReps(MovementType type, MyExercise? exercise) {
   }
   return value.clamp(1, maxReps);
 }
-
-int effectiveRest(MovementType type, MyExercise? exercise) =>
-    (exercise?.restOverride ?? type.defaultRestSeconds).clamp(
-      0,
-      maxRestSeconds,
-    );
 
 Frequency effectiveFrequency(MovementType type, MyExercise? exercise) {
   final perDay = (exercise?.perDayOverride ?? type.defaultPerDay).clamp(
@@ -120,19 +107,6 @@ Frequency effectiveFrequency(MovementType type, MyExercise? exercise) {
       maxGapHoursFor(days, perDay),
     ),
   );
-}
-
-String prescription(
-  int sets,
-  int reps,
-  Frequency cooldown, {
-  bool seconds = false,
-}) {
-  final setLabel = sets == 1 ? '1 set' : '$sets sets';
-  final repLabel = seconds
-      ? restLabel(reps)
-      : (reps == 1 ? '1 rep' : '$reps reps');
-  return '$setLabel · $repLabel · ${cooldown.label}';
 }
 
 /// Seconds from `90` or `1:30`. Empty text and anything else is null.

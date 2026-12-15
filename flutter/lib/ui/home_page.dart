@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
-import '../domain/effective.dart';
-import '../domain/tab_icon_size.dart';
+import '../domain/home_list.dart';
 import '../domain/readiness.dart';
 import '../domain/routine.dart';
+import '../domain/tab_icon_size.dart';
 import '../state/mending_scope.dart';
 import 'app_menu.dart';
 import 'history_page.dart';
@@ -575,34 +575,14 @@ class _HomeListState extends State<HomeList> {
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     final ink = context.mending.ink;
-    final ready = <_RoutineSpot>[];
-    final waiting = <_RoutineSpot>[];
-    final warmups = <_RoutineSpot>[];
-    final cooldowns = <_RoutineSpot>[];
-    for (final routine in model.ownRoutines) {
-      final status = exerciseStatus(
-        now: model.now(),
-        completedTimes: routine.playedAt,
-        cooldown: Frequency(
-          days: routine.frequencyPerDay > 1 ? 1 : routine.frequencyDays,
-          perDay: routine.frequencyPerDay,
-        ),
-      );
-      final spot = _RoutineSpot(routine: routine, status: status);
-      switch (routine.kind) {
-        case RoutineKind.main:
-          if (status.ready) {
-            ready.add(spot);
-          } else {
-            waiting.add(spot);
-          }
-        case RoutineKind.warmup:
-          warmups.add(spot);
-        case RoutineKind.cooldown:
-          cooldowns.add(spot);
-      }
-    }
-    waiting.sort(_byLastPlay);
+    final listed = homeListPlan(
+      routines: model.ownRoutines,
+      now: model.now(),
+    );
+    final ready = [for (final row in listed.ready) _spot(row)];
+    final waiting = [for (final row in listed.waiting) _spot(row)];
+    final warmups = [for (final row in listed.warmups) _spot(row)];
+    final cooldowns = [for (final row in listed.cooldowns) _spot(row)];
     final arrivingIndex = waiting.indexWhere(
       (spot) => spot.routine.id == _arrivingId,
     );
@@ -687,27 +667,16 @@ class _HomeListState extends State<HomeList> {
       required bool cap,
       required int visible,
     }) {
-      final group = [
-        for (final routine in model.ownRoutines)
-          if (routine.kind == kind) routine,
-      ];
-      int atId(String id) {
-        final at = group.indexWhere((routine) => routine.id == id);
-        return at < 0 ? group.length : at;
-      }
-
-      if (visible < shown.length) return atId(shown[visible].routine.id);
-      if (cap) {
-        for (final spot in source) {
-          if (!shown.any((row) => row.routine.id == spot.routine.id)) {
-            return atId(spot.routine.id);
-          }
-        }
-        return group.length;
-      }
-      if (shown.isEmpty) return group.length;
-      final at = atId(shown.last.routine.id);
-      return at >= group.length ? group.length : at + 1;
+      return homeDropIndex(
+        group: [
+          for (final routine in model.ownRoutines)
+            if (routine.kind == kind) routine,
+        ],
+        shown: [for (final spot in shown) spot.routine],
+        source: [for (final spot in source) spot.routine],
+        cap: cap,
+        visible: visible,
+      );
     }
 
     int mainKindIndex(int visible) {
@@ -1027,8 +996,8 @@ class _HomeListState extends State<HomeList> {
   }
 }
 
-int _byLastPlay(_RoutineSpot a, _RoutineSpot b) {
-  return a.routine.playedAt.last.compareTo(b.routine.playedAt.last);
+_RoutineSpot _spot(HomeRoutine row) {
+  return _RoutineSpot(routine: row.routine, status: row.status);
 }
 
 class _RoutineDrop {

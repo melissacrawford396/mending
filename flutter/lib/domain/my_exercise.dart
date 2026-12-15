@@ -2,10 +2,6 @@ import 'body_area.dart';
 import 'movement_type.dart';
 import 'profile.dart';
 
-/// The id of the profile that already existed. A missing user on an old row
-/// means this same profile.
-const currentUser = melissaProfileId;
-
 const _keep = Object();
 
 /// A person's row for one movement. Empty overrides keep the type defaults.
@@ -28,7 +24,7 @@ class MyExercise {
 
   factory MyExercise.from(
     MovementType movement, {
-    String user = currentUser,
+    String user = melissaProfileId,
     bool starred = false,
   }) {
     return MyExercise(user: user, movementId: movement.id, starred: starred);
@@ -113,7 +109,7 @@ class MyExercise {
 
   factory MyExercise.fromJson(Map<String, dynamic> json) {
     return MyExercise(
-      user: json['user'] as String? ?? currentUser,
+      user: json['user'] as String? ?? melissaProfileId,
       movementId: json['movementId'] as String,
       setsOverride: json['setsOverride'] as int?,
       repsOverride: json['repsOverride'] as int?,

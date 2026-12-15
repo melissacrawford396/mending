@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../data/exercise_timer.dart';
 import '../domain/alert_mode.dart';
+import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'theme.dart';
 
@@ -15,21 +17,31 @@ class AlertSoundPage extends StatefulWidget {
 
 class _AlertSoundPageState extends State<AlertSoundPage> {
   List<AlertSound>? _sounds;
+  AppModel? _devices;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _devices = MendingScope.of(context);
+  }
 
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_load());
+    });
   }
 
   @override
   void dispose() {
-    stopAlertSound();
+    final model = _devices;
+    if (model != null) unawaited(model.stopSound());
     super.dispose();
   }
 
   Future<void> _load() async {
-    final sounds = await listAlertSounds();
+    final sounds = await MendingScope.of(context).alertSounds();
     if (!mounted) return;
     setState(() => _sounds = sounds);
   }
@@ -58,7 +70,7 @@ class _AlertSoundPageState extends State<AlertSoundPage> {
                       await MendingScope.of(
                         context,
                       ).setAlertSound(uri: sound.uri, title: sound.title);
-                      await playAlertSound(sound.uri);
+                      await MendingScope.of(context).playSound(sound.uri);
                     },
                   ),
               ],

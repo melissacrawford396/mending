@@ -1,0 +1,13 @@
+---
+description: When navigation, a saved field, or a stable word changes, update the app docs in the same work.
+alwaysApply: true
+---
+
+# App docs
+
+When navigation, a saved field, or the meaning of `MovementType`, `MyExercise`, `Frequency`, or profile changes, update `screens.md`, `flutter/README.md`, `planning.md`, or `movements.md` in the same work. Do not add a new document. `readme.md` stays the reason the app exists.
+
+```text
+❌ Add docs/play.md for the routine path
+✅ Update screens.md so Play walks a routine
+```

@@ -1,3 +1,26 @@
+/// What the phone can show for the exercise timer.
+class TimerCapabilities {
+  const TimerCapabilities({
+    required this.available,
+    required this.notificationsAllowed,
+    required this.canPromote,
+  });
+
+  static const unsupported = TimerCapabilities(
+    available: false,
+    notificationsAllowed: false,
+    canPromote: false,
+  );
+
+  /// This phone can show a notification timer. iPhone cannot.
+  final bool available;
+
+  final bool notificationsAllowed;
+
+  /// The status bar can show the counting chip.
+  final bool canPromote;
+}
+
 /// One interval on the phone timer. [endsAt] is null when the interval has no
 /// length, such as a rep set. A timed hold or a rest has an end, and the phone
 /// shows a check once that time has passed.
