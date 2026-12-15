@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/data/custom_catalog.dart';
+import 'package:mending/domain/media_kind.dart';
 import 'package:mending/data/store.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/exercise_bundle.dart';
@@ -93,7 +94,7 @@ void main() {
     await store.save(
       _hinge(),
       mediaPath: photo.path,
-      mediaKind: mediaKindImage,
+      mediaKind: MediaKind.image,
     );
 
     final loaded = await FileCustomCatalogStore(directory).load();
@@ -106,7 +107,7 @@ void main() {
 
     final media = await store.exportMedia();
     expect(media.single.fileName, 'hip-hinge.png');
-    expect(media.single.kind, mediaKindImage);
+    expect(media.single.kind, MediaKind.image.name);
     expect(media.single.bytes, _png);
 
     final zip = exerciseBundleZip(movements: loaded.movements, media: media);
@@ -136,7 +137,7 @@ void main() {
       await store.save(
         _hinge(),
         mediaPath: photo.path,
-        mediaKind: mediaKindImage,
+        mediaKind: MediaKind.image,
       );
       final thumb = (await store.load()).visuals.single.localThumbnail!;
       final row = MyExercise.from(_hinge(), starred: true);
@@ -230,7 +231,7 @@ void main() {
     await model.addExercise(
       _hinge(),
       mediaPath: photo.path,
-      mediaKind: mediaKindImage,
+      mediaKind: MediaKind.image,
     );
     expect(model.catalog.byId('hip-hinge').area, BodyArea.hips);
     expect(model.findExercise('hip-hinge')!.starred, isTrue);

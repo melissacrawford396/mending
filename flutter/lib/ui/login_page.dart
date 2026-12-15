@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../domain/my_exercise.dart';
+import '../domain/profile.dart';
 import '../state/mending_scope.dart';
 import 'theme.dart';
 
@@ -40,7 +40,7 @@ class LoginPage extends StatelessWidget {
                     for (final profile in model.profiles) ...[
                       OutlinedButton(
                         key: Key(
-                          profile.id == currentUser
+                          profile.id == melissaProfileId
                               ? 'login-melissa'
                               : 'login-${profile.id}',
                         ),
