@@ -579,7 +579,7 @@ class _HomeListState extends State<HomeList> {
     final waiting = <_RoutineSpot>[];
     final warmups = <_RoutineSpot>[];
     final cooldowns = <_RoutineSpot>[];
-    for (final routine in model.routines) {
+    for (final routine in model.ownRoutines) {
       final status = exerciseStatus(
         now: model.now(),
         completedTimes: routine.playedAt,
@@ -688,7 +688,7 @@ class _HomeListState extends State<HomeList> {
       required int visible,
     }) {
       final group = [
-        for (final routine in model.routines)
+        for (final routine in model.ownRoutines)
           if (routine.kind == kind) routine,
       ];
       int atId(String id) {
@@ -810,7 +810,7 @@ class _HomeListState extends State<HomeList> {
                   ),
                 ),
               ),
-            if (model.routines.isEmpty)
+            if (model.ownRoutines.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
                 child: Text(

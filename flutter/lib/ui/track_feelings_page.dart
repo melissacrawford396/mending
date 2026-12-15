@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../domain/body_area.dart';
-import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart';
 import '../domain/review_row.dart';
 import '../domain/sensation.dart';
@@ -34,7 +33,7 @@ class _TrackFeelingsPageState extends State<TrackFeelingsPage> {
     for (final area in BodyArea.values) {
       final feeling = latestFeeling(
         model.reviews,
-        currentUser,
+        model.activeProfileId,
         area,
         widget.day,
       );
@@ -60,7 +59,7 @@ class _TrackFeelingsPageState extends State<TrackFeelingsPage> {
         if (_picked[area] case final sensation?)
           if (sensation != _saved[area])
             ReviewRow(
-              user: currentUser,
+              user: model.activeProfileId,
               movementId: '',
               area: area,
               reviewedAt: reviewedAt,

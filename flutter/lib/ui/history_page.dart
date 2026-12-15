@@ -4,7 +4,6 @@ import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/effective.dart';
 import '../domain/movement_visual.dart';
-import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
@@ -132,7 +131,7 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
-    final byDay = _byDay(model.completions);
+    final byDay = _byDay(model.completions, model.activeProfileId);
     final width = MediaQuery.sizeOf(context).width;
     final control = width < 600
         ? (width * 0.05).clamp(20.0, 28.0)
@@ -261,7 +260,8 @@ class _HistoryDayPageState extends State<HistoryDayPage> {
   String get _dayKey => sessionKeyFor(widget.day);
 
   List<Completion> _rows(AppModel model) {
-    return _byDay(model.completions)[_dayKey] ?? const <Completion>[];
+    return _byDay(model.completions, model.activeProfileId)[_dayKey] ??
+        const <Completion>[];
   }
 
   Future<void> _commit(List<Completion> next) async {
@@ -1807,10 +1807,10 @@ String _fullDay(DateTime day) {
   return '${_weekdayNames[day.weekday % 7]}, ${_dayTitle(day)}';
 }
 
-Map<String, List<Completion>> _byDay(List<Completion> rows) {
+Map<String, List<Completion>> _byDay(List<Completion> rows, String user) {
   final map = <String, List<Completion>>{};
   for (final row in rows) {
-    if (row.user != currentUser) continue;
+    if (row.user != user) continue;
     (map[sessionKeyFor(row.completedAt)] ??= []).add(row);
   }
   for (final list in map.values) {

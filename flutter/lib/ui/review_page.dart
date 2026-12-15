@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../domain/body_area.dart';
 import '../domain/effective.dart';
-import '../domain/my_exercise.dart';
 import '../domain/review_prompt.dart';
 import '../domain/review_row.dart';
 import '../domain/sensation.dart';
@@ -139,7 +138,7 @@ class _ReviewPageState extends State<ReviewPage> {
       if (sensation == null) continue;
       rows.add(
         ReviewRow(
-          user: currentUser,
+          user: model.activeProfileId,
           movementId: answer.part.movementId,
           area: answer.part.area,
           reviewedAt: reviewedAt,

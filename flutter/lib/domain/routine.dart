@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'profile.dart';
+
 /// Seconds a new rest slot starts at.
 const defaultRestSeconds = 30;
 
@@ -163,6 +165,7 @@ class Routine {
   const Routine({
     required this.id,
     required this.name,
+    this.profileId = melissaProfileId,
     this.sets = 1,
     this.kind = RoutineKind.main,
     this.frequencyDays = 1,
@@ -173,6 +176,9 @@ class Routine {
 
   final String id;
   final String name;
+
+  /// Who this playlist belongs to. A missing id on an old save is Melissa.
+  final String profileId;
   final int sets;
   final RoutineKind kind;
 
@@ -188,6 +194,7 @@ class Routine {
 
   Routine copyWith({
     String? name,
+    String? profileId,
     int? sets,
     RoutineKind? kind,
     int? frequencyDays,
@@ -198,6 +205,7 @@ class Routine {
     return Routine(
       id: id,
       name: name ?? this.name,
+      profileId: profileId ?? this.profileId,
       sets: sets ?? this.sets,
       kind: kind ?? this.kind,
       frequencyDays: frequencyDays ?? this.frequencyDays,
@@ -210,6 +218,7 @@ class Routine {
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
+    'profileId': profileId,
     'sets': sets,
     'kind': kind.name,
     'frequencyDays': frequencyDays,
@@ -244,6 +253,7 @@ class Routine {
     return Routine(
       id: json['id'] as String,
       name: json['name'] as String? ?? 'Routine',
+      profileId: json['profileId'] as String? ?? melissaProfileId,
       sets: sets < 1 ? 1 : sets,
       kind: RoutineKind.parse(json['kind']),
       frequencyPerDay: perDay < 1 ? 1 : perDay,
@@ -337,11 +347,56 @@ List<RoutineSlot> hipCircuitSlots({bool freshIds = false}) {
 }
 
 /// One walk of the hip moves, every day, with no rest between them.
+///
+/// Counts stay empty so a hip circuit already saved keeps its own length.
+/// A new profile uses [starterHipCircuit], which holds each step for 30 seconds.
 Routine hipCircuitRoutine() {
   return Routine(
     id: hipCircuitRoutineId,
     name: 'Hip circuit',
+    profileId: melissaProfileId,
     slots: hipCircuitSlots(),
+  );
+}
+
+/// The four core moves, in order, with no side.
+const absOfSteelMovementIds = [
+  'high-plank',
+  'forearm-plank',
+  'dead-bug',
+  'leg-raises',
+];
+
+/// Hip circuit for a new profile: one round, each step a 30 second hold.
+Routine starterHipCircuit(String profileId) {
+  return Routine(
+    id: newRoutineId(),
+    name: 'Hip circuit',
+    profileId: profileId,
+    sets: 1,
+    slots: [
+      for (final slot in hipCircuitSlots(freshIds: true))
+        slot.copyWith(count: 30, timed: true),
+    ],
+  );
+}
+
+/// Abs of steel for a new profile: one round, each step a 30 second hold.
+Routine starterAbsOfSteel(String profileId) {
+  return Routine(
+    id: newRoutineId(),
+    name: 'Abs of steel',
+    profileId: profileId,
+    sets: 1,
+    slots: [
+      for (final movementId in absOfSteelMovementIds)
+        RoutineSlot.exercise(
+          id: newRoutineSlotId(),
+          movementId: movementId,
+          count: 30,
+          timed: true,
+        ),
+    ],
   );
 }
 

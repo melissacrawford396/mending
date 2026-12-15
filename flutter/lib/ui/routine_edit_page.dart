@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart';
 
 import '../domain/effective.dart';
 import '../domain/movement_type.dart';
-import '../domain/my_exercise.dart';
 import '../domain/readiness.dart';
 import '../domain/routine.dart';
 import '../state/mending_scope.dart';
@@ -1350,7 +1349,11 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         movement != null &&
         !isReady(
           model.now(),
-          completionTimes(model.completions, currentUser, movement.id),
+          completionTimes(
+            model.completions,
+            model.activeProfileId,
+            movement.id,
+          ),
           Frequency(
             days: routine.frequencyPerDay > 1 ? 1 : routine.frequencyDays,
             perDay: routine.frequencyPerDay,

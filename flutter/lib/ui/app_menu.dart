@@ -6,7 +6,6 @@ import '../state/mending_scope.dart';
 import 'alert_mark.dart';
 import 'animation_page.dart';
 import 'disclaimer_page.dart';
-import 'login_page.dart';
 import 'notifications_page.dart';
 import 'profile_page.dart';
 import 'share_export.dart';
@@ -109,7 +108,10 @@ class _AppMenuState extends State<_AppMenu> {
                   children: [
                     ListTile(
                       key: const Key('menu-profile'),
-                      title: Text(profileName, style: TextStyle(color: ink)),
+                      title: Text(
+                        model.activeProfile.name,
+                        style: TextStyle(color: ink),
+                      ),
                       trailing: Icon(Icons.chevron_right, color: ink),
                       onTap: () {
                         final navigator = Navigator.of(context);
@@ -119,6 +121,14 @@ class _AppMenuState extends State<_AppMenu> {
                             builder: (_) => const ProfilePage(),
                           ),
                         );
+                      },
+                    ),
+                    ListTile(
+                      key: const Key('menu-log-out'),
+                      title: Text('Log out', style: TextStyle(color: ink)),
+                      onTap: () {
+                        widget.onClose();
+                        model.signOut();
                       },
                     ),
                     Padding(
@@ -248,8 +258,14 @@ class _AppMenuState extends State<_AppMenu> {
                         title: Text('Export', style: TextStyle(color: ink)),
                         onTap: () {
                           final json = dataExportJson(
-                            exercises: model.exercises,
-                            completions: model.completions,
+                            exercises: [
+                              for (final row in model.exercises)
+                                if (row.user == model.activeProfileId) row,
+                            ],
+                            completions: [
+                              for (final row in model.completions)
+                                if (row.user == model.activeProfileId) row,
+                            ],
                             animation: model.look.export(model.hold),
                           );
                           widget.onClose();
@@ -306,14 +322,6 @@ class _AppMenuState extends State<_AppMenu> {
                             builder: (_) => const DisclaimerPage(),
                           ),
                         );
-                      },
-                    ),
-                    ListTile(
-                      key: const Key('menu-log-out'),
-                      title: Text('Log out', style: TextStyle(color: ink)),
-                      onTap: () {
-                        widget.onClose();
-                        model.signOut();
                       },
                     ),
                   ],

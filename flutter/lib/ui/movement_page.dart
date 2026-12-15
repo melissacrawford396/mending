@@ -83,10 +83,7 @@ class MovementPage extends StatelessWidget {
     if (routine == null) return;
     await model.reorderSlots(routineId, [
       ...routine.slots,
-        RoutineSlot.exercise(
-          id: newRoutineSlotId(),
-          movementId: movement.id,
-        ),
+      RoutineSlot.exercise(id: newRoutineSlotId(), movementId: movement.id),
     ]);
   }
 
@@ -157,7 +154,7 @@ class MovementPage extends StatelessWidget {
     );
     final canDelete = model.isAddedExercise(movement.id);
     final routines = [
-      for (final routine in model.routines)
+      for (final routine in model.ownRoutines)
         if (routine.slots.any((slot) => slot.movementId == movement.id))
           routine,
     ];

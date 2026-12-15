@@ -8,11 +8,12 @@ import 'my_exercise.dart';
 /// you have not changed shows its current default.
 String exerciseSettingsExport(
   MovementCatalog catalog,
-  List<MyExercise> exercises,
-) {
+  List<MyExercise> exercises, {
+  String user = currentUser,
+}) {
   final lines = <String>[];
   for (final movement in catalog.movements) {
-    final row = _rowFor(exercises, movement.id);
+    final row = _rowFor(exercises, movement.id, user);
     final sets = effectiveSets(movement, row);
     final reps = effectiveReps(movement, row);
     final setLabel = sets == 1 ? '1 set' : '$sets sets';
@@ -24,9 +25,9 @@ String exerciseSettingsExport(
   return lines.join('\n');
 }
 
-MyExercise? _rowFor(List<MyExercise> exercises, String id) {
+MyExercise? _rowFor(List<MyExercise> exercises, String id, String user) {
   for (final exercise in exercises) {
-    if (exercise.user == currentUser && exercise.movementId == id) {
+    if (exercise.user == user && exercise.movementId == id) {
       return exercise;
     }
   }
