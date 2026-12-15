@@ -1468,7 +1468,8 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        if (slot.side != null) ...[
+                        if (slot.side == SlotSide.left ||
+                            slot.side == SlotSide.right) ...[
                           _SideBadge(_listSide(slot.side!)),
                           const SizedBox(width: 8),
                         ],

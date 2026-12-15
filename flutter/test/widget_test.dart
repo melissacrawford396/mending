@@ -352,6 +352,59 @@ void main() {
     expect(find.byKey(const Key('slot-done-0')), findsOneWidget);
   });
 
+  testWidgets('a routine shows its rank and lines the arrow up with the icons', (
+    tester,
+  ) async {
+    final clock = DateTime(2026, 11, 25, 8);
+    await start(
+      tester,
+      now: () => clock,
+      size: const Size(390, 1400),
+      initial: StoreData(
+        initialized: true,
+        exercises: seedExercises(testCatalog),
+        completions: const [],
+        reviews: const [],
+        skippedReviewSession: null,
+        routines: [
+          Routine(
+            id: 'ranked',
+            name: 'Ranked',
+            slots: [
+              RoutineSlot.exercise(id: 's1', movementId: 'ankle-stretch'),
+            ],
+            playedAt: [
+              for (var day = 13; day >= 2; day--)
+                clock.subtract(Duration(days: day)),
+            ],
+          ),
+          Routine(
+            id: 'fresh',
+            name: 'Fresh',
+            slots: [
+              RoutineSlot.exercise(id: 's2', movementId: 'ankle-stretch'),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    expect(find.text('Sergeant'), findsOneWidget);
+    final handle = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.byKey(const Key('routine-rank-ranked'))).label,
+      contains('Sergeant, 12 times'),
+    );
+    handle.dispose();
+    expect(find.byKey(const Key('routine-rank-fresh')), findsNothing);
+
+    final arrow = tester.getRect(find.byKey(const Key('routine-open-ranked')));
+    final marks = tester.getRect(find.byKey(const Key('routine-marks-ranked')));
+    expect(arrow.center.dy, greaterThanOrEqualTo(marks.top));
+    expect(arrow.center.dy, lessThanOrEqualTo(marks.bottom));
+    expect(arrow.left, greaterThanOrEqualTo(marks.right + 8));
+  });
+
   testWidgets('a guided session logs once and moves the row to the bottom', (
     tester,
   ) async {
@@ -2288,6 +2341,28 @@ void main() {
     expect(find.byKey(const Key('slot-side-both')), findsOneWidget);
     expect(find.byKey(const Key('slot-side-left')), findsOneWidget);
     expect(find.byKey(const Key('slot-side-right')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('slot-side-both')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-apply')));
+    await tester.pumpAndSettle();
+    expect(madeRoutines(model).single.slots.last.side, SlotSide.both);
+    expect(find.byKey(const Key('side-badge-Both')), findsNothing);
+    expect(find.byKey(const Key('side-badge-L')), findsNothing);
+    expect(find.byKey(const Key('side-badge-R')), findsNothing);
+
+    await tester.tap(find.text('Toe flex'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('slot-side-left')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-side-left')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-apply')));
+    await tester.pumpAndSettle();
+    expect(madeRoutines(model).single.slots.last.side, isNull);
+    expect(find.byKey(const Key('side-badge-L')), findsNothing);
+
+    await tester.tap(find.text('Toe flex'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-side-right')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('slot-apply')));
