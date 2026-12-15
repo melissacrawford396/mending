@@ -31,7 +31,6 @@ class CollapsingTitleDelegate extends SliverPersistentHeaderDelegate {
     required this.title,
     required this.trailingWidth,
     required this.trailingBuilder,
-    this.onScrim,
   }) : _measure = _TitleMeasure.compute(
          text: text,
          style: style,
@@ -48,9 +47,6 @@ class CollapsingTitleDelegate extends SliverPersistentHeaderDelegate {
   final Widget title;
   final double trailingWidth;
   final Widget Function(double lineHeight) trailingBuilder;
-
-  /// Grey tap target drawn over the title. Used while several rows are edited.
-  final VoidCallback? onScrim;
   final _TitleMeasure _measure;
 
   static const _edge = 4.0;
@@ -137,20 +133,7 @@ class CollapsingTitleDelegate extends SliverPersistentHeaderDelegate {
     return SizedBox(
       key: const Key('collapsing-title'),
       height: current,
-      child: Stack(
-        children: [
-          bar,
-          if (onScrim != null)
-            Positioned.fill(
-              child: GestureDetector(
-                key: const Key('edit-multiple-scrim'),
-                onTap: onScrim,
-                behavior: HitTestBehavior.opaque,
-                child: const ColoredBox(color: Color(0x42000000)),
-              ),
-            ),
-        ],
-      ),
+      child: bar,
     );
   }
 
@@ -163,8 +146,7 @@ class CollapsingTitleDelegate extends SliverPersistentHeaderDelegate {
         topInset != oldDelegate.topInset ||
         background != oldDelegate.background ||
         trailingWidth != oldDelegate.trailingWidth ||
-        title != oldDelegate.title ||
-        onScrim != oldDelegate.onScrim;
+        title != oldDelegate.title;
   }
 }
 

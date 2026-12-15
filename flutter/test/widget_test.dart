@@ -1188,6 +1188,12 @@ void main() {
 
     await tester.tap(find.byKey(const Key('edit-multiple')));
     await tester.pump();
+    final time = tester.getRect(find.byKey(const Key('routine-total')));
+    await tester.tapAt(Offset(8, time.center.dy));
+    await tester.pump();
+    expect(find.byKey(const Key('edit-multiple')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('edit-multiple')));
+    await tester.pump();
     await tester.tap(
       find.byKey(const Key('routine-total')),
       warnIfMissed: false,
@@ -1202,6 +1208,12 @@ void main() {
     final undo = tester.getRect(find.byKey(const Key('selection-undo')));
     expect(close.dy, lessThan(undo.top));
     expect(close.dx, closeTo(195, 8));
+    final selectAll = tester.getRect(find.byKey(const Key('select-all')));
+    final first = tester.getRect(find.byKey(const Key('routine-slot-0')));
+    final timeLine = tester.getRect(find.byKey(const Key('routine-total')));
+    expect(selectAll.bottom, lessThanOrEqualTo(first.top));
+    expect(selectAll.left, closeTo(first.left, 8));
+    expect(timeLine.center.dx, closeTo(195, 8));
 
     await tester.tap(find.text('Toe flex'));
     await tester.pump();
@@ -1232,6 +1244,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots[0].count, isNull);
     expect(madeRoutines(model).single.slots[1].count, isNull);
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    expect(find.byIcon(Icons.check_box), findsNothing);
+    await tester.tap(find.byKey(const Key('select-all')));
+    await tester.pump();
+    expect(find.byIcon(Icons.check_box), findsNWidgets(2));
   });
 
   testWidgets('a mixed selection waits to choose time or reps', (tester) async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../domain/effective.dart';
 import '../domain/movement_type.dart';
@@ -604,6 +605,92 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     });
   }
 
+  void _selectEvery(Routine routine) {
+    setState(() {
+      _selected
+        ..clear()
+        ..addAll([for (final slot in routine.slots) slot.id]);
+    });
+  }
+
+  Widget _selectAllButton(Color ink, Routine routine, {Key? key}) {
+    return OutlinedButton(
+      key: key,
+      onPressed: () => _selectEvery(routine),
+      style: _outlineStyle(ink).copyWith(
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 12),
+        ),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+      ),
+      child: const Text('Select All'),
+    );
+  }
+
+  Widget _timeLine({
+    required Color ink,
+    required String total,
+    required Routine routine,
+  }) {
+    final time = Text.rich(
+      TextSpan(
+        text: 'Time: ',
+        style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w400),
+        children: [
+          TextSpan(
+            text: total,
+            style: TextStyle(color: context.mending.blue),
+          ),
+        ],
+      ),
+      key: const Key('routine-total'),
+      textAlign: TextAlign.center,
+    );
+    if (!_editing) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 8),
+        child: time,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxSide = constraints.maxWidth * 0.4;
+          Widget side(Widget button, {required bool clear}) {
+            final fitted = FittedBox(fit: BoxFit.scaleDown, child: button);
+            return ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxSide),
+              child: clear ? _ClearCard(child: fitted) : fitted,
+            );
+          }
+
+          return Row(
+            children: [
+              side(
+                _selectAllButton(ink, routine, key: const Key('select-all')),
+                clear: true,
+              ),
+              Expanded(
+                child: FittedBox(fit: BoxFit.scaleDown, child: time),
+              ),
+              IgnorePointer(
+                child: Opacity(
+                  opacity: 0,
+                  child: side(_selectAllButton(ink, routine), clear: false),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _cooldownRow(BuildContext context, Routine routine) {
     final ink = context.mending.ink;
     final cooldown = Frequency(
@@ -772,86 +859,84 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       },
       child: Scaffold(
         extendBody: floatingChip || _editing,
-        body: Stack(
-          children: [
-            if (_editing)
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: _closeEditing,
-                  behavior: HitTestBehavior.opaque,
-                  child: const ColoredBox(color: Color(0x42000000)),
-                ),
-              ),
-            CustomScrollView(
-              key: const Key('routine-edit-list'),
-              slivers: [
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: CollapsingTitleDelegate(
-                    text: _name.text,
-                    style: _routineTitleStyle(context, ink),
-                    textScaler: MediaQuery.textScalerOf(context),
-                    screenWidth: MediaQuery.sizeOf(context).width,
-                    topInset: MediaQuery.paddingOf(context).top,
-                    background: context.mending.paper,
-                    trailingWidth: 40,
-                    onScrim: _editing ? _closeEditing : null,
-                    title: GestureDetector(
-                      key: const Key('routine-title'),
-                      onTap: _editName,
-                      behavior: HitTestBehavior.opaque,
-                      child: Text(
-                        _name.text.isEmpty ? 'Name' : _name.text,
-                        style: _routineTitleStyle(context, ink),
-                        strutStyle: exerciseTitleStrut(
-                          _routineTitleStyle(context, ink),
-                        ),
-                      ),
-                    ),
-                    trailingBuilder: (line) => PopupMenuButton<String>(
-                      key: const Key('routine-menu'),
-                      tooltip: 'More',
-                      icon: Icon(Icons.more_vert, size: line < 24 ? line : 24),
-                      style: IconButton.styleFrom(
-                        fixedSize: Size(40, line),
-                        minimumSize: Size(40, line),
-                        padding: EdgeInsets.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        side: BorderSide(color: ink.withValues(alpha: 0.45)),
-                        shape: const CircleBorder(),
-                      ),
-                      onSelected: (value) {
-                        if (value == 'subset') _togglePicking();
-                        if (value == 'delete') unawaited(_deleteRoutine());
-                        if (value == 'copy') unawaited(_copyRoutine());
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          key: const Key('routine-play-subset'),
-                          value: 'subset',
-                          child: Text(
-                            _picking ? 'Stop choosing' : 'Play subset',
+        body: NotificationListener<ScrollNotification>(
+          onNotification: (_) {
+            _RenderEditBarrier.markDirty();
+            return false;
+          },
+          child: Stack(
+            children: [
+              CustomScrollView(
+                key: const Key('routine-edit-list'),
+                slivers: [
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: CollapsingTitleDelegate(
+                      text: _name.text,
+                      style: _routineTitleStyle(context, ink),
+                      textScaler: MediaQuery.textScalerOf(context),
+                      screenWidth: MediaQuery.sizeOf(context).width,
+                      topInset: MediaQuery.paddingOf(context).top,
+                      background: context.mending.paper,
+                      trailingWidth: 40,
+                      title: GestureDetector(
+                        key: const Key('routine-title'),
+                        onTap: _editName,
+                        behavior: HitTestBehavior.opaque,
+                        child: Text(
+                          _name.text.isEmpty ? 'Name' : _name.text,
+                          style: _routineTitleStyle(context, ink),
+                          strutStyle: exerciseTitleStrut(
+                            _routineTitleStyle(context, ink),
                           ),
                         ),
-                        const PopupMenuItem(
-                          key: Key('routine-delete'),
-                          value: 'delete',
-                          child: Text('Delete routine'),
+                      ),
+                      trailingBuilder: (line) => PopupMenuButton<String>(
+                        key: const Key('routine-menu'),
+                        tooltip: 'More',
+                        icon: Icon(
+                          Icons.more_vert,
+                          size: line < 24 ? line : 24,
                         ),
-                        const PopupMenuItem(
-                          key: Key('routine-copy'),
-                          value: 'copy',
-                          child: Text('Copy routine'),
+                        style: IconButton.styleFrom(
+                          fixedSize: Size(40, line),
+                          minimumSize: Size(40, line),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                          shape: const CircleBorder(),
                         ),
-                      ],
+                        onSelected: (value) {
+                          if (value == 'subset') _togglePicking();
+                          if (value == 'delete') unawaited(_deleteRoutine());
+                          if (value == 'copy') unawaited(_copyRoutine());
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            key: const Key('routine-play-subset'),
+                            value: 'subset',
+                            child: Text(
+                              _picking ? 'Stop choosing' : 'Play subset',
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            key: Key('routine-delete'),
+                            value: 'delete',
+                            child: Text('Delete routine'),
+                          ),
+                          const PopupMenuItem(
+                            key: Key('routine-copy'),
+                            value: 'copy',
+                            child: Text('Copy routine'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      _scrim(
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -923,67 +1008,51 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                               ),
                           ],
                         ),
-                      ),
-                    ]),
-                  ),
-                ),
-                if (_picking && hasExercise)
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _PinnedAddRow(
-                      background: context.mending.paper,
-                      height: 72,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                        child: _playButton(routine, caption: 'Play subset'),
-                      ),
+                      ]),
                     ),
                   ),
-                if (!_picking)
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _PinnedAddRow(
-                      height: _addRowHeight(context) + 16,
-                      child: _scrim(_addRow(ink)),
-                    ),
-                  ),
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, listBottom),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      if (_picking) const Divider(height: 16, thickness: 1),
-                      _scrim(
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4, bottom: 8),
-                          child: Text.rich(
-                            TextSpan(
-                              text: 'Time: ',
-                              style: TextStyle(
-                                color: ink,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w400,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: total,
-                                  style: TextStyle(color: context.mending.blue),
-                                ),
-                              ],
-                            ),
-                            key: const Key('routine-total'),
-                            textAlign: TextAlign.center,
-                          ),
+                  if (_picking && hasExercise)
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _PinnedAddRow(
+                        background: context.mending.paper,
+                        height: 72,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: _playButton(routine, caption: 'Play subset'),
                         ),
                       ),
-                      for (var index = 0; index < routine.slots.length; index++)
-                        _dragRow(routine, index),
-                      _endTarget(routine),
-                    ]),
+                    ),
+                  if (!_picking)
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _PinnedAddRow(
+                        height: _addRowHeight(context) + 16,
+                        child: _addRow(ink),
+                      ),
+                    ),
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, listBottom),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        if (_picking) const Divider(height: 16, thickness: 1),
+                        _timeLine(ink: ink, total: total, routine: routine),
+                        for (
+                          var index = 0;
+                          index < routine.slots.length;
+                          index++
+                        )
+                          _dragRow(routine, index),
+                        _endTarget(routine),
+                      ]),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+              if (_editing)
+                Positioned.fill(child: _EditBarrier(onTap: _closeEditing)),
+            ],
+          ),
         ),
         bottomNavigationBar: _editing
             ? Column(
@@ -1033,22 +1102,6 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                 ),
               ),
       ),
-    );
-  }
-
-  Widget _scrim(Widget child) {
-    if (!_editing) return child;
-    return Stack(
-      children: [
-        ColoredBox(color: context.mending.paper, child: child),
-        Positioned.fill(
-          child: GestureDetector(
-            onTap: _closeEditing,
-            behavior: HitTestBehavior.opaque,
-            child: const ColoredBox(color: Color(0x42000000)),
-          ),
-        ),
-      ],
     );
   }
 
@@ -1305,103 +1358,122 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: AnimatedContainer(
-        key: Key('routine-slot-$index'),
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: picked
-              ? context.mending.blue.withValues(alpha: 0.45)
-              : flashed
-              ? context.mending.blue.withValues(alpha: 0.35)
-              : context.mending.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: _picking ? Border.all(color: _pickRing, width: 2.5) : null,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(16),
-          child: Builder(
-            builder: (rowContext) {
-              return InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () {
-                  if (_picking) {
-                    _togglePlayPick(slot.id);
-                    return;
-                  }
-                  if (_editing) {
-                    _toggleSelected(slot.id);
-                    return;
-                  }
-                  final rowBox = rowContext.findRenderObject() as RenderBox;
-                  final navBox =
-                      Navigator.of(rowContext).context.findRenderObject()
-                          as RenderBox;
-                  final origin = navBox.globalToLocal(
-                    rowBox.localToGlobal(Offset.zero),
-                  );
-                  _openRow(slot.id, origin & rowBox.size);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 10, 20, 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (waiting)
-                        Padding(
-                          key: Key('slot-done-$index'),
-                          padding: const EdgeInsets.only(left: 2, right: 6),
-                          child: const Text(
-                            '⏱️',
-                            style: TextStyle(fontSize: 20),
+      child: _ClearCard(
+        child: AnimatedContainer(
+          key: Key('routine-slot-$index'),
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            color: picked
+                ? context.mending.blue.withValues(alpha: 0.45)
+                : flashed
+                ? context.mending.blue.withValues(alpha: 0.35)
+                : context.mending.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: _picking ? Border.all(color: _pickRing, width: 2.5) : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(16),
+            child: Builder(
+              builder: (rowContext) {
+                return InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
+                    if (_picking) {
+                      _togglePlayPick(slot.id);
+                      return;
+                    }
+                    if (_editing) {
+                      _toggleSelected(slot.id);
+                      return;
+                    }
+                    final rowBox = rowContext.findRenderObject() as RenderBox;
+                    final navBox =
+                        Navigator.of(rowContext).context.findRenderObject()
+                            as RenderBox;
+                    final origin = navBox.globalToLocal(
+                      rowBox.localToGlobal(Offset.zero),
+                    );
+                    _openRow(slot.id, origin & rowBox.size);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 10, 20, 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (waiting)
+                          Padding(
+                            key: Key('slot-done-$index'),
+                            padding: const EdgeInsets.only(left: 2, right: 6),
+                            child: const Text(
+                              '⏱️',
+                              style: TextStyle(fontSize: 20),
+                            ),
+                          )
+                        else if (!showSelect)
+                          const _DragGrip(),
+                        if (showSelect)
+                          IconButton(
+                            key: Key('slot-select-$index'),
+                            tooltip: 'Select',
+                            onPressed: () => _picking
+                                ? _togglePlayPick(slot.id)
+                                : _toggleSelected(slot.id),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(28, 28),
+                              maximumSize: const Size(28, 28),
+                              iconSize: 24,
+                            ),
+                            icon: Icon(
+                              (_picking ? _playPick : _selected).contains(
+                                    slot.id,
+                                  )
+                                  ? Icons.check_box
+                                  : Icons.check_box_outline_blank,
+                              size: 24,
+                              color: ink,
+                            ),
                           ),
-                        )
-                      else if (!showSelect)
-                        const _DragGrip(),
-                      if (showSelect)
-                        IconButton(
-                          key: Key('slot-select-$index'),
-                          tooltip: 'Select',
-                          onPressed: () => _picking
-                              ? _togglePlayPick(slot.id)
-                              : _toggleSelected(slot.id),
-                          style: IconButton.styleFrom(
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: EdgeInsets.zero,
-                            minimumSize: const Size(28, 28),
-                            maximumSize: const Size(28, 28),
-                            iconSize: 24,
-                          ),
-                          icon: Icon(
-                            (_picking ? _playPick : _selected).contains(slot.id)
-                                ? Icons.check_box
-                                : Icons.check_box_outline_blank,
-                            size: 24,
-                            color: ink,
+                        const SizedBox(width: 8),
+                        if (slot.isRest)
+                          Icon(
+                            Icons.bedtime_rounded,
+                            color: context.mending.blue,
+                            size: 32,
+                          )
+                        else if (movement != null)
+                          BodyAreaIcon(
+                            area: effectiveArea(
+                              movement,
+                              model.findExercise(movement.id),
+                            ),
+                            size: 40,
+                          )
+                        else
+                          Icon(Icons.accessibility_new, color: ink),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      const SizedBox(width: 8),
-                      if (slot.isRest)
-                        Icon(
-                          Icons.bedtime_rounded,
-                          color: context.mending.blue,
-                          size: 32,
-                        )
-                      else if (movement != null)
-                        BodyAreaIcon(
-                          area: effectiveArea(
-                            movement,
-                            model.findExercise(movement.id),
-                          ),
-                          size: 40,
-                        )
-                      else
-                        Icon(Icons.accessibility_new, color: ink),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          title,
+                        const SizedBox(width: 8),
+                        if (slot.side != null) ...[
+                          _SideBadge(_listSide(slot.side!)),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(
+                          length,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1410,27 +1482,12 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (slot.side != null) ...[
-                        _SideBadge(_listSide(slot.side!)),
-                        const SizedBox(width: 8),
                       ],
-                      Text(
-                        length,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: ink,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -2779,6 +2836,121 @@ class _DragGrip extends StatelessWidget {
         color: context.mending.ink.withValues(alpha: 0.45),
       ),
     );
+  }
+}
+
+const _cardRadius = Radius.circular(16);
+
+/// A row the edit barrier leaves full color and tappable.
+class _ClearCard extends SingleChildRenderObjectWidget {
+  const _ClearCard({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderClearCard();
+}
+
+class _RenderClearCard extends RenderProxyBox {
+  static final Set<_RenderClearCard> active = <_RenderClearCard>{};
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    active.add(this);
+    _RenderEditBarrier.markDirty();
+  }
+
+  @override
+  void detach() {
+    active.remove(this);
+    _RenderEditBarrier.markDirty();
+    super.detach();
+  }
+}
+
+/// Grey over the page while several rows are edited. Card bounds stay clear.
+class _EditBarrier extends StatelessWidget {
+  const _EditBarrier({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.deferToChild,
+      child: const _BarrierFill(),
+    );
+  }
+}
+
+class _BarrierFill extends LeafRenderObjectWidget {
+  const _BarrierFill();
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderEditBarrier();
+}
+
+class _RenderEditBarrier extends RenderBox {
+  static final Set<_RenderEditBarrier> _active = <_RenderEditBarrier>{};
+
+  static void markDirty() {
+    for (final barrier in _active) {
+      if (barrier.attached) barrier.markNeedsPaint();
+    }
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _active.add(this);
+  }
+
+  @override
+  void detach() {
+    _active.remove(this);
+    super.detach();
+  }
+
+  @override
+  void performLayout() {
+    size = constraints.biggest;
+  }
+
+  Rect? _cardRect(_RenderClearCard card) {
+    if (!card.attached || !card.hasSize || card.size.isEmpty) return null;
+    final rect = card.localToGlobal(Offset.zero) & card.size;
+    final hole = globalToLocal(rect.topLeft) & rect.size;
+    if (!hole.overlaps(Offset.zero & size)) return null;
+    return hole;
+  }
+
+  bool _covers(Offset position) {
+    for (final card in _RenderClearCard.active) {
+      final rect = _cardRect(card);
+      if (rect == null) continue;
+      final hole = RRect.fromRectAndRadius(rect, _cardRadius);
+      if (hole.contains(position)) return false;
+    }
+    return true;
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position) || !_covers(position)) return false;
+    result.add(BoxHitTestEntry(this, position));
+    return true;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final path = Path()..addRect(offset & size);
+    for (final card in _RenderClearCard.active) {
+      final rect = _cardRect(card);
+      if (rect == null) continue;
+      path.addRRect(RRect.fromRectAndRadius(rect.shift(offset), _cardRadius));
+    }
+    path.fillType = PathFillType.evenOdd;
+    context.canvas.drawPath(path, Paint()..color = const Color(0x42000000));
   }
 }
 
