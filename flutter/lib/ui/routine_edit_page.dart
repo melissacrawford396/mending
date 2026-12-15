@@ -1698,7 +1698,8 @@ class _SlotSheetState extends State<_SlotSheet> {
                         style: titleStyle,
                       ),
                     ),
-                    if (movement != null)
+                    if (movement != null) ...[
+                      const SizedBox(width: 4),
                       IconButton(
                         key: const Key('slot-info'),
                         tooltip: 'Exercise info',
@@ -1712,6 +1713,7 @@ class _SlotSheetState extends State<_SlotSheet> {
                         ),
                         icon: const Icon(Icons.info_outline, size: 28),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -1764,39 +1766,47 @@ class _SlotSheetState extends State<_SlotSheet> {
           const SizedBox(height: 20),
           Text(lengthLabel, style: lineStyle),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _HoldStep(
-                buttonKey: const Key('slot-duration-remove'),
-                tooltip: 'Less',
-                icon: Icons.remove,
-                onStep: bounds == null || bounds.value <= bounds.min
-                    ? null
-                    : () => _step(-1),
-              ),
-              const SizedBox(width: 16),
-              Flexible(
-                child: GestureDetector(
-                  key: const Key('slot-duration'),
-                  onTap: bounds == null ? null : _typeValue,
-                  child: Text(
-                    lengthValue,
-                    textAlign: TextAlign.center,
-                    style: lineStyle,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final fitted = _stepperSlotWidth(context, lineStyle);
+              final maxSlot = constraints.maxWidth - 128;
+              final width = maxSlot < fitted ? maxSlot : fitted;
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _HoldStep(
+                    buttonKey: const Key('slot-duration-remove'),
+                    tooltip: 'Less',
+                    icon: Icons.remove,
+                    onStep: bounds == null || bounds.value <= bounds.min
+                        ? null
+                        : () => _step(-1),
                   ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              _HoldStep(
-                buttonKey: const Key('slot-duration-add'),
-                tooltip: 'More',
-                icon: Icons.add,
-                onStep: bounds == null || bounds.value >= bounds.max
-                    ? null
-                    : () => _step(1),
-              ),
-            ],
+                  SizedBox(
+                    width: width < 0 ? 0 : width,
+                    child: Center(
+                      child: GestureDetector(
+                        key: const Key('slot-duration'),
+                        onTap: bounds == null ? null : _typeValue,
+                        child: Text(
+                          lengthValue,
+                          textAlign: TextAlign.center,
+                          style: lineStyle,
+                        ),
+                      ),
+                    ),
+                  ),
+                  _HoldStep(
+                    buttonKey: const Key('slot-duration-add'),
+                    tooltip: 'More',
+                    icon: Icons.add,
+                    onStep: bounds == null || bounds.value >= bounds.max
+                        ? null
+                        : () => _step(1),
+                  ),
+                ],
+              );
+            },
           ),
           if (slot != null && !slot.isRest) ...[
             const SizedBox(height: 20),
@@ -1990,6 +2000,19 @@ String _listSide(SlotSide side) => switch (side) {
   SlotSide.right => 'R',
   SlotSide.both => 'Both',
 };
+
+/// Width between the minus and plus buttons. It fits "0 m, 30 s" with 24px
+/// of padding on each side, and stays that size for reps.
+double _stepperSlotWidth(BuildContext context, TextStyle style) {
+  final painter = TextPainter(
+    text: TextSpan(text: '0 m, 30 s', style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final width = painter.width + 48;
+  painter.dispose();
+  return width;
+}
 
 /// "0 m, 45 s" or "1 m, 30 s".
 String _minutesAndSeconds(int seconds) {
