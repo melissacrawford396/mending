@@ -1662,11 +1662,12 @@ class _SlotSheetState extends State<_SlotSheet> {
         : movement?.name ?? 'Exercise';
     final seconds = bounds?.value;
     final counting = movement != null && !timed;
-    final lengthLine = seconds == null
+    final lengthLabel = counting ? 'Reps' : 'Duration';
+    final lengthValue = seconds == null
         ? ''
         : counting
-        ? 'Reps: $seconds reps'
-        : 'Duration: ${_minutesAndSeconds(seconds)}';
+        ? '$seconds'
+        : _minutesAndSeconds(seconds);
     final titleStyle = TextStyle(
       color: ink,
       fontSize: 22,
@@ -1706,20 +1707,6 @@ class _SlotSheetState extends State<_SlotSheet> {
                   icon: const Icon(Icons.info_outline, size: 28),
                 ),
               IconButton(
-                key: const Key('slot-delete'),
-                tooltip: 'Delete',
-                onPressed: widget.onDelete,
-                style: IconButton.styleFrom(
-                  foregroundColor: ink,
-                  side: BorderSide(color: ink.withValues(alpha: 0.45)),
-                  shape: const CircleBorder(),
-                  fixedSize: const Size.square(36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: EdgeInsets.zero,
-                ),
-                icon: const Icon(Icons.delete_outline, size: 20),
-              ),
-              IconButton(
                 key: const Key('slot-close'),
                 tooltip: 'Close',
                 onPressed: () => Navigator.of(context).pop(),
@@ -1735,8 +1722,10 @@ class _SlotSheetState extends State<_SlotSheet> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          _DottedRule(color: ink.withValues(alpha: 0.35)),
           if (movement != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 20),
             Row(
               children: [
                 Text('Type', style: lineStyle),
@@ -1763,12 +1752,8 @@ class _SlotSheetState extends State<_SlotSheet> {
               ],
             ),
           ],
-          const SizedBox(height: 8),
-          GestureDetector(
-            key: const Key('slot-duration'),
-            onTap: bounds == null ? null : _typeValue,
-            child: Text(lengthLine, style: lineStyle),
-          ),
+          const SizedBox(height: 20),
+          Text(lengthLabel, style: lineStyle),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1781,7 +1766,19 @@ class _SlotSheetState extends State<_SlotSheet> {
                     ? null
                     : () => _step(-1),
               ),
-              const SizedBox(width: 48),
+              const SizedBox(width: 16),
+              Flexible(
+                child: GestureDetector(
+                  key: const Key('slot-duration'),
+                  onTap: bounds == null ? null : _typeValue,
+                  child: Text(
+                    lengthValue,
+                    textAlign: TextAlign.center,
+                    style: lineStyle,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
               _HoldStep(
                 buttonKey: const Key('slot-duration-add'),
                 tooltip: 'More',
@@ -1793,9 +1790,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             ],
           ),
           if (slot != null && !slot.isRest) ...[
-            const SizedBox(height: 12),
-            _DottedRule(color: ink),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
             Text('Which Side?', style: lineStyle),
             const SizedBox(height: 8),
             Row(
@@ -1832,9 +1827,22 @@ class _SlotSheetState extends State<_SlotSheet> {
               ],
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           Row(
             children: [
+              IconButton(
+                key: const Key('slot-delete'),
+                tooltip: 'Delete',
+                onPressed: widget.onDelete,
+                style: IconButton.styleFrom(
+                  foregroundColor: ink,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                ),
+                icon: const Icon(Icons.delete_outline, size: 24),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton(
                   key: const Key('slot-cancel'),
@@ -1852,19 +1860,23 @@ class _SlotSheetState extends State<_SlotSheet> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton(
+                child: FilledButton(
                   key: const Key('slot-apply'),
                   onPressed: () {
                     final current = _draft;
                     if (current == null) return;
                     widget.onApply(current);
                   },
-                  style: _outlineStyle(ink).copyWith(
-                    minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: context.mending.blue,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size(0, 40),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
-                    textStyle: const WidgetStatePropertyAll(
-                      TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   child: const Text('Apply'),
@@ -1902,14 +1914,14 @@ class _DottedRulePainter extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..strokeWidth = 1
-      ..strokeCap = StrokeCap.round;
-    const dot = 2.0;
-    const gap = 4.0;
+      ..strokeCap = StrokeCap.butt;
+    const dash = 8.0;
+    const gap = 6.0;
     final y = size.height / 2;
     var x = 0.0;
     while (x < size.width) {
-      canvas.drawLine(Offset(x, y), Offset(x + dot, y), paint);
-      x += dot + gap;
+      canvas.drawLine(Offset(x, y), Offset(x + dash, y), paint);
+      x += dash + gap;
     }
   }
 

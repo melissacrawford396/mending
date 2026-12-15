@@ -441,7 +441,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-type-reps')));
     await tester.pumpAndSettle();
-    expect(find.text('Reps: 10 reps'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('slot-duration')),
+        matching: find.text('10'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const Key('slot-apply')));
     await tester.pumpAndSettle();
