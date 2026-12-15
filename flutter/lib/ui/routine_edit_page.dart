@@ -1687,25 +1687,34 @@ class _SlotSheetState extends State<_SlotSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: titleStyle,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle,
+                      ),
+                    ),
+                    if (movement != null)
+                      IconButton(
+                        key: const Key('slot-info'),
+                        tooltip: 'Exercise info',
+                        onPressed: () => widget.onInfo(movement),
+                        style: IconButton.styleFrom(
+                          foregroundColor: ink,
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.info_outline, size: 28),
+                      ),
+                  ],
                 ),
               ),
-              if (movement != null)
-                IconButton(
-                  key: const Key('slot-info'),
-                  tooltip: 'Exercise info',
-                  onPressed: () => widget.onInfo(movement),
-                  style: IconButton.styleFrom(
-                    foregroundColor: ink,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.info_outline, size: 28),
-                ),
               IconButton(
                 key: const Key('slot-close'),
                 tooltip: 'Close',
@@ -1827,7 +1836,7 @@ class _SlotSheetState extends State<_SlotSheet> {
               ],
             ),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 40),
           Row(
             children: [
               IconButton(
@@ -1982,13 +1991,11 @@ String _listSide(SlotSide side) => switch (side) {
   SlotSide.both => 'Both',
 };
 
-/// "0 mins, 45 secs" or "1 min, 30 secs".
+/// "0 m, 45 s" or "1 m, 30 s".
 String _minutesAndSeconds(int seconds) {
   final minutes = seconds ~/ 60;
   final rest = seconds % 60;
-  final minLabel = minutes == 1 ? '1 min' : '$minutes mins';
-  final secLabel = rest == 1 ? '1 sec' : '$rest secs';
-  return '$minLabel, $secLabel';
+  return '$minutes m, $rest s';
 }
 
 class _DurationTypeButton extends StatelessWidget {
