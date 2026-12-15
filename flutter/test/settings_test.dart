@@ -239,13 +239,8 @@ void main() {
     expect(find.text('Dark mode'), findsOneWidget);
     expect(find.text('Hold alert'), findsOneWidget);
     expect(model.alert, AlertMode.vibrate);
-    final notifications = tester.getTopLeft(
-      find.byKey(const Key('menu-notifications')),
-    );
-    final alertSound = tester.getTopLeft(
-      find.byKey(const Key('menu-alert-sound')),
-    );
-    expect(alertSound.dy, greaterThan(notifications.dy));
+    expect(find.byKey(const Key('menu-notifications')), findsOneWidget);
+    expect(find.byKey(const Key('menu-alert-sound')), findsNothing);
 
     await tester.tap(find.byKey(const Key('vibrate')));
     await tester.pumpAndSettle();
@@ -292,6 +287,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('timer-unavailable')), findsOneWidget);
     expect(find.byKey(const Key('exercise-timer')), findsNothing);
+    expect(find.text('Alert sound'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('notifications-alert-sound'))).dy,
+      lessThan(tester.getTopLeft(find.text('During a workout')).dy),
+    );
+    final during = tester.widget<Text>(find.text('During a workout'));
+    final reminders = tester.widget<Text>(find.text('Reminders'));
+    expect(during.style?.fontSize, reminders.style?.fontSize);
+    expect(during.style?.fontWeight, reminders.style?.fontWeight);
     expect(find.text('During a workout'), findsOneWidget);
     expect(find.text('Reminders'), findsOneWidget);
     expect(
@@ -300,7 +304,7 @@ void main() {
     );
     expect(find.text('Schedule'), findsOneWidget);
     expect(find.text('message'), findsOneWidget);
-    expect(find.text('Default'), findsOneWidget);
+    expect(find.text('Default'), findsNWidgets(2));
     expect(find.text('Custom'), findsOneWidget);
     expect(find.text('Reminder 1'), findsNothing);
     expect(
@@ -324,7 +328,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('reminder-enabled')));
     await tester.tap(find.byKey(const Key('reminder-enabled')));
     await tester.pumpAndSettle();
-    expect(find.text('Default'), findsNothing);
+    expect(find.text('Default'), findsOneWidget);
     expect(find.text('Custom'), findsNothing);
     expect(find.text('Schedule'), findsNothing);
     expect(find.byKey(const Key('reminder-message')), findsNothing);
@@ -518,10 +522,12 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('menu-alert-sound')));
+    await tester.tap(find.byKey(const Key('menu-notifications')));
     await tester.pumpAndSettle();
-    expect(find.text('Alert sound'), findsOneWidget);
-    expect(find.text('Default'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('notifications-alert-sound')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Alert sound'), findsOneWidget);
+    expect(find.byKey(const Key('alert-sound-default')), findsOneWidget);
     await tester.tap(find.byKey(const Key('alert-sound-default')));
     await tester.pump();
     expect(model.alertSound, isEmpty);

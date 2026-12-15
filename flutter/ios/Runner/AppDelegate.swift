@@ -67,7 +67,7 @@ import UserNotifications
         return
       }
       if call.method == "playAlertSound" {
-        AudioServicesPlaySystemSound(1007)
+        AudioServicesPlayAlertSound(1007)
         result(nil)
         return
       }

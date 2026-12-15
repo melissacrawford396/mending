@@ -12,8 +12,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.app.AlarmManager
-import android.media.Ringtone
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.os.PowerManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -42,7 +44,7 @@ private const val extraHoldName = "holdName"
 private const val extraHoldVibrate = "holdVibrate"
 private const val extraHoldSound = "holdSound"
 private const val extraHoldSoundUri = "holdSoundUri"
-private var alertPreview: Ringtone? = null
+private var alertPlayer: MediaPlayer? = null
 
 /// Talks to Flutter. Phones that cannot post a notification report themselves
 /// as unavailable, and every call stays quiet instead of throwing.
@@ -113,8 +115,7 @@ object ExerciseTimerBridge {
                     result.success(null)
                 }
                 "stopAlertSound" -> {
-                    alertPreview?.stop()
-                    alertPreview = null
+                    stopAlertSound()
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -235,15 +236,55 @@ fun listAlertSounds(context: Context): List<Map<String, String>> {
 }
 
 fun playAlertSound(context: Context, uriString: String?) {
-    alertPreview?.stop()
+    stopAlertSound()
     val uri = if (uriString.isNullOrEmpty()) {
         RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
     } else {
         Uri.parse(uriString)
+    } ?: return
+    val appContext = context.applicationContext
+    val player = MediaPlayer()
+    try {
+        player.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
+        player.setDataSource(appContext, uri)
+        player.setWakeMode(appContext, PowerManager.PARTIAL_WAKE_LOCK)
+        player.setOnCompletionListener {
+            if (alertPlayer === it) alertPlayer = null
+            it.release()
+        }
+        player.setOnErrorListener { failed, _, _ ->
+            if (alertPlayer === failed) {
+                alertPlayer = null
+                failed.release()
+            }
+            true
+        }
+        player.prepare()
+        player.start()
+        alertPlayer = player
+    } catch (_: Exception) {
+        player.setOnCompletionListener(null)
+        player.setOnErrorListener(null)
+        player.release()
     }
-    val tone = RingtoneManager.getRingtone(context, uri) ?: return
-    alertPreview = tone
-    tone.play()
+}
+
+fun stopAlertSound() {
+    val player = alertPlayer
+    alertPlayer = null
+    if (player == null) return
+    player.setOnCompletionListener(null)
+    player.setOnErrorListener(null)
+    try {
+        player.stop()
+    } catch (_: Exception) {
+    }
+    player.release()
 }
 
 fun notificationsAllowed(context: Context): Boolean {

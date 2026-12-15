@@ -4,7 +4,6 @@ import '../domain/data_export.dart';
 import '../domain/text_size.dart';
 import '../state/mending_scope.dart';
 import 'alert_mark.dart';
-import 'alert_sound_page.dart';
 import 'animation_page.dart';
 import 'disclaimer_page.dart';
 import 'login_page.dart';
@@ -212,28 +211,6 @@ class _AppMenuState extends State<_AppMenu> {
                         navigator.push(
                           MaterialPageRoute<void>(
                             builder: (_) => const NotificationsPage(),
-                          ),
-                        );
-                      },
-                    ),
-                    ListTile(
-                      key: const Key('menu-alert-sound'),
-                      contentPadding: const EdgeInsets.only(
-                        left: 32,
-                        right: 16,
-                      ),
-                      title: Text('Alert sound', style: TextStyle(color: ink)),
-                      subtitle: Text(
-                        model.alertSoundTitle,
-                        style: TextStyle(color: ink.withValues(alpha: 0.72)),
-                      ),
-                      trailing: Icon(Icons.chevron_right, color: ink),
-                      onTap: () {
-                        final navigator = Navigator.of(context);
-                        widget.onClose();
-                        navigator.push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AlertSoundPage(),
                           ),
                         );
                       },
