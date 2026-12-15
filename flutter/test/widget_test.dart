@@ -1266,6 +1266,14 @@ void main() {
       find.byKey(Key('routine-check-${madeRoutines(model).single.id}')),
       findsOneWidget,
     );
+    expect(
+      tester
+          .widget<Icon>(
+            find.byKey(Key('routine-check-${madeRoutines(model).single.id}')),
+          )
+          .size,
+      32,
+    );
     expect(madeRoutines(model).single.playedAt, isNotEmpty);
     await tester.pump(const Duration(milliseconds: 1500));
 
@@ -1281,6 +1289,80 @@ void main() {
     expect(find.textContaining('Ready in'), findsOneWidget);
     expect(time.top, greaterThan(marks.bottom));
     expect(time.left, greaterThan(tile.left));
+  });
+
+  testWidgets('a routine opened from Waiting returns to Waiting', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+
+    final name = madeRoutines(model).single.name;
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Back to list'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 4500));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('home-list')),
+        matching: find.text(name),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('$name done'), findsOneWidget);
+
+    await tester.tap(find.text('Back to list'));
+    await tester.pump();
+
+    void expectStaysWaiting() {
+      expect(find.text('Move to waiting'), findsNothing);
+      final waiting = find.descendant(
+        of: find.byKey(const Key('home-list')),
+        matching: find.text('Waiting'),
+      );
+      final row = find.descendant(
+        of: find.byKey(const Key('home-list')),
+        matching: find.text(name),
+      );
+      expect(waiting, findsOneWidget);
+      expect(row, findsOneWidget);
+      expect(
+        tester.getTopLeft(row).dy,
+        greaterThan(tester.getTopLeft(waiting).dy),
+      );
+    }
+
+    await tester.pump(const Duration(milliseconds: 400));
+    expectStaysWaiting();
+    await tester.pump(const Duration(milliseconds: 500));
+    expectStaysWaiting();
+    await tester.pump(const Duration(milliseconds: 800));
+    expectStaysWaiting();
+    final id = madeRoutines(model).single.id;
+    expect(tester.widget<Icon>(find.byKey(Key('routine-check-$id'))).size, 32);
+    await tester.pump(const Duration(milliseconds: 1200));
+    expectStaysWaiting();
+    expect(tester.widget<Icon>(find.byKey(Key('routine-check-$id'))).size, 32);
   });
 
   testWidgets('a rest duration changes in the row menu and undo puts it back', (

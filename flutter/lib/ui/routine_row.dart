@@ -37,7 +37,7 @@ class RoutineRow extends StatelessWidget {
               Icons.check_rounded,
               key: Key('routine-check-${routine.id}'),
               color: done,
-              size: 22,
+              size: 32,
             ),
             const SizedBox(width: 8),
           ],
