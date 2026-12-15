@@ -282,6 +282,56 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     if (mounted) _flash([for (final copy in copies) copy.id]);
   }
 
+  bool _countsReps(RoutineSlot slot) {
+    if (slot.isRest || slot.movementId == null) return false;
+    final model = MendingScope.of(context);
+    final movement = model.catalog.find(slot.movementId!);
+    if (movement == null) return false;
+    final timed =
+        slot.timed ?? effectiveTimed(movement, model.findExercise(movement.id));
+    return !timed;
+  }
+
+  RoutineSlot _withLength(RoutineSlot slot, int value) {
+    final bounds = _bounds(slot);
+    if (bounds == null) return slot;
+    final next = value.clamp(bounds.min, bounds.max);
+    if (slot.isRest) return slot.copyWith(seconds: next);
+    return slot.copyWith(count: next);
+  }
+
+  Future<void> _editSelected() async {
+    final routine = MendingScope.of(context).findRoutine(widget.routineId);
+    if (routine == null || _selected.isEmpty) return;
+    RoutineSlot? first;
+    var reps = true;
+    for (final slot in routine.slots) {
+      if (!_selected.contains(slot.id)) continue;
+      first ??= slot;
+      if (!_countsReps(slot)) reps = false;
+    }
+    if (first == null) return;
+    final bounds = _bounds(first);
+    if (bounds == null) return;
+    final chosen = await showDialog<int>(
+      context: context,
+      builder: (_) => _SelectionLengthDialog(
+        reps: reps,
+        initial: bounds.value,
+        min: bounds.min,
+        max: bounds.max,
+        step: bounds.step,
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final current = MendingScope.of(context).findRoutine(widget.routineId);
+    if (current == null) return;
+    await _commit([
+      for (final slot in current.slots)
+        if (_selected.contains(slot.id)) _withLength(slot, chosen) else slot,
+    ]);
+  }
+
   _SlotBounds? _bounds(RoutineSlot slot) {
     final model = MendingScope.of(context);
     if (slot.isRest) {
@@ -683,7 +733,9 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     final canDown = picked.isNotEmpty && picked.last < routine.slots.length - 1;
     final hasSelection = picked.isNotEmpty;
     final floatingChip = !_editing && !_picking;
-    final listBottom = floatingChip
+    final listBottom = _editing
+        ? MediaQuery.paddingOf(context).bottom + 160
+        : floatingChip
         ? MediaQuery.paddingOf(context).bottom + 80
         : 24.0;
     return PopScope(
@@ -691,7 +743,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         if (didPop) unawaited(_rename());
       },
       child: Scaffold(
-        extendBody: floatingChip,
+        extendBody: floatingChip || _editing,
         body: CustomScrollView(
           key: const Key('routine-edit-list'),
           slivers: [
@@ -877,32 +929,58 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
             ),
           ],
         ),
-        bottomNavigationBar: Material(
-          type: floatingChip ? MaterialType.transparency : MaterialType.canvas,
-          elevation: 0,
-          color: floatingChip ? Colors.transparent : context.mending.surface,
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-              child: _bottomActions(
-                ink: ink,
-                hasSelection: hasSelection,
-                canUp: canUp,
-                canDown: canDown,
+        bottomNavigationBar: _editing
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Center(
+                      child: _EditChip(
+                        buttonKey: const Key('edit-multiple-close'),
+                        label: 'Close',
+                        ink: ink,
+                        onPressed: _closeEditing,
+                      ),
+                    ),
+                  ),
+                  Material(
+                    color: context.mending.surface,
+                    elevation: 0,
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                        child: _selectionTools(
+                          hasSelection: hasSelection,
+                          canUp: canUp,
+                          canDown: canDown,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Material(
+                type: floatingChip
+                    ? MaterialType.transparency
+                    : MaterialType.canvas,
+                elevation: 0,
+                color: floatingChip
+                    ? Colors.transparent
+                    : context.mending.surface,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+                    child: _bottomActions(ink: ink),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
 
-  Widget _bottomActions({
-    required Color ink,
-    required bool hasSelection,
-    required bool canUp,
-    required bool canDown,
-  }) {
+  Widget _bottomActions({required Color ink}) {
     if (_picking) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -924,113 +1002,110 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         ],
       );
     }
-    if (!_editing) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          _EditChip(
-            buttonKey: const Key('edit-multiple'),
-            label: 'Edit Multiple',
-            ink: ink,
-            onPressed: () => setState(() => _editing = true),
-          ),
-        ],
-      );
-    }
-    final scale = MediaQuery.textScalerOf(context).scale(1);
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              const gapSum = 6.0 + 16 + 6 + 16 + 20;
-              final fitted = (constraints.maxWidth - gapSum) / 6;
-              var edge = 48 * scale;
-              if (fitted.isFinite && edge > fitted) edge = fitted;
-              if (edge < 24) edge = 24;
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _CircleButton(
-                    buttonKey: const Key('selection-undo'),
-                    tooltip: 'Undo',
-                    icon: Icons.undo,
-                    size: edge,
-                    onPressed: _undo.isEmpty ? null : _undoEdit,
-                  ),
-                  const SizedBox(width: 6),
-                  _CircleButton(
-                    buttonKey: const Key('selection-redo'),
-                    tooltip: 'Redo',
-                    icon: Icons.redo,
-                    size: edge,
-                    onPressed: _redo.isEmpty ? null : _redoEdit,
-                  ),
-                  const SizedBox(width: 16),
-                  _CircleButton(
-                    buttonKey: const Key('selection-up'),
-                    tooltip: hasSelection
-                        ? 'Move up'
-                        : 'Tap the box on a row first.',
-                    icon: Icons.arrow_upward,
-                    size: edge,
-                    tapShowsTooltip: !hasSelection,
-                    onPressed: !hasSelection
-                        ? () {}
-                        : canUp
-                        ? () => _nudge(-1)
-                        : null,
-                  ),
-                  const SizedBox(width: 6),
-                  _CircleButton(
-                    buttonKey: const Key('selection-down'),
-                    tooltip: hasSelection
-                        ? 'Move down'
-                        : 'Tap the box on a row first.',
-                    icon: Icons.arrow_downward,
-                    size: edge,
-                    tapShowsTooltip: !hasSelection,
-                    onPressed: !hasSelection
-                        ? () {}
-                        : canDown
-                        ? () => _nudge(1)
-                        : null,
-                  ),
-                  const SizedBox(width: 16),
-                  _CircleButton(
-                    buttonKey: const Key('selection-delete'),
-                    tooltip: hasSelection
-                        ? 'Delete'
-                        : 'Tap the box on a row first.',
-                    icon: Icons.delete_outline,
-                    size: edge,
-                    tapShowsTooltip: !hasSelection,
-                    onPressed: !hasSelection ? () {} : _deleteSelected,
-                  ),
-                  const SizedBox(width: 20),
-                  _CircleButton(
-                    buttonKey: const Key('selection-copy'),
-                    tooltip: hasSelection
-                        ? 'Copy'
-                        : 'Tap the box on a row first.',
-                    icon: Icons.copy_outlined,
-                    size: edge,
-                    tapShowsTooltip: !hasSelection,
-                    onPressed: !hasSelection ? () {} : _copySelected,
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-        const SizedBox(width: 8),
         _EditChip(
-          buttonKey: const Key('edit-multiple-close'),
-          label: 'Close',
+          buttonKey: const Key('edit-multiple'),
+          label: 'Edit Multiple',
           ink: ink,
-          onPressed: _closeEditing,
+          onPressed: () => setState(() => _editing = true),
         ),
       ],
+    );
+  }
+
+  Widget _selectionTools({
+    required bool hasSelection,
+    required bool canUp,
+    required bool canDown,
+  }) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gapSum = 6.0 + 16 + 6 + 16 + 20 + 20;
+        final fitted = (constraints.maxWidth - gapSum) / 7;
+        var edge = 48 * scale;
+        if (fitted.isFinite && edge > fitted) edge = fitted;
+        if (edge < 24) edge = 24;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _CircleButton(
+              buttonKey: const Key('selection-undo'),
+              tooltip: 'Undo',
+              icon: Icons.undo,
+              size: edge,
+              onPressed: _undo.isEmpty ? null : _undoEdit,
+            ),
+            const SizedBox(width: 6),
+            _CircleButton(
+              buttonKey: const Key('selection-redo'),
+              tooltip: 'Redo',
+              icon: Icons.redo,
+              size: edge,
+              onPressed: _redo.isEmpty ? null : _redoEdit,
+            ),
+            const SizedBox(width: 16),
+            _CircleButton(
+              buttonKey: const Key('selection-up'),
+              tooltip: hasSelection ? 'Move up' : 'Tap the box on a row first.',
+              icon: Icons.arrow_upward,
+              size: edge,
+              tapShowsTooltip: !hasSelection,
+              onPressed: !hasSelection
+                  ? () {}
+                  : canUp
+                  ? () => _nudge(-1)
+                  : null,
+            ),
+            const SizedBox(width: 6),
+            _CircleButton(
+              buttonKey: const Key('selection-down'),
+              tooltip: hasSelection
+                  ? 'Move down'
+                  : 'Tap the box on a row first.',
+              icon: Icons.arrow_downward,
+              size: edge,
+              tapShowsTooltip: !hasSelection,
+              onPressed: !hasSelection
+                  ? () {}
+                  : canDown
+                  ? () => _nudge(1)
+                  : null,
+            ),
+            const SizedBox(width: 16),
+            _CircleButton(
+              buttonKey: const Key('selection-delete'),
+              tooltip: hasSelection ? 'Delete' : 'Tap the box on a row first.',
+              icon: Icons.delete_outline,
+              size: edge,
+              tapShowsTooltip: !hasSelection,
+              onPressed: !hasSelection ? () {} : _deleteSelected,
+            ),
+            const SizedBox(width: 20),
+            _CircleButton(
+              buttonKey: const Key('selection-copy'),
+              tooltip: hasSelection ? 'Copy' : 'Tap the box on a row first.',
+              icon: Icons.copy_outlined,
+              size: edge,
+              tapShowsTooltip: !hasSelection,
+              onPressed: !hasSelection ? () {} : _copySelected,
+            ),
+            const SizedBox(width: 20),
+            _CircleButton(
+              buttonKey: const Key('selection-edit'),
+              tooltip: hasSelection ? 'Edit' : 'Tap the box on a row first.',
+              icon: Icons.edit_outlined,
+              size: edge,
+              tapShowsTooltip: !hasSelection,
+              onPressed: !hasSelection
+                  ? () {}
+                  : () => unawaited(_editSelected()),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1181,6 +1256,10 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                 onTap: () {
                   if (_picking) {
                     _togglePlayPick(slot.id);
+                    return;
+                  }
+                  if (_editing) {
+                    _toggleSelected(slot.id);
                     return;
                   }
                   final rowBox = rowContext.findRenderObject() as RenderBox;
@@ -2012,6 +2091,144 @@ double _stepperSlotWidth(BuildContext context, TextStyle style) {
   final width = painter.width + 48;
   painter.dispose();
   return width;
+}
+
+/// One length for every selected row. Reps stay a count. Time is minutes and seconds.
+class _SelectionLengthDialog extends StatefulWidget {
+  const _SelectionLengthDialog({
+    required this.reps,
+    required this.initial,
+    required this.min,
+    required this.max,
+    required this.step,
+  });
+
+  final bool reps;
+  final int initial;
+  final int min;
+  final int max;
+  final int step;
+
+  @override
+  State<_SelectionLengthDialog> createState() => _SelectionLengthDialogState();
+}
+
+class _SelectionLengthDialogState extends State<_SelectionLengthDialog> {
+  late int _value;
+
+  @override
+  void initState() {
+    super.initState();
+    _value = widget.initial;
+  }
+
+  void _move(int direction) {
+    final next = (_value + direction * widget.step).clamp(
+      widget.min,
+      widget.max,
+    );
+    if (next == _value) return;
+    setState(() => _value = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    final lineStyle = TextStyle(
+      color: ink,
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+    );
+    final shown = widget.reps ? '$_value' : _minutesAndSeconds(_value);
+    return Dialog(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.reps ? 'Reps' : 'Duration', style: lineStyle),
+            const SizedBox(height: 8),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final slot = _stepperSlotWidth(context, lineStyle);
+                final maxSlot = constraints.maxWidth - 128;
+                final width = maxSlot < slot ? maxSlot : slot;
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _HoldStep(
+                      buttonKey: const Key('selection-duration-remove'),
+                      tooltip: 'Less',
+                      icon: Icons.remove,
+                      onStep: _value <= widget.min ? null : () => _move(-1),
+                    ),
+                    SizedBox(
+                      width: width < 0 ? 0 : width,
+                      child: Center(
+                        child: Text(
+                          shown,
+                          key: const Key('selection-duration'),
+                          textAlign: TextAlign.center,
+                          style: lineStyle,
+                        ),
+                      ),
+                    ),
+                    _HoldStep(
+                      buttonKey: const Key('selection-duration-add'),
+                      tooltip: 'More',
+                      icon: Icons.add,
+                      onStep: _value >= widget.max ? null : () => _move(1),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('selection-duration-cancel'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: _outlineStyle(ink).copyWith(
+                      minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      textStyle: const WidgetStatePropertyAll(
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('selection-duration-apply'),
+                    onPressed: () => Navigator.of(context).pop(_value),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: context.mending.blue,
+                      foregroundColor: Colors.white,
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      textStyle: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: const Text('Apply'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// "0 m, 45 s" or "1 m, 30 s".
