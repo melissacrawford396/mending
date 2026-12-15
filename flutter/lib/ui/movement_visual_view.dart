@@ -451,12 +451,20 @@ class MovementThumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final thumbnail = visual.thumbnail;
     final local = visual.localThumbnail;
-    final fallback = ColoredBox(
-      color: const Color(0xFFE7ECF5),
+    final colors = context.mending;
+    final fallback = DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.isDark ? colors.surface : const Color(0xFFE7ECF5),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: colors.ink.withValues(alpha: 0.45),
+          strokeAlign: BorderSide.strokeAlignInside,
+        ),
+      ),
       child: Center(
         child: Icon(
           Icons.accessibility_new_rounded,
-          color: context.mending.ink,
+          color: colors.ink,
         ),
       ),
     );

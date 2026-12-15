@@ -1234,7 +1234,10 @@ class _StepMark extends StatelessWidget {
     );
     final picture = switch (place) {
       _Mark.done => ColorFiltered(
-        colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn),
+        colorFilter: ColorFilter.mode(
+          context.mending.isDark ? ink : Colors.black,
+          BlendMode.srcIn,
+        ),
         child: icon,
       ),
       _Mark.ahead => ColorFiltered(

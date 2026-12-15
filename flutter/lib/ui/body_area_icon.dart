@@ -40,6 +40,7 @@ class BodyAreaIcon extends StatelessWidget {
         width: edge,
         height: edge,
         semanticsLabel: area.label,
+        colorFilter: ColorFilter.mode(context.mending.ink, BlendMode.srcIn),
       );
     }
 
