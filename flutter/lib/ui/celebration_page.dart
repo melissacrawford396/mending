@@ -7,7 +7,7 @@ import '../domain/effective.dart';
 import '../state/mending_scope.dart';
 import 'theme.dart';
 
-/// A short "you did it" after a session. It returns after five seconds,
+/// A short "you did it" after a session. It returns after four seconds,
 /// or sooner from Back to list.
 class CelebrationPage extends StatefulWidget {
   const CelebrationPage({
@@ -42,7 +42,7 @@ class _CelebrationPageState extends State<CelebrationPage>
   )..forward();
   late final _return = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 5),
+    duration: const Duration(seconds: 4),
   )..forward();
   var _left = false;
 

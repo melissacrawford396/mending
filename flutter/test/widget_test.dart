@@ -161,7 +161,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Arch roll done'), findsOneWidget);
 
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 3900));
+    expect(find.text('Arch roll done'), findsOneWidget);
+    expect(find.text('Back to list'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Arch roll done'), findsNothing);
     expect(find.text('Back to list'), findsNothing);
