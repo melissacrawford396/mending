@@ -4,7 +4,7 @@ import 'package:mending/data/catalog.dart';
 import 'package:mending/data/store.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/completion.dart';
-import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/profile.dart';
 import 'package:mending/domain/review_prompt.dart';
 import 'package:mending/domain/routine.dart';
 import 'package:mending/domain/sensation.dart';
@@ -21,7 +21,7 @@ void main() {
 
   Completion session(String movementId, DateTime at) {
     return Completion(
-      user: currentUser,
+      user: melissaProfileId,
       movementId: movementId,
       completedAt: at,
       sets: 1,
@@ -59,6 +59,25 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
+
+  testWidgets('the day clock follows the 24-hour switch', (tester) async {
+    final model = await start(
+      tester,
+      logged([session('toe-flex', DateTime(2026, 11, 25, 15, 4))]),
+    );
+    await openHistory(tester);
+    await tester.tap(find.byKey(const ValueKey('history-day-2026-11-25')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('history-expand-toe-flex')));
+    await tester.pump();
+    expect(find.text('15:04'), findsOneWidget);
+
+    await model.setUse24Hour(false);
+    await tester.pump();
+    expect(find.text('3:04 PM'), findsOneWidget);
+    expect(find.text('15:04'), findsNothing);
+  });
 
   testWidgets('one circle opens the editor and delete asks first', (
     tester,
@@ -360,7 +379,7 @@ void main() {
   ) async {
     Completion sided(SlotSide? side, int hour) {
       return Completion(
-        user: currentUser,
+        user: melissaProfileId,
         movementId: 'toe-flex',
         completedAt: DateTime(2026, 11, 25, hour),
         sets: 1,

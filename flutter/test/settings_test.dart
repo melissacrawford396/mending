@@ -7,6 +7,7 @@ import 'package:mending/domain/data_export.dart';
 import 'package:mending/domain/tab_icon_size.dart';
 import 'package:mending/domain/text_size.dart';
 import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/profile.dart';
 import 'package:mending/domain/routine.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
@@ -38,21 +39,21 @@ void main() {
           exercises: const [],
           completions: [
             Completion(
-              user: currentUser,
+              user: melissaProfileId,
               movementId: 'arch-roll',
               completedAt: DateTime(2026, 11, 1, 8),
               sets: 1,
               reps: 10,
             ),
             Completion(
-              user: currentUser,
+              user: melissaProfileId,
               movementId: 'arch-roll',
               completedAt: DateTime(2026, 11, 1, 21),
               sets: 1,
               reps: 8,
             ),
             Completion(
-              user: currentUser,
+              user: melissaProfileId,
               movementId: 'toe-flex',
               completedAt: DateTime(2026, 11, 2, 18, 30),
               sets: 2,
@@ -73,7 +74,7 @@ void main() {
     final json = dataExportJson(
       exercises: const [
         MyExercise(
-          user: currentUser,
+          user: melissaProfileId,
           movementId: 'arch-roll',
           setsOverride: 3,
           repsOverride: 12,
@@ -83,7 +84,7 @@ void main() {
       ],
       completions: [
         Completion(
-          user: currentUser,
+          user: melissaProfileId,
           movementId: 'arch-roll',
           completedAt: DateTime.utc(2026, 11, 2, 18, 30),
           sets: 2,
@@ -198,7 +199,7 @@ void main() {
           initialized: true,
           exercises: const [
             MyExercise(
-              user: currentUser,
+              user: melissaProfileId,
               movementId: 'arch-roll',
               setsOverride: 3,
               repsOverride: 12,
@@ -208,14 +209,14 @@ void main() {
           ],
           completions: [
             Completion(
-              user: currentUser,
+              user: melissaProfileId,
               movementId: 'arch-roll',
               completedAt: DateTime(2026, 11, 1, 8),
               sets: 1,
               reps: 10,
             ),
             Completion(
-              user: currentUser,
+              user: melissaProfileId,
               movementId: 'arch-roll',
               completedAt: DateTime(2026, 11, 2, 18, 30),
               sets: 1,
@@ -540,11 +541,11 @@ void main() {
       'completions': [],
       'reviews': [],
     });
-    expect(data.profiles.single.id, currentUser);
+    expect(data.profiles.single.id, melissaProfileId);
     expect(data.profiles.single.name, 'Melissa');
-    expect(data.activeProfileId, currentUser);
+    expect(data.activeProfileId, melissaProfileId);
     final routine = Routine.fromJson({'id': 'old', 'name': 'Old', 'slots': []});
-    expect(routine.profileId, currentUser);
+    expect(routine.profileId, melissaProfileId);
   });
 
   testWidgets('a second profile keeps its own starters', (tester) async {
@@ -557,7 +558,7 @@ void main() {
           exercises: const [],
           completions: [
             Completion(
-              user: currentUser,
+              user: melissaProfileId,
               movementId: 'arch-roll',
               completedAt: DateTime(2026, 11, 2, 8),
               sets: 1,
@@ -567,7 +568,7 @@ void main() {
           reviews: const [],
           skippedReviewSession: null,
           routines: const [
-            Routine(id: 'morning', name: 'Morning', profileId: currentUser),
+            Routine(id: 'morning', name: 'Morning', profileId: melissaProfileId),
           ],
         ),
       ),
@@ -651,7 +652,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('menu-profile')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('profile-$currentUser')));
+    await tester.tap(find.byKey(const Key('profile-$melissaProfileId')));
     await tester.pumpAndSettle();
     expect(find.text('1 day'), findsOneWidget);
     expect(model.ownRoutines.single.name, 'Morning');

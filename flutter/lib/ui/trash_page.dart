@@ -36,7 +36,7 @@ class _TrashPageState extends State<TrashPage> {
                 model.catalog.find(row.completion.movementId)?.name ??
                 row.completion.movementId,
             subtitle:
-                '${shortDate(row.completion.completedAt)} · ${setsRepsLabel(row.completion.setReps, seconds: _loggedSeconds(model, row.completion.movementId))}',
+                '${shortDate(row.completion.completedAt, use24Hour: model.use24Hour)} · ${setsRepsLabel(row.completion.setReps, seconds: _loggedSeconds(model, row.completion.movementId))}',
             onRestore: () {
               model.restoreCompletion(row.completion.id);
               showNote(

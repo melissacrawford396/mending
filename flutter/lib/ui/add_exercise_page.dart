@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../data/custom_catalog.dart';
 import '../domain/body_area.dart';
+import '../domain/media_kind.dart';
 import '../domain/effective.dart';
 import '../domain/movement_id.dart';
 import '../domain/movement_type.dart';
@@ -10,27 +10,24 @@ import '../state/mending_scope.dart';
 import 'movement_visual_view.dart';
 import 'theme.dart';
 
-/// A photo or video chosen for a new exercise. [kind] is `image` or `video`.
+/// A photo or video chosen for a new exercise.
 class PickedMedia {
   const PickedMedia({required this.path, required this.kind});
 
   final String path;
-  final String kind;
+  final MediaKind kind;
 }
 
-typedef PickExerciseMedia = Future<PickedMedia?> Function(String kind);
+typedef PickExerciseMedia = Future<PickedMedia?> Function(MediaKind kind);
 
 /// Opens the photo library. Tests replace [pickExerciseMedia].
-Future<PickedMedia?> pickLibraryMedia(String kind) async {
+Future<PickedMedia?> pickLibraryMedia(MediaKind kind) async {
   final picker = ImagePicker();
-  final file = kind == mediaKindVideo
+  final file = kind == MediaKind.video
       ? await picker.pickVideo(source: ImageSource.gallery)
       : await picker.pickImage(source: ImageSource.gallery);
   if (file == null) return null;
-  return PickedMedia(
-    path: file.path,
-    kind: kind == mediaKindVideo ? mediaKindVideo : mediaKindImage,
-  );
+  return PickedMedia(path: file.path, kind: kind);
 }
 
 PickExerciseMedia pickExerciseMedia = pickLibraryMedia;
@@ -50,7 +47,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
   var _reps = 30;
   var _rest = 30;
   var _timed = true;
-  var _cooldown = const Frequency();
+  var _frequency = const Frequency();
   PickedMedia? _media;
   String? _nameError;
   String? _descriptionError;
@@ -75,7 +72,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
     });
   }
 
-  Future<void> _pick(String kind) async {
+  Future<void> _pick(MediaKind kind) async {
     final picked = await pickExerciseMedia(kind);
     if (!mounted || picked == null) return;
     setState(() => _media = picked);
@@ -107,8 +104,8 @@ class _AddExercisePageState extends State<AddExercisePage> {
       area: _area,
       defaultSets: _sets,
       defaultReps: _reps,
-      defaultFrequency: _cooldown.days,
-      defaultPerDay: _cooldown.perDay,
+      defaultFrequency: _frequency.days,
+      defaultPerDay: _frequency.perDay,
       defaultRestSeconds: _rest,
       timed: _timed,
       description: description,
@@ -231,12 +228,12 @@ class _AddExercisePageState extends State<AddExercisePage> {
           ),
           _Stepper(
             label: 'Frequency',
-            value: _cooldown.frequency,
-            canRemove: _cooldown.step > 0,
-            canAdd: _cooldown.step < Frequency.lastStep,
+            value: _frequency.frequency,
+            canRemove: _frequency.step > 0,
+            canAdd: _frequency.step < Frequency.lastStep,
             addKey: const Key('new-cooldown-add'),
             onChanged: (delta) => setState(
-              () => _cooldown = Frequency.atStep(_cooldown.step + delta),
+              () => _frequency = Frequency.atStep(_frequency.step + delta),
             ),
           ),
           const SizedBox(height: 12),
@@ -245,7 +242,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('add-exercise-photo'),
-                  onPressed: () => _pick(mediaKindImage),
+                  onPressed: () => _pick(MediaKind.image),
                   icon: const Icon(Icons.photo_outlined),
                   label: const Text('Photo'),
                 ),
@@ -254,7 +251,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('add-exercise-video'),
-                  onPressed: () => _pick(mediaKindVideo),
+                  onPressed: () => _pick(MediaKind.video),
                   icon: const Icon(Icons.videocam_outlined),
                   label: const Text('Video'),
                 ),
@@ -269,7 +266,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
                 height: 160,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: media.kind == mediaKindImage
+                  child: media.kind == MediaKind.image
                       ? buildLocalStill(
                           media.path,
                           const ColoredBox(color: Color(0xFFE7ECF5)),

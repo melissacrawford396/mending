@@ -9,6 +9,7 @@ import 'disclaimer_page.dart';
 import 'notifications_page.dart';
 import 'profile_page.dart';
 import 'share_export.dart';
+import 'outline_controls.dart';
 import 'theme.dart';
 import 'trash_page.dart';
 
@@ -150,38 +151,26 @@ class _AppMenuState extends State<_AppMenu> {
                               ],
                             ),
                           ),
-                          IconButton(
-                            key: const Key('text-size-smaller'),
+                          CircleIconButton(
+                            buttonKey: const Key('text-size-smaller'),
                             tooltip: 'Smaller text',
+                            icon: Icons.remove,
+                            plain: true,
+                            foreground: ink,
                             onPressed: model.textSize <= 0
                                 ? null
                                 : () => model.setTextSize(model.textSize - 1),
-                            icon: const Icon(Icons.remove),
-                            style: IconButton.styleFrom(
-                              foregroundColor: ink,
-                              side: BorderSide(
-                                color: ink.withValues(alpha: 0.45),
-                              ),
-                              shape: const CircleBorder(),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
                           ),
-                          IconButton(
-                            key: const Key('text-size-larger'),
+                          CircleIconButton(
+                            buttonKey: const Key('text-size-larger'),
                             tooltip: 'Larger text',
+                            icon: Icons.add,
+                            plain: true,
+                            foreground: ink,
                             onPressed:
                                 model.textSize >= textSizeScales.length - 1
                                 ? null
                                 : () => model.setTextSize(model.textSize + 1),
-                            icon: const Icon(Icons.add),
-                            style: IconButton.styleFrom(
-                              foregroundColor: ink,
-                              side: BorderSide(
-                                color: ink.withValues(alpha: 0.45),
-                              ),
-                              shape: const CircleBorder(),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
                           ),
                         ],
                       ),

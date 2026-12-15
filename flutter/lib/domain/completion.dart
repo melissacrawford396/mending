@@ -1,5 +1,5 @@
 import 'effective.dart';
-import 'my_exercise.dart';
+import 'profile.dart';
 import 'routine.dart';
 
 var _nextCompletion = 0;
@@ -86,7 +86,7 @@ class Completion {
     ];
     return Completion(
       id: json['id'] as String? ?? '',
-      user: json['user'] as String? ?? currentUser,
+      user: json['user'] as String? ?? melissaProfileId,
       movementId: json['movementId'] as String,
       completedAt: DateTime.parse(json['completedAt'] as String),
       sets: sets,

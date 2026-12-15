@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../data/buzz.dart';
 import '../data/catalog.dart';
 import '../data/custom_catalog.dart';
 import '../data/exercise_timer.dart';
@@ -9,7 +10,9 @@ import '../domain/alert_mode.dart';
 import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
+import '../domain/media_kind.dart';
 import '../domain/effective.dart';
+import '../domain/exercise_timer.dart';
 import '../domain/exercise_bundle.dart';
 import '../domain/movement_type.dart';
 import '../domain/my_exercise.dart';
@@ -73,6 +76,15 @@ class AppModel extends ChangeNotifier {
   String? justCompletedId;
 
   Future<void> load() async {
+    final data = await _loadSaved();
+    await _repairLog(data);
+    await _mergeCatalog();
+    notifyListeners();
+    await _armReminders();
+  }
+
+  /// Copies the saved phone settings, profiles, and exercises.
+  Future<StoreData> _loadSaved() async {
     final data = await store.load();
     if (!data.initialized) {
       exercises = seedExercises(catalog);
@@ -82,15 +94,6 @@ class AppModel extends ChangeNotifier {
     } else {
       exercises = data.exercises;
     }
-    final completions = _withIds(data.completions);
-    final deleted = keptDeleted([
-      for (final row in data.deleted)
-        DeletedCompletion(
-          completion: _withId(row.completion),
-          deletedAt: row.deletedAt,
-        ),
-    ], now());
-    final reviews = List.of(data.reviews);
     skippedReviewSession = data.skippedReviewSession;
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
@@ -109,6 +112,21 @@ class AppModel extends ChangeNotifier {
     hold = data.hold;
     reminders = data.reminders;
     reminderPrompted = data.reminderPrompted;
+    if (data.initialized) routines = data.routines;
+    return data;
+  }
+
+  /// Fills missing completion ids and drops trash that is past its week.
+  Future<void> _repairLog(StoreData data) async {
+    final completions = _withIds(data.completions);
+    final deleted = keptDeleted([
+      for (final row in data.deleted)
+        DeletedCompletion(
+          completion: _withId(row.completion),
+          deletedAt: row.deletedAt,
+        ),
+    ], now());
+    final reviews = List.of(data.reviews);
     final missingId =
         data.completions.any((row) => row.id.isEmpty) ||
         data.deleted.any((row) => row.completion.id.isEmpty);
@@ -116,7 +134,6 @@ class AppModel extends ChangeNotifier {
     this.completions = completions;
     this.deleted = deleted;
     this.reviews = reviews;
-    if (data.initialized) routines = data.routines;
     if (missingId || purged) {
       await store.saveLog(
         completions: completions,
@@ -124,9 +141,15 @@ class AppModel extends ChangeNotifier {
         reviews: reviews,
       );
     }
+  }
+
+  /// Drops expired added exercises and merges the rest into the catalog.
+  Future<void> _mergeCatalog() async {
     await customCatalog.purgeTrash(now());
     await _reloadCatalog();
-    notifyListeners();
+  }
+
+  Future<void> _armReminders() async {
     await promptForReminders();
     await refreshReminders();
   }
@@ -151,11 +174,11 @@ class AppModel extends ChangeNotifier {
   }
 
   /// Saves [movement] on this device and stars it. A photo or video at
-  /// [mediaPath] is copied into app storage. [mediaKind] is `image` or `video`.
+  /// [mediaPath] is copied into app storage.
   Future<void> addExercise(
     MovementType movement, {
     String? mediaPath,
-    String? mediaKind,
+    MediaKind? mediaKind,
   }) async {
     await customCatalog.save(
       movement,
@@ -266,11 +289,7 @@ class AppModel extends ChangeNotifier {
     return _saveSettings();
   }
 
-  Future<void> resetHold() => setHold(const HoldSettings());
-
   Future<void> signOut() => _saveSettings(signedIn: false);
-
-  Future<void> signIn() => signInAs(activeProfileId);
 
   /// Opens [id] and signs in. An unknown id keeps the profile that is open.
   Future<void> signInAs(String id) async {
@@ -359,6 +378,44 @@ class AppModel extends ChangeNotifier {
       reminders.message,
     );
   }
+
+  Future<bool> remindersAllowed() => reminderNotificationsAllowed();
+
+  Future<void> openReminderSettingsPage() => openReminderSettings();
+
+  Future<bool> showTimer(PhoneTimer? timer) => showExerciseTimer(timer);
+
+  Future<TimerCapabilities> timerCapabilities() => exerciseTimerCapabilities();
+
+  Future<bool> askTimerPermission() => requestExerciseTimerPermission();
+
+  Future<void> openTimerSettings() => openExerciseTimerSettings();
+
+  Future<bool> armHoldAlert({
+    required DateTime endsAt,
+    required String name,
+    required bool vibrate,
+    required bool sound,
+    required String soundUri,
+  }) {
+    return scheduleHoldAlert(
+      endsAt: endsAt,
+      name: name,
+      vibrate: vibrate,
+      sound: sound,
+      soundUri: soundUri,
+    );
+  }
+
+  Future<void> clearHoldAlert() => cancelHoldAlert();
+
+  Future<List<AlertSound>> alertSounds() => listAlertSounds();
+
+  Future<void> playSound(String uri) => playAlertSound(uri);
+
+  Future<void> stopSound() => stopAlertSound();
+
+  Future<void> buzz() => buzzPhone();
 
   Future<void> _saveSettings({
     bool? use24Hour,

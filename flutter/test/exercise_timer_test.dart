@@ -6,9 +6,10 @@ import 'package:mending/data/catalog.dart';
 import 'package:mending/data/exercise_timer.dart';
 import 'package:mending/data/store.dart';
 import 'package:mending/domain/completion.dart';
-import 'package:mending/domain/effective.dart';
 import 'package:mending/domain/exercise_timer.dart';
-import 'package:mending/domain/my_exercise.dart';
+import 'package:mending/domain/profile.dart';
+import 'package:mending/domain/routine.dart';
+import 'package:mending/domain/session_plan.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/state/mending_scope.dart';
@@ -160,7 +161,7 @@ void main() {
           exercises: seedExercises(testCatalog),
           completions: [
             Completion(
-              user: currentUser,
+              user: melissaProfileId,
               movementId: 'toe-flex',
               completedAt: DateTime(2026, 11, 25, 7),
               sets: 1,
@@ -192,17 +193,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     final context = tester.element(find.byType(MovementPage));
     final movement = MendingScope.of(context).catalog.find('ankle-stretch')!;
-    final exercise = MendingScope.of(context).findExercise(movement.id);
+    final steps = routinePlaySteps(
+      slots: [
+        RoutineSlot.exercise(id: 'hold', movementId: movement.id),
+        const RoutineSlot.rest(id: 'rest'),
+        RoutineSlot.exercise(id: 'again', movementId: movement.id),
+      ],
+      rounds: 1,
+      movementFor: (id) => id == movement.id ? movement : null,
+      exerciseFor: (type) =>
+          MendingScope.of(context).findExercise(type.id),
+    );
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           settings: const RouteSettings(name: sessionRouteName),
-          builder: (_) => SessionPage(
-            movement: movement,
-            sets: effectiveSets(movement, exercise),
-            reps: effectiveReps(movement, exercise),
-            restSeconds: effectiveRest(movement, exercise),
-            timed: effectiveTimed(movement, exercise),
+          builder: (_) => SessionPage.routine(
+            steps: steps,
+            routineName: movement.name,
+            routineId: null,
           ),
         ),
       ),

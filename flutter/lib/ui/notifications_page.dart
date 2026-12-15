@@ -1,7 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../data/exercise_timer.dart';
-import '../data/reminders.dart';
 import '../domain/exercise_timer.dart';
 import '../domain/reminders.dart';
 import '../state/mending_scope.dart';
@@ -26,7 +26,9 @@ class _NotificationsPageState extends State<NotificationsPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_load());
+    });
   }
 
   @override
@@ -41,7 +43,7 @@ class _NotificationsPageState extends State<NotificationsPage>
   }
 
   Future<void> _load() async {
-    final caps = await exerciseTimerCapabilities();
+    final caps = await MendingScope.of(context).timerCapabilities();
     if (!mounted) return;
     setState(() => _caps = caps);
   }
@@ -169,7 +171,7 @@ class _TimerControls extends StatelessWidget {
               await model.setExerciseTimer(false);
               return;
             }
-            final allowed = await requestExerciseTimerPermission();
+            final allowed = await model.askTimerPermission();
             if (!context.mounted) return;
             await model.setExerciseTimer(allowed);
             await onChanged();
@@ -219,12 +221,12 @@ class _TimerControls extends StatelessWidget {
               Switch(
                 key: const Key('timer-notifications-allowed'),
                 value: caps.notificationsAllowed,
-                onChanged: (_) => openExerciseTimerSettings(),
+                onChanged: (_) => model.openTimerSettings(),
               ),
               Icon(Icons.open_in_new, color: ink),
             ],
           ),
-          onTap: openExerciseTimerSettings,
+          onTap: () => model.openTimerSettings(),
         ),
       ],
     );
@@ -250,7 +252,6 @@ class _RemindersSectionState extends State<_RemindersSection>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _messageFocus.addListener(_onMessageFocus);
-    _loadPermission();
   }
 
   @override
@@ -260,6 +261,7 @@ class _RemindersSectionState extends State<_RemindersSection>
     if (!_sawModel) {
       _message.text = message;
       _sawModel = true;
+      unawaited(_loadPermission());
       return;
     }
     if (!_messageFocus.hasFocus && _message.text != message) {
@@ -292,7 +294,7 @@ class _RemindersSectionState extends State<_RemindersSection>
   }
 
   Future<void> _loadPermission() async {
-    final allowed = await reminderNotificationsAllowed();
+    final allowed = await MendingScope.of(context).remindersAllowed();
     if (!mounted) return;
     setState(() => _allowed = allowed);
   }
@@ -376,7 +378,7 @@ class _RemindersSectionState extends State<_RemindersSection>
             key: const Key('reminder-permission'),
             title: Text('Notifications are off for Mending', style: title),
             trailing: Icon(Icons.open_in_new, color: ink),
-            onTap: openReminderSettings,
+            onTap: () => MendingScope.of(context).openReminderSettingsPage(),
           ),
         if (settings.enabled) ...[
           _SectionTitle('Schedule'),
