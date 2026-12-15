@@ -1188,6 +1188,14 @@ void main() {
 
     await tester.tap(find.byKey(const Key('edit-multiple')));
     await tester.pump();
+    await tester.tap(
+      find.byKey(const Key('routine-total')),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('edit-multiple')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('edit-multiple')));
+    await tester.pump();
     final close = tester.getCenter(
       find.byKey(const Key('edit-multiple-close')),
     );
@@ -1210,16 +1218,89 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('selection-duration-apply')));
     await tester.pumpAndSettle();
+    expect(find.text('This changes every selected exercise.'), findsOneWidget);
+    expect(madeRoutines(model).single.slots[0].count, isNull);
+    await tester.tap(find.byKey(const Key('selection-edit-confirm')));
+    await tester.pumpAndSettle();
     final slots = madeRoutines(model).single.slots;
     expect(slots[0].count, 15);
     expect(slots[1].count, 15);
-    expect(slots[0].timed, isNull);
+    expect(slots[0].timed, isTrue);
     expect(slots[1].side, isNull);
 
     await tester.tap(find.byKey(const Key('selection-undo')));
     await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots[0].count, isNull);
     expect(madeRoutines(model).single.slots[1].count, isNull);
+  });
+
+  testWidgets('a mixed selection waits to choose time or reps', (tester) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('slot-type-reps')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byKey(const Key('slot-duration-remove')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('slot-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('edit-multiple')));
+    await tester.pump();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('selection-edit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('selection-duration')), findsNothing);
+    expect(madeRoutines(model).single.slots[0].count, 5);
+    expect(madeRoutines(model).single.slots[1].count, isNull);
+
+    await tester.tap(find.byKey(const Key('selection-type-time')));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('selection-duration'))).data,
+      '0 m, 30 s',
+    );
+    await tester.tap(find.byKey(const Key('selection-type-reps')));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('selection-duration'))).data,
+      '5',
+    );
+    await tester.tap(find.byKey(const Key('selection-duration-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('selection-edit-cancel')));
+    await tester.pumpAndSettle();
+    expect(madeRoutines(model).single.slots[1].count, isNull);
+    expect(find.byKey(const Key('selection-duration')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('selection-duration-apply')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('selection-edit-confirm')));
+    await tester.pumpAndSettle();
+    expect(madeRoutines(model).single.slots[0].count, 5);
+    expect(madeRoutines(model).single.slots[0].timed, isFalse);
+    expect(madeRoutines(model).single.slots[1].count, 5);
+    expect(madeRoutines(model).single.slots[1].timed, isFalse);
   });
 
   testWidgets('a routine plays one set at the saved length', (tester) async {

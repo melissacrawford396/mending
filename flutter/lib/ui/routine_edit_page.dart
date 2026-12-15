@@ -292,35 +292,43 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     return !timed;
   }
 
-  RoutineSlot _withLength(RoutineSlot slot, int value) {
-    final bounds = _bounds(slot);
-    if (bounds == null) return slot;
-    final next = value.clamp(bounds.min, bounds.max);
-    if (slot.isRest) return slot.copyWith(seconds: next);
-    return slot.copyWith(count: next);
-  }
-
   Future<void> _editSelected() async {
     final routine = MendingScope.of(context).findRoutine(widget.routineId);
     if (routine == null || _selected.isEmpty) return;
-    RoutineSlot? first;
-    var reps = true;
+    final times = <int>[];
+    final reps = <int>[];
+    var sawExercise = false;
+    var sidesMatch = true;
+    SlotSide? sharedSide;
+    var hasRest = false;
     for (final slot in routine.slots) {
       if (!_selected.contains(slot.id)) continue;
-      first ??= slot;
-      if (!_countsReps(slot)) reps = false;
+      final bounds = _bounds(slot);
+      if (bounds == null) continue;
+      if (slot.isRest) hasRest = true;
+      if (slot.isRest || !_countsReps(slot)) {
+        times.add(bounds.value);
+      } else {
+        reps.add(bounds.value);
+      }
+      if (slot.isRest) continue;
+      if (!sawExercise) {
+        sharedSide = slot.side;
+        sawExercise = true;
+      } else if (sharedSide != slot.side) {
+        sidesMatch = false;
+      }
     }
-    if (first == null) return;
-    final bounds = _bounds(first);
-    if (bounds == null) return;
-    final chosen = await showDialog<int>(
+    if (times.isEmpty && reps.isEmpty) return;
+    final chosen = await showDialog<_GroupEdit>(
       context: context,
-      builder: (_) => _SelectionLengthDialog(
-        reps: reps,
-        initial: bounds.value,
-        min: bounds.min,
-        max: bounds.max,
-        step: bounds.step,
+      builder: (_) => _SelectionEditDialog(
+        timeStart: times.isEmpty ? minHoldSeconds : _lowest(times),
+        repStart: reps.isEmpty ? 1 : _lowest(reps),
+        timeMax: hasRest ? 60 * 60 : maxHoldSeconds,
+        initialTimed: times.isNotEmpty && reps.isNotEmpty ? null : reps.isEmpty,
+        initialSide: sidesMatch && sawExercise ? sharedSide : null,
+        showSide: sawExercise,
       ),
     );
     if (chosen == null || !mounted) return;
@@ -328,8 +336,28 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     if (current == null) return;
     await _commit([
       for (final slot in current.slots)
-        if (_selected.contains(slot.id)) _withLength(slot, chosen) else slot,
+        if (_selected.contains(slot.id)) _applyGroup(slot, chosen) else slot,
     ]);
+  }
+
+  RoutineSlot _applyGroup(RoutineSlot slot, _GroupEdit edit) {
+    if (slot.isRest) {
+      if (edit.timed != true || edit.length == null) return slot;
+      final bounds = _bounds(slot);
+      if (bounds == null) return slot;
+      return slot.copyWith(seconds: edit.length!.clamp(bounds.min, bounds.max));
+    }
+    var next = slot;
+    if (edit.timed != null && edit.length != null) {
+      final timed = edit.timed!;
+      final count = edit.length!.clamp(
+        timed ? minHoldSeconds : 1,
+        timed ? maxHoldSeconds : maxReps,
+      );
+      next = next.copyWith(count: count, timed: timed);
+    }
+    if (edit.applySide) next = next.copyWith(side: edit.side);
+    return next;
   }
 
   _SlotBounds? _bounds(RoutineSlot slot) {
@@ -744,188 +772,216 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       },
       child: Scaffold(
         extendBody: floatingChip || _editing,
-        body: CustomScrollView(
-          key: const Key('routine-edit-list'),
-          slivers: [
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: CollapsingTitleDelegate(
-                text: _name.text,
-                style: _routineTitleStyle(context, ink),
-                textScaler: MediaQuery.textScalerOf(context),
-                screenWidth: MediaQuery.sizeOf(context).width,
-                topInset: MediaQuery.paddingOf(context).top,
-                background: context.mending.paper,
-                trailingWidth: 40,
-                title: GestureDetector(
-                  key: const Key('routine-title'),
-                  onTap: _editName,
+        body: Stack(
+          children: [
+            if (_editing)
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: _closeEditing,
                   behavior: HitTestBehavior.opaque,
-                  child: Text(
-                    _name.text.isEmpty ? 'Name' : _name.text,
-                    style: _routineTitleStyle(context, ink),
-                    strutStyle: exerciseTitleStrut(
-                      _routineTitleStyle(context, ink),
-                    ),
-                  ),
-                ),
-                trailingBuilder: (line) => PopupMenuButton<String>(
-                  key: const Key('routine-menu'),
-                  tooltip: 'More',
-                  icon: Icon(Icons.more_vert, size: line < 24 ? line : 24),
-                  style: IconButton.styleFrom(
-                    fixedSize: Size(40, line),
-                    minimumSize: Size(40, line),
-                    padding: EdgeInsets.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
-                    shape: const CircleBorder(),
-                  ),
-                  onSelected: (value) {
-                    if (value == 'subset') _togglePicking();
-                    if (value == 'delete') unawaited(_deleteRoutine());
-                    if (value == 'copy') unawaited(_copyRoutine());
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      key: const Key('routine-play-subset'),
-                      value: 'subset',
-                      child: Text(_picking ? 'Stop choosing' : 'Play subset'),
-                    ),
-                    const PopupMenuItem(
-                      key: Key('routine-delete'),
-                      value: 'delete',
-                      child: Text('Delete routine'),
-                    ),
-                    const PopupMenuItem(
-                      key: Key('routine-copy'),
-                      value: 'copy',
-                      child: Text('Copy routine'),
-                    ),
-                  ],
+                  child: const ColoredBox(color: Color(0x42000000)),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  if (!_picking && hasExercise) ...[
-                    _playButton(routine),
-                    const SizedBox(height: 12),
-                  ],
-                  if (!_picking)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              'Rounds:',
-                              style: TextStyle(
-                                color: ink,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              '${routine.sets}',
-                              key: const Key('routine-sets'),
-                              style: TextStyle(
-                                color: ink,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            _CircleButton(
-                              buttonKey: const Key('routine-sets-remove'),
-                              tooltip: 'Fewer rounds',
-                              icon: Icons.remove,
-                              compact: true,
-                              onPressed: routine.sets <= 1
-                                  ? null
-                                  : () => model.setRoutineSets(
-                                      widget.routineId,
-                                      routine.sets - 1,
-                                    ),
-                            ),
-                            const SizedBox(width: 12),
-                            _CircleButton(
-                              buttonKey: const Key('routine-sets-add'),
-                              tooltip: 'More rounds',
-                              icon: Icons.add,
-                              compact: true,
-                              onPressed: routine.sets >= 99
-                                  ? null
-                                  : () => model.setRoutineSets(
-                                      widget.routineId,
-                                      routine.sets + 1,
-                                    ),
-                            ),
-                          ],
+            CustomScrollView(
+              key: const Key('routine-edit-list'),
+              slivers: [
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: CollapsingTitleDelegate(
+                    text: _name.text,
+                    style: _routineTitleStyle(context, ink),
+                    textScaler: MediaQuery.textScalerOf(context),
+                    screenWidth: MediaQuery.sizeOf(context).width,
+                    topInset: MediaQuery.paddingOf(context).top,
+                    background: context.mending.paper,
+                    trailingWidth: 40,
+                    onScrim: _editing ? _closeEditing : null,
+                    title: GestureDetector(
+                      key: const Key('routine-title'),
+                      onTap: _editName,
+                      behavior: HitTestBehavior.opaque,
+                      child: Text(
+                        _name.text.isEmpty ? 'Name' : _name.text,
+                        style: _routineTitleStyle(context, ink),
+                        strutStyle: exerciseTitleStrut(
+                          _routineTitleStyle(context, ink),
                         ),
-                        const SizedBox(height: 8),
-                        _cooldownRow(context, routine),
-                        const SizedBox(height: 8),
-                        _kindRow(context, routine),
+                      ),
+                    ),
+                    trailingBuilder: (line) => PopupMenuButton<String>(
+                      key: const Key('routine-menu'),
+                      tooltip: 'More',
+                      icon: Icon(Icons.more_vert, size: line < 24 ? line : 24),
+                      style: IconButton.styleFrom(
+                        fixedSize: Size(40, line),
+                        minimumSize: Size(40, line),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                        shape: const CircleBorder(),
+                      ),
+                      onSelected: (value) {
+                        if (value == 'subset') _togglePicking();
+                        if (value == 'delete') unawaited(_deleteRoutine());
+                        if (value == 'copy') unawaited(_copyRoutine());
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          key: const Key('routine-play-subset'),
+                          value: 'subset',
+                          child: Text(
+                            _picking ? 'Stop choosing' : 'Play subset',
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          key: Key('routine-delete'),
+                          value: 'delete',
+                          child: Text('Delete routine'),
+                        ),
+                        const PopupMenuItem(
+                          key: Key('routine-copy'),
+                          value: 'copy',
+                          child: Text('Copy routine'),
+                        ),
                       ],
                     ),
-                ]),
-              ),
-            ),
-            if (_picking && hasExercise)
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _PinnedAddRow(
-                  background: context.mending.paper,
-                  height: 72,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: _playButton(routine, caption: 'Play subset'),
                   ),
                 ),
-              ),
-            if (!_picking)
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _PinnedAddRow(
-                  height: _addRowHeight(context) + 16,
-                  child: _addRow(ink),
-                ),
-              ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, listBottom),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  if (_picking) const Divider(height: 16, thickness: 1),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 8),
-                    child: Text.rich(
-                      TextSpan(
-                        text: 'Time: ',
-                        style: TextStyle(
-                          color: ink,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w400,
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      _scrim(
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!_picking && hasExercise) ...[
+                              _playButton(routine),
+                              const SizedBox(height: 12),
+                            ],
+                            if (!_picking)
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'Rounds:',
+                                        style: TextStyle(
+                                          color: ink,
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        '${routine.sets}',
+                                        key: const Key('routine-sets'),
+                                        style: TextStyle(
+                                          color: ink,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      _CircleButton(
+                                        buttonKey: const Key(
+                                          'routine-sets-remove',
+                                        ),
+                                        tooltip: 'Fewer rounds',
+                                        icon: Icons.remove,
+                                        compact: true,
+                                        onPressed: routine.sets <= 1
+                                            ? null
+                                            : () => model.setRoutineSets(
+                                                widget.routineId,
+                                                routine.sets - 1,
+                                              ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      _CircleButton(
+                                        buttonKey: const Key(
+                                          'routine-sets-add',
+                                        ),
+                                        tooltip: 'More rounds',
+                                        icon: Icons.add,
+                                        compact: true,
+                                        onPressed: routine.sets >= 99
+                                            ? null
+                                            : () => model.setRoutineSets(
+                                                widget.routineId,
+                                                routine.sets + 1,
+                                              ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _cooldownRow(context, routine),
+                                  const SizedBox(height: 8),
+                                  _kindRow(context, routine),
+                                ],
+                              ),
+                          ],
                         ),
-                        children: [
-                          TextSpan(
-                            text: total,
-                            style: TextStyle(color: context.mending.blue),
-                          ),
-                        ],
                       ),
-                      key: const Key('routine-total'),
-                      textAlign: TextAlign.center,
+                    ]),
+                  ),
+                ),
+                if (_picking && hasExercise)
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _PinnedAddRow(
+                      background: context.mending.paper,
+                      height: 72,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                        child: _playButton(routine, caption: 'Play subset'),
+                      ),
                     ),
                   ),
-                  for (var index = 0; index < routine.slots.length; index++)
-                    _dragRow(routine, index),
-                  _endTarget(routine),
-                ]),
-              ),
+                if (!_picking)
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _PinnedAddRow(
+                      height: _addRowHeight(context) + 16,
+                      child: _scrim(_addRow(ink)),
+                    ),
+                  ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, listBottom),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      if (_picking) const Divider(height: 16, thickness: 1),
+                      _scrim(
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 8),
+                          child: Text.rich(
+                            TextSpan(
+                              text: 'Time: ',
+                              style: TextStyle(
+                                color: ink,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w400,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: total,
+                                  style: TextStyle(color: context.mending.blue),
+                                ),
+                              ],
+                            ),
+                            key: const Key('routine-total'),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                      for (var index = 0; index < routine.slots.length; index++)
+                        _dragRow(routine, index),
+                      _endTarget(routine),
+                    ]),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -977,6 +1033,22 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                 ),
               ),
       ),
+    );
+  }
+
+  Widget _scrim(Widget child) {
+    if (!_editing) return child;
+    return Stack(
+      children: [
+        ColoredBox(color: context.mending.paper, child: child),
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: _closeEditing,
+            behavior: HitTestBehavior.opaque,
+            child: const ColoredBox(color: Color(0x42000000)),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1914,7 +1986,7 @@ class _SlotSheetState extends State<_SlotSheet> {
                             color: slot.side == choice
                                 ? context.mending.blue
                                 : ink.withValues(alpha: 0.45),
-                            width: slot.side == choice ? 2 : 1,
+                            width: slot.side == choice ? 4 : 1,
                           ),
                         ),
                       ),
@@ -2093,42 +2165,122 @@ double _stepperSlotWidth(BuildContext context, TextStyle style) {
   return width;
 }
 
-/// One length for every selected row. Reps stay a count. Time is minutes and seconds.
-class _SelectionLengthDialog extends StatefulWidget {
-  const _SelectionLengthDialog({
-    required this.reps,
-    required this.initial,
-    required this.min,
-    required this.max,
-    required this.step,
-  });
-
-  final bool reps;
-  final int initial;
-  final int min;
-  final int max;
-  final int step;
-
-  @override
-  State<_SelectionLengthDialog> createState() => _SelectionLengthDialogState();
+int _lowest(List<int> values) {
+  var low = values.first;
+  for (final value in values) {
+    if (value < low) low = value;
+  }
+  return low;
 }
 
-class _SelectionLengthDialogState extends State<_SelectionLengthDialog> {
+/// A draft for every selected row. Null [timed] leaves each row's length alone.
+class _GroupEdit {
+  const _GroupEdit({
+    this.timed,
+    this.length,
+    this.side,
+    this.applySide = false,
+  });
+
+  final bool? timed;
+  final int? length;
+  final SlotSide? side;
+  final bool applySide;
+}
+
+/// Type, length, and side for the selected rows. Nothing is written here.
+class _SelectionEditDialog extends StatefulWidget {
+  const _SelectionEditDialog({
+    required this.timeStart,
+    required this.repStart,
+    required this.timeMax,
+    required this.initialTimed,
+    required this.initialSide,
+    required this.showSide,
+  });
+
+  final int timeStart;
+  final int repStart;
+  final int timeMax;
+  final bool? initialTimed;
+  final SlotSide? initialSide;
+  final bool showSide;
+
+  @override
+  State<_SelectionEditDialog> createState() => _SelectionEditDialogState();
+}
+
+class _SelectionEditDialogState extends State<_SelectionEditDialog> {
+  bool? _timed;
   late int _value;
+  SlotSide? _side;
+  var _applySide = false;
 
   @override
   void initState() {
     super.initState();
-    _value = widget.initial;
+    _timed = widget.initialTimed;
+    _value = _timed == false ? widget.repStart : widget.timeStart;
+    if (widget.initialSide != null) {
+      _side = widget.initialSide;
+      _applySide = true;
+    }
+  }
+
+  void _chooseType(bool timed) {
+    setState(() {
+      _timed = timed;
+      _value = timed ? widget.timeStart : widget.repStart;
+    });
   }
 
   void _move(int direction) {
-    final next = (_value + direction * widget.step).clamp(
-      widget.min,
-      widget.max,
-    );
+    final timed = _timed != false;
+    final min = timed ? minHoldSeconds : 1;
+    final max = timed ? widget.timeMax : maxReps;
+    final step = timed ? holdStepSeconds : 1;
+    final next = (_value + direction * step).clamp(min, max);
     if (next == _value) return;
     setState(() => _value = next);
+  }
+
+  Future<void> _apply() async {
+    if (_timed == null && !_applySide) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final ink = context.mending.ink;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          content: const Text('This changes every selected exercise.'),
+          actions: [
+            OutlinedButton(
+              key: const Key('selection-edit-cancel'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              style: _outlineStyle(ink),
+              child: const Text('Cancel'),
+            ),
+            OutlinedButton(
+              key: const Key('selection-edit-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: _outlineStyle(ink),
+              child: const Text('Change'),
+            ),
+          ],
+        );
+      },
+    );
+    if (yes != true || !mounted) return;
+    Navigator.of(context).pop(
+      _GroupEdit(
+        timed: _timed,
+        length: _timed == null ? null : _value,
+        side: _side,
+        applySide: _applySide,
+      ),
+    );
   }
 
   @override
@@ -2139,51 +2291,134 @@ class _SelectionLengthDialogState extends State<_SelectionLengthDialog> {
       fontSize: 22,
       fontWeight: FontWeight.w700,
     );
-    final shown = widget.reps ? '$_value' : _minutesAndSeconds(_value);
+    final timed = _timed == true;
+    final counting = _timed == false;
+    final shown = counting ? '$_value' : _minutesAndSeconds(_value);
+    final min = counting ? 1 : minHoldSeconds;
+    final max = counting ? maxReps : widget.timeMax;
     return Dialog(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.reps ? 'Reps' : 'Duration', style: lineStyle),
+            Text('Type', style: lineStyle),
             const SizedBox(height: 8),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final slot = _stepperSlotWidth(context, lineStyle);
-                final maxSlot = constraints.maxWidth - 128;
-                final width = maxSlot < slot ? maxSlot : slot;
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _HoldStep(
-                      buttonKey: const Key('selection-duration-remove'),
-                      tooltip: 'Less',
-                      icon: Icons.remove,
-                      onStep: _value <= widget.min ? null : () => _move(-1),
-                    ),
-                    SizedBox(
-                      width: width < 0 ? 0 : width,
-                      child: Center(
-                        child: Text(
-                          shown,
-                          key: const Key('selection-duration'),
-                          textAlign: TextAlign.center,
-                          style: lineStyle,
+            Row(
+              children: [
+                Expanded(
+                  child: _DurationTypeButton(
+                    buttonKey: const Key('selection-type-time'),
+                    label: 'Time',
+                    selected: timed,
+                    ink: ink,
+                    onPressed: () => _chooseType(true),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _DurationTypeButton(
+                    buttonKey: const Key('selection-type-reps'),
+                    label: 'Reps',
+                    selected: counting,
+                    ink: ink,
+                    onPressed: () => _chooseType(false),
+                  ),
+                ),
+              ],
+            ),
+            if (_timed != null) ...[
+              const SizedBox(height: 20),
+              Text(counting ? 'Reps' : 'Duration', style: lineStyle),
+              const SizedBox(height: 8),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final slot = _stepperSlotWidth(context, lineStyle);
+                  final maxSlot = constraints.maxWidth - 128;
+                  final width = maxSlot < slot ? maxSlot : slot;
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _HoldStep(
+                        buttonKey: const Key('selection-duration-remove'),
+                        tooltip: 'Less',
+                        icon: Icons.remove,
+                        onStep: _value <= min ? null : () => _move(-1),
+                      ),
+                      SizedBox(
+                        width: width < 0 ? 0 : width,
+                        child: Center(
+                          child: Text(
+                            shown,
+                            key: const Key('selection-duration'),
+                            textAlign: TextAlign.center,
+                            style: lineStyle,
+                          ),
                         ),
                       ),
-                    ),
-                    _HoldStep(
-                      buttonKey: const Key('selection-duration-add'),
-                      tooltip: 'More',
-                      icon: Icons.add,
-                      onStep: _value >= widget.max ? null : () => _move(1),
+                      _HoldStep(
+                        buttonKey: const Key('selection-duration-add'),
+                        tooltip: 'More',
+                        icon: Icons.add,
+                        onStep: _value >= max ? null : () => _move(1),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+            if (widget.showSide) ...[
+              const SizedBox(height: 20),
+              Text('Which Side?', style: lineStyle),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (final choice in SlotSide.values) ...[
+                    if (choice != SlotSide.both) const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        key: Key('selection-side-${choice.name}'),
+                        onPressed: () => setState(() {
+                          if (_applySide && _side == choice) {
+                            _applySide = false;
+                            _side = null;
+                          } else {
+                            _applySide = true;
+                            _side = choice;
+                          }
+                        }),
+                        style: _outlineStyle(ink).copyWith(
+                          minimumSize: const WidgetStatePropertyAll(
+                            Size(0, 40),
+                          ),
+                          padding: const WidgetStatePropertyAll(
+                            EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                          textStyle: const WidgetStatePropertyAll(
+                            TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          side: WidgetStatePropertyAll(
+                            BorderSide(
+                              color: _applySide && _side == choice
+                                  ? context.mending.blue
+                                  : ink.withValues(alpha: 0.45),
+                              width: _applySide && _side == choice ? 4 : 1,
+                            ),
+                          ),
+                        ),
+                        child: Text(choice.label, maxLines: 1, softWrap: false),
+                      ),
                     ),
                   ],
-                );
-              },
-            ),
+                ],
+              ),
+            ],
             const SizedBox(height: 20),
             Row(
               children: [
@@ -2206,7 +2441,7 @@ class _SelectionLengthDialogState extends State<_SelectionLengthDialog> {
                 Expanded(
                   child: FilledButton(
                     key: const Key('selection-duration-apply'),
-                    onPressed: () => Navigator.of(context).pop(_value),
+                    onPressed: _apply,
                     style: FilledButton.styleFrom(
                       backgroundColor: context.mending.blue,
                       foregroundColor: Colors.white,
@@ -2273,7 +2508,7 @@ class _DurationTypeButton extends StatelessWidget {
             color: selected
                 ? context.mending.blue
                 : ink.withValues(alpha: 0.45),
-            width: selected ? 2 : 1,
+            width: selected ? 4 : 1,
           ),
         ),
       ),
@@ -2456,19 +2691,18 @@ class _EditChip extends StatelessWidget {
       onPressed: onPressed,
       style: _outlineStyle(ink).copyWith(
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         ),
-        minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
         backgroundColor: WidgetStatePropertyAll(context.mending.surface),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
         textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
       ),
       child: Text(
         label,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
       ),
     );
   }
