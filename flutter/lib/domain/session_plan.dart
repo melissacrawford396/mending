@@ -107,9 +107,7 @@ List<SessionPlanStep> routinePlaySteps({
       final exercise = exerciseFor(movement);
       final timed = slot.timed ?? effectiveTimed(movement, exercise);
       final raw = slot.count ?? effectiveReps(movement, exercise);
-      final reps = timed
-          ? raw.clamp(minHoldSeconds, maxHoldSeconds)
-          : raw.clamp(1, maxReps);
+      final reps = timed ? keptRoutineSlotSeconds(raw) : raw.clamp(1, maxReps);
       for (final side in slotPages(slot.side)) {
         steps.add(
           SessionPlanStep.exercise(
@@ -150,7 +148,7 @@ int routineDurationSeconds({
     final exercise = exerciseFor(movement);
     if (!(slot.timed ?? effectiveTimed(movement, exercise))) continue;
     final raw = slot.count ?? effectiveReps(movement, exercise);
-    final hold = raw.clamp(minHoldSeconds, maxHoldSeconds);
+    final hold = keptRoutineSlotSeconds(raw);
     seconds += hold;
   }
   final count = rounds < 1 ? 1 : rounds;

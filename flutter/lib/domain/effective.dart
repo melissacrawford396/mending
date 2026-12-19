@@ -11,6 +11,24 @@ const minHoldSeconds = 5;
 const maxHoldSeconds = 300;
 const holdStepSeconds = 5;
 
+/// Shortest hold or rest a routine slot will keep.
+const minRoutineSlotSeconds = 0;
+
+/// Most minutes the slot editor will type.
+const maxRoutineSlotMinutes = 999;
+
+/// Seconds in [maxRoutineSlotMinutes]. Typed seconds can go past this.
+const maxRoutineSlotSeconds = maxRoutineSlotMinutes * 60;
+
+/// A saved slot length, never below [minRoutineSlotSeconds].
+int keptRoutineSlotSeconds(int seconds) =>
+    seconds < minRoutineSlotSeconds ? minRoutineSlotSeconds : seconds;
+
+/// Stepper ceiling for a slot. A typed length above [maxRoutineSlotSeconds]
+/// stays as the ceiling so plus and minus do not cut it back.
+int routineSlotSecondsMax(int current) =>
+    current > maxRoutineSlotSeconds ? current : maxRoutineSlotSeconds;
+
 /// Longest gap between repeats on the same day.
 const maxSameDayGapHours = 12;
 

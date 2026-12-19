@@ -8,6 +8,7 @@ import 'package:mending/domain/movement_type.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/rank.dart';
 import 'package:mending/domain/routine.dart';
+import 'package:mending/domain/effective.dart';
 import 'package:mending/domain/session_plan.dart';
 
 void main() {
@@ -186,6 +187,23 @@ void main() {
     expect(cleared.toJson().containsKey('side'), isFalse);
     final timed = saved.slots.first.copyWith(timed: true);
     expect(RoutineSlot.fromJson(timed.toJson()).timed, isTrue);
+    expect(
+      RoutineSlot.fromJson(
+        const RoutineSlot.exercise(
+          id: 'slot-0',
+          movementId: 'toe-flex',
+          count: 0,
+        ).toJson(),
+      ).count,
+      0,
+    );
+    expect(const RoutineSlot.rest(id: 'rest-0', seconds: 0).restSeconds, 0);
+    expect(
+      RoutineSlot.fromJson(
+        const RoutineSlot.rest(id: 'rest-0', seconds: 0).toJson(),
+      ).restSeconds,
+      0,
+    );
   });
 
   test('a slot keeps its side and plays one page', () {
@@ -236,18 +254,8 @@ void main() {
       movementFor: find,
       exerciseFor: (_) => null,
     );
-    expect(steps.map((step) => step.isRest), [
-      false,
-      true,
-      false,
-      false,
-    ]);
-    expect(steps.map((step) => step.side), [
-      null,
-      null,
-      'Right side',
-      null,
-    ]);
+    expect(steps.map((step) => step.isRest), [false, true, false, false]);
+    expect(steps.map((step) => step.side), [null, null, 'Right side', null]);
     expect(steps.map((step) => step.playedSide), [
       SlotSide.both,
       null,
@@ -277,6 +285,43 @@ void main() {
       ),
       (45 + 30) * 2,
     );
+  });
+
+  test('play keeps a hold longer than the catalog default', () {
+    final toe = movement('toe-flex', 'Toe flex', BodyArea.feet);
+    final steps = routinePlaySteps(
+      slots: const [
+        RoutineSlot.exercise(
+          id: 'a',
+          movementId: 'toe-flex',
+          count: 12 * 60,
+          timed: true,
+        ),
+        RoutineSlot.rest(id: 'b', seconds: 0),
+      ],
+      rounds: 1,
+      movementFor: (_) => toe,
+      exerciseFor: (_) => null,
+    );
+    expect(steps[0].count, 12 * 60);
+    expect(steps[1].restSeconds, 0);
+    expect(
+      routineDurationSeconds(
+        slots: const [
+          RoutineSlot.exercise(
+            id: 'a',
+            movementId: 'toe-flex',
+            count: 12 * 60,
+            timed: true,
+          ),
+        ],
+        rounds: 1,
+        movementFor: (_) => toe,
+        exerciseFor: (_) => null,
+      ),
+      12 * 60,
+    );
+    expect(keptRoutineSlotSeconds(-3), 0);
   });
 
   test('old cooldown keys load as frequency and a missing kind stays main', () {

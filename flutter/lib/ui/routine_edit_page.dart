@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/effective.dart';
 import '../domain/movement_type.dart';
@@ -21,10 +22,10 @@ import 'pick_exercise_page.dart';
 import 'session_page.dart';
 import 'theme.dart';
 
-
 part 'routine_slot_sheet.dart';
 part 'routine_selection_dialog.dart';
 part 'routine_edit_barrier.dart';
+
 /// The time editor route on the Home tab navigator.
 const slotMenuRouteName = 'slot-menu';
 
@@ -330,7 +331,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       builder: (_) => _SelectionEditDialog(
         timeStart: times.isEmpty ? minHoldSeconds : _lowest(times),
         repStart: reps.isEmpty ? 1 : _lowest(reps),
-        timeMax: hasRest ? 60 * 60 : maxHoldSeconds,
+        timeMax: _groupTimeMax(times),
         initialTimed: times.isNotEmpty && reps.isNotEmpty ? null : reps.isEmpty,
         initialSide: sidesMatch && sawExercise ? sharedSide : null,
         showSide: sawExercise,
@@ -355,10 +356,9 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     var next = slot;
     if (edit.timed != null && edit.length != null) {
       final timed = edit.timed!;
-      final count = edit.length!.clamp(
-        timed ? minHoldSeconds : 1,
-        timed ? maxHoldSeconds : maxReps,
-      );
+      final count = timed
+          ? keptRoutineSlotSeconds(edit.length!)
+          : edit.length!.clamp(1, maxReps);
       next = next.copyWith(count: count, timed: timed);
     }
     if (edit.applySide) next = next.copyWith(side: edit.side);
@@ -370,8 +370,8 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     if (slot.isRest) {
       return _SlotBounds(
         value: slot.restSeconds,
-        min: minRestSeconds,
-        max: 60 * 60,
+        min: minRoutineSlotSeconds,
+        max: routineSlotSecondsMax(slot.restSeconds),
         step: restStepSeconds,
         label: '${slot.restSeconds}s',
       );
@@ -385,11 +385,19 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     final value = slot.count ?? effectiveReps(movement, exercise);
     return _SlotBounds(
       value: value,
-      min: timed ? minHoldSeconds : 1,
-      max: timed ? maxHoldSeconds : maxReps,
+      min: timed ? minRoutineSlotSeconds : 1,
+      max: timed ? routineSlotSecondsMax(value) : maxReps,
       step: timed ? holdStepSeconds : 1,
       label: routineSlotLength(slot, movement, exercise),
     );
+  }
+
+  int _groupTimeMax(List<int> times) {
+    var max = maxRoutineSlotSeconds;
+    for (final time in times) {
+      if (time > max) max = time;
+    }
+    return max;
   }
 
   Future<void> _writeSlot(String slotId, RoutineSlot next) async {
@@ -459,9 +467,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     );
   }
 
-  Future<bool> _askDelete({
-    String message = 'Delete the selected rows?',
-  }) {
+  Future<bool> _askDelete({String message = 'Delete the selected rows?'}) {
     return confirmDelete(
       context,
       message: message,
@@ -1007,10 +1013,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                           child: _ClearCard(
-                            child: _playButton(
-                              routine,
-                              caption: 'Play subset',
-                            ),
+                            child: _playButton(routine, caption: 'Play subset'),
                           ),
                         ),
                       ),

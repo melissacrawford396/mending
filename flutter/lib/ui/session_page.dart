@@ -259,7 +259,10 @@ class _SessionPageState extends State<SessionPage>
   }
 
   void _changeRest(int seconds) {
-    final next = (_step.restSeconds + seconds).clamp(0, 3600);
+    final next = (_step.restSeconds + seconds).clamp(
+      0,
+      routineSlotSecondsMax(_step.restSeconds),
+    );
     if (next == _step.restSeconds) return;
     setState(() => _step.restSeconds = next);
     _syncTimer();
@@ -362,7 +365,8 @@ class _SessionPageState extends State<SessionPage>
 
   int get _countStep => _step.timed ? holdStepSeconds : 1;
 
-  int get _countMax => _step.timed ? maxHoldSeconds : maxReps;
+  int get _countMax =>
+      _step.timed ? routineSlotSecondsMax(_step.reps) : maxReps;
 
   /// The prescribed hold has elapsed, so this round can move on.
   bool get _holdFinished {
@@ -1108,7 +1112,8 @@ class _SessionPageState extends State<SessionPage>
               elapsed: elapsed,
               progress: progress,
               canRemove: step.restSeconds > 0,
-              canAdd: step.restSeconds < 3600,
+              canAdd:
+                  step.restSeconds < routineSlotSecondsMax(step.restSeconds),
               clockKey: const Key('rest-elapsed'),
               removeKey: const Key('remove-rest'),
               addKey: const Key('add-rest'),

@@ -9,7 +9,7 @@ import 'profile.dart';
 const defaultRestSeconds = 30;
 
 /// Shortest rest the editor will keep.
-const minRestSeconds = 15;
+const minRestSeconds = 0;
 
 /// How far add and remove move a rest.
 const restStepSeconds = 15;
@@ -128,7 +128,7 @@ class RoutineSlot {
       return RoutineSlot.exercise(
         id: id,
         movementId: movementId,
-        count: count != null && count > 0 ? count : null,
+        count: count != null && count >= 0 ? count : null,
         side: SlotSide.parse(json['side']),
         timed: json['timed'] as bool?,
       );
