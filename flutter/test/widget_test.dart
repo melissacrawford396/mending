@@ -501,6 +501,16 @@ void main() {
       ),
       findsOneWidget,
     );
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('slot-duration')),
+        matching: find.text('10'),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('slot-reps-field')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('slot-reps-edit')));
+    await tester.pump();
 
     await tester.tap(find.byKey(const Key('slot-apply')));
     await tester.pumpAndSettle();
@@ -546,7 +556,7 @@ void main() {
     );
     final length = find.descendant(
       of: find.byKey(const Key('slot-duration-minutes')),
-      matching: find.text('0 min'),
+      matching: find.text('0 m'),
     );
     expect(fontSize(name), fontSize(find.text('Type')));
     expect(fontSize(name), fontSize(find.text('Reps')));
@@ -1305,10 +1315,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-type-reps')));
     await tester.pumpAndSettle();
-    for (var i = 0; i < 5; i++) {
-      await tester.tap(find.byKey(const Key('slot-duration-remove')));
-      await tester.pump();
-    }
+    expect(find.byKey(const Key('slot-duration-remove')), findsNothing);
+    expect(find.byKey(const Key('slot-duration-add')), findsNothing);
+    await tester.tap(find.byKey(const Key('slot-reps-edit')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('slot-reps-field')), '5');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-reps-edit')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('slot-apply')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-routine-slot')));
@@ -1436,7 +1450,7 @@ void main() {
     expect(find.byKey(const Key('slot-duration-add')), findsNothing);
     await tester.tap(find.byKey(const Key('slot-duration-minutes')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('2 min').last);
+    await tester.tap(find.text('2 m').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-duration-seconds')));
     await tester.pumpAndSettle();
@@ -1459,6 +1473,19 @@ void main() {
       '90',
     );
     await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-duration-edit')));
+    await tester.pump();
+    expect(find.byKey(const Key('slot-duration-minutes-field')), findsNothing);
+    expect(find.byKey(const Key('slot-duration-minutes')), findsOneWidget);
+    expect(find.text('1 m'), findsOneWidget);
+    expect(find.text('30 s'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('slot-duration-edit')));
+    await tester.pump();
+    await tester.tap(find.text('Duration'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('slot-duration-minutes-field')), findsNothing);
+    expect(find.byKey(const Key('slot-duration-seconds')), findsOneWidget);
     await tester.tap(find.byKey(const Key('slot-apply')));
     await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots.single.count, 90);

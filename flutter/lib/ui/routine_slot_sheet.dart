@@ -141,19 +141,6 @@ class _SlotSheetState extends State<_SlotSheet> {
     return null;
   }
 
-  void _step(int direction) {
-    final slot = _draft;
-    if (slot == null) return;
-    final bounds = widget.boundsFor(slot);
-    if (bounds == null) return;
-    final value = (bounds.value + direction * bounds.step).clamp(
-      bounds.min,
-      bounds.max,
-    );
-    if (value == bounds.value) return;
-    _setLength(value);
-  }
-
   void _setLength(int value) {
     final slot = _draft;
     if (slot == null) return;
@@ -194,60 +181,6 @@ class _SlotSheetState extends State<_SlotSheet> {
     });
   }
 
-  Future<void> _typeValue() async {
-    final slot = _draft;
-    if (slot == null) return;
-    final bounds = widget.boundsFor(slot);
-    if (bounds == null) return;
-    final model = MendingScope.of(context);
-    final movement = slot.movementId == null
-        ? null
-        : model.catalog.find(slot.movementId!);
-    final timed =
-        slot.isRest ||
-        (movement != null &&
-            (slot.timed ??
-                effectiveTimed(movement, model.findExercise(movement.id))));
-    final ink = context.mending.ink;
-    final next = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) {
-        final field = TextEditingController(text: '${bounds.value}');
-        return AlertDialog(
-          content: TextField(
-            key: const Key('slot-duration-field'),
-            controller: field,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              hintText: timed ? '90 or 1:30' : 'Reps',
-            ),
-          ),
-          actions: [
-            OutlinedButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              style: stadiumOutline(ink),
-              child: const Text('Cancel'),
-            ),
-            OutlinedButton(
-              key: const Key('slot-duration-save'),
-              onPressed: () {
-                final parsed = parseSlotTime(field.text);
-                Navigator.of(dialogContext).pop(parsed);
-              },
-              style: stadiumOutline(ink),
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
-    if (next == null || !mounted) return;
-    final value = next.clamp(bounds.min, bounds.max);
-    if (value == bounds.value) return;
-    _setLength(value);
-  }
-
   @override
   Widget build(BuildContext context) {
     final slot = _draft;
@@ -271,7 +204,6 @@ class _SlotSheetState extends State<_SlotSheet> {
     final seconds = bounds?.value;
     final counting = movement != null && !timed;
     final lengthLabel = counting ? 'Reps' : 'Duration';
-    final lengthValue = seconds == null || !counting ? '' : '$seconds';
     final titleStyle = TextStyle(
       color: ink,
       fontSize: 22,
@@ -303,7 +235,6 @@ class _SlotSheetState extends State<_SlotSheet> {
           _slotLength(
             counting: counting,
             lengthLabel: lengthLabel,
-            lengthValue: lengthValue,
             seconds: seconds,
             bounds: bounds,
             ink: ink,
@@ -413,7 +344,6 @@ class _SlotSheetState extends State<_SlotSheet> {
   Widget _slotLength({
     required bool counting,
     required String lengthLabel,
-    required String lengthValue,
     required int? seconds,
     required _SlotBounds? bounds,
     required Color ink,
@@ -425,10 +355,14 @@ class _SlotSheetState extends State<_SlotSheet> {
         Text(lengthLabel, style: lineStyle),
         const SizedBox(height: 8),
         if (counting)
-          _repsStepper(
-            lengthValue: lengthValue,
-            bounds: bounds,
+          _SlotRepsEditor(
+            reps: bounds?.value ?? 1,
+            min: bounds?.min ?? 1,
+            max: bounds?.max ?? maxReps,
+            enabled: bounds != null,
+            ink: ink,
             lineStyle: lineStyle,
+            onChanged: _setLength,
           )
         else
           _SlotDurationEditor(
@@ -439,55 +373,6 @@ class _SlotSheetState extends State<_SlotSheet> {
             onChanged: _setLength,
           ),
       ],
-    );
-  }
-
-  Widget _repsStepper({
-    required String lengthValue,
-    required _SlotBounds? bounds,
-    required TextStyle lineStyle,
-  }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final fitted = _stepperSlotWidth(context, lineStyle);
-        final maxSlot = constraints.maxWidth - 128;
-        final width = maxSlot < fitted ? maxSlot : fitted;
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _HoldStep(
-              buttonKey: const Key('slot-duration-remove'),
-              tooltip: 'Less',
-              icon: Icons.remove,
-              onStep: bounds == null || bounds.value <= bounds.min
-                  ? null
-                  : () => _step(-1),
-            ),
-            SizedBox(
-              width: width < 0 ? 0 : width,
-              child: Center(
-                child: GestureDetector(
-                  key: const Key('slot-duration'),
-                  onTap: bounds == null ? null : _typeValue,
-                  child: Text(
-                    lengthValue,
-                    textAlign: TextAlign.center,
-                    style: lineStyle,
-                  ),
-                ),
-              ),
-            ),
-            _HoldStep(
-              buttonKey: const Key('slot-duration-add'),
-              tooltip: 'More',
-              icon: Icons.add,
-              onStep: bounds == null || bounds.value >= bounds.max
-                  ? null
-                  : () => _step(1),
-            ),
-          ],
-        );
-      },
     );
   }
 
@@ -626,6 +511,9 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
   Timer? _maxFlash;
   late final TextEditingController _minutesField;
   late final TextEditingController _secondsField;
+  late final FocusNode _minutesFocus;
+  late final FocusNode _secondsFocus;
+  final _fieldGroup = Object();
 
   @override
   void initState() {
@@ -633,6 +521,8 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
     _readSeconds(widget.seconds);
     _minutesField = TextEditingController(text: '$_minutes');
     _secondsField = TextEditingController(text: '$_seconds');
+    _minutesFocus = FocusNode()..addListener(_onFocusChange);
+    _secondsFocus = FocusNode()..addListener(_onFocusChange);
   }
 
   @override
@@ -645,6 +535,12 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
   @override
   void dispose() {
     _maxFlash?.cancel();
+    _minutesFocus
+      ..removeListener(_onFocusChange)
+      ..dispose();
+    _secondsFocus
+      ..removeListener(_onFocusChange)
+      ..dispose();
     _minutesField.dispose();
     _secondsField.dispose();
     super.dispose();
@@ -669,6 +565,36 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
     _minutesField.text = '$_minutes';
     _secondsField.text = '$_seconds';
     setState(() => _typing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_typing) return;
+      _minutesFocus.requestFocus();
+    });
+  }
+
+  void _stopTyping() {
+    if (!_typing) return;
+    _minutesFocus.unfocus();
+    _secondsFocus.unfocus();
+    final total = _minutes * 60 + _seconds;
+    _readSeconds(total);
+    widget.onChanged(total);
+    setState(() => _typing = false);
+  }
+
+  void _onFocusChange() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_typing) return;
+      if (_minutesFocus.hasFocus || _secondsFocus.hasFocus) return;
+      _stopTyping();
+    });
+  }
+
+  void _toggleTyping() {
+    if (_typing) {
+      _stopTyping();
+    } else {
+      _startTyping();
+    }
   }
 
   void _typeMinutes(String raw) {
@@ -711,30 +637,40 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
           children: [
             Expanded(
               child: _typing
-                  ? _durationField(
-                      fieldKey: const Key('slot-duration-minutes-field'),
-                      controller: _minutesField,
-                      suffix: 'min',
-                      onChanged: _typeMinutes,
+                  ? TapRegion(
+                      groupId: _fieldGroup,
+                      onTapOutside: (_) => _stopTyping(),
+                      child: _durationField(
+                        fieldKey: const Key('slot-duration-minutes-field'),
+                        controller: _minutesField,
+                        focusNode: _minutesFocus,
+                        suffix: 'm',
+                        onChanged: _typeMinutes,
+                      ),
                     )
                   : _durationMenu(
                       buttonKey: const Key('slot-duration-minutes'),
                       tooltip: 'Minutes',
                       value: _minutes,
-                      label: '$_minutes min',
+                      label: '$_minutes m',
                       values: _minuteChoices(_minutes),
-                      itemLabel: (value) => '$value min',
+                      itemLabel: (value) => '$value m',
                       onSelected: _pickMinutes,
                     ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: _typing
-                  ? _durationField(
-                      fieldKey: const Key('slot-duration-seconds-field'),
-                      controller: _secondsField,
-                      suffix: 's',
-                      onChanged: _typeSeconds,
+                  ? TapRegion(
+                      groupId: _fieldGroup,
+                      onTapOutside: (_) => _stopTyping(),
+                      child: _durationField(
+                        fieldKey: const Key('slot-duration-seconds-field'),
+                        controller: _secondsField,
+                        focusNode: _secondsFocus,
+                        suffix: 's',
+                        onChanged: _typeSeconds,
+                      ),
                     )
                   : _durationMenu(
                       buttonKey: const Key('slot-duration-seconds'),
@@ -747,12 +683,15 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
                     ),
             ),
             const SizedBox(width: 8),
-            CircleIconButton(
-              buttonKey: const Key('slot-duration-edit'),
-              tooltip: 'Type duration',
-              icon: Icons.edit,
-              compact: true,
-              onPressed: widget.enabled && !_typing ? _startTyping : null,
+            TapRegion(
+              groupId: _fieldGroup,
+              child: CircleIconButton(
+                buttonKey: const Key('slot-duration-edit'),
+                tooltip: 'Type duration',
+                icon: Icons.edit,
+                compact: true,
+                onPressed: widget.enabled ? _toggleTyping : null,
+              ),
             ),
           ],
         ),
@@ -797,18 +736,25 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: widget.lineStyle,
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: widget.lineStyle,
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Icon(
+                  Icons.arrow_drop_down_rounded,
+                  color: widget.ink,
+                  size: 24,
                 ),
               ),
-              Icon(Icons.arrow_drop_down_rounded, color: widget.ink, size: 24),
             ],
           ),
         ),
@@ -819,16 +765,19 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
   Widget _durationField({
     required Key fieldKey,
     required TextEditingController controller,
+    required FocusNode focusNode,
     required String suffix,
     required ValueChanged<String> onChanged,
   }) {
     return TextField(
       key: fieldKey,
       controller: controller,
+      focusNode: focusNode,
       enabled: widget.enabled,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       style: widget.lineStyle,
+      textAlign: TextAlign.center,
       onChanged: onChanged,
       decoration: InputDecoration(
         isDense: true,
@@ -862,4 +811,201 @@ List<int> _secondChoices(int current) {
   if (!values.contains(current)) values.add(current);
   values.sort();
   return values;
+}
+
+/// A rep count in a pill. A tap on the pill, or the pencil, opens a typed field.
+class _SlotRepsEditor extends StatefulWidget {
+  const _SlotRepsEditor({
+    required this.reps,
+    required this.min,
+    required this.max,
+    required this.enabled,
+    required this.ink,
+    required this.lineStyle,
+    required this.onChanged,
+  });
+
+  final int reps;
+  final int min;
+  final int max;
+  final bool enabled;
+  final Color ink;
+  final TextStyle lineStyle;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_SlotRepsEditor> createState() => _SlotRepsEditorState();
+}
+
+class _SlotRepsEditorState extends State<_SlotRepsEditor> {
+  var _typing = false;
+  late int _reps;
+  late final TextEditingController _field;
+  late final FocusNode _focus;
+  final _fieldGroup = Object();
+
+  @override
+  void initState() {
+    super.initState();
+    _reps = widget.reps;
+    _field = TextEditingController(text: '$_reps');
+    _focus = FocusNode()..addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(_SlotRepsEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_typing || widget.reps == oldWidget.reps) return;
+    _reps = widget.reps;
+  }
+
+  @override
+  void dispose() {
+    _focus
+      ..removeListener(_onFocusChange)
+      ..dispose();
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _startTyping() {
+    _field.text = '$_reps';
+    setState(() => _typing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_typing) return;
+      _focus.requestFocus();
+    });
+  }
+
+  void _stopTyping() {
+    if (!_typing) return;
+    _focus.unfocus();
+    final typed = int.tryParse(_field.text);
+    final next = (typed ?? _reps).clamp(widget.min, widget.max);
+    _reps = next;
+    _field.text = '$next';
+    widget.onChanged(next);
+    setState(() => _typing = false);
+  }
+
+  void _toggleTyping() {
+    if (_typing) {
+      _stopTyping();
+    } else {
+      _startTyping();
+    }
+  }
+
+  void _onFocusChange() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_typing) return;
+      if (_focus.hasFocus) return;
+      _stopTyping();
+    });
+  }
+
+  void _typeReps(String raw) {
+    final parsed = int.tryParse(raw);
+    if (parsed == null) return;
+    var next = parsed;
+    if (next > widget.max) {
+      next = widget.max;
+      _field.value = TextEditingValue(
+        text: '$next',
+        selection: TextSelection.collapsed(offset: '$next'.length),
+      );
+    }
+    if (next < widget.min) return;
+    setState(() => _reps = next);
+    widget.onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const pillRadius = BorderRadius.all(Radius.circular(999));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pillWidth = constraints.maxWidth * 0.5;
+        return Row(
+          key: const Key('slot-duration'),
+          children: [
+            SizedBox(
+              width: pillWidth,
+              child: _typing
+                  ? TapRegion(
+                      groupId: _fieldGroup,
+                      onTapOutside: (_) => _stopTyping(),
+                      child: TextField(
+                        key: const Key('slot-reps-field'),
+                        controller: _field,
+                        focusNode: _focus,
+                        enabled: widget.enabled,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        style: widget.lineStyle,
+                        textAlign: TextAlign.left,
+                        onChanged: _typeReps,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: pillRadius,
+                            borderSide: BorderSide(
+                              color: widget.ink.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: pillRadius,
+                            borderSide: BorderSide(
+                              color: widget.ink.withValues(alpha: 0.45),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : GestureDetector(
+                      onTap: widget.enabled ? _startTyping : null,
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          shape: StadiumBorder(
+                            side: BorderSide(
+                              color: widget.ink.withValues(alpha: 0.45),
+                            ),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            '$_reps',
+                            textAlign: TextAlign.left,
+                            style: widget.lineStyle,
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+            const Spacer(),
+            TapRegion(
+              groupId: _fieldGroup,
+              child: CircleIconButton(
+                buttonKey: const Key('slot-reps-edit'),
+                tooltip: 'Type reps',
+                icon: Icons.edit,
+                compact: true,
+                onPressed: widget.enabled ? _toggleTyping : null,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
