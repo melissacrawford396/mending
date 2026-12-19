@@ -131,6 +131,7 @@ void main() {
       expect(fresh.use24Hour, isTrue);
       expect(fresh.darkMode, isFalse);
       expect(fresh.weightUnit, WeightUnit.lb);
+      expect(fresh.idleTimeout, isTrue);
       expect(fresh.textSize, defaultTextSize);
       expect(fresh.tabIconSize, defaultTabIconSize);
       expect(fresh.alert, AlertMode.vibrate);
@@ -160,6 +161,7 @@ void main() {
       await model.setUse24Hour(false);
       await model.setDarkMode(true);
       await model.setWeightUnit(WeightUnit.kg);
+      await model.setIdleTimeout(false);
       await model.setTextSize(textSizeScales.length - 1);
       await model.setTabIconSize(tabIconScales.length - 1);
       await model.setAlert(AlertMode.off);
@@ -177,6 +179,7 @@ void main() {
       expect(again.use24Hour, isFalse);
       expect(again.darkMode, isTrue);
       expect(again.weightUnit, WeightUnit.kg);
+      expect(again.idleTimeout, isFalse);
       expect(again.textSize, textSizeScales.length - 1);
       expect(again.tabIconSize, tabIconScales.length - 1);
       expect(again.alert, AlertMode.off);
@@ -253,6 +256,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Melissa'), findsOneWidget);
     expect(find.text('24-hour time'), findsOneWidget);
+    expect(find.text('Idle timeout'), findsOneWidget);
     expect(find.text('Dark mode'), findsOneWidget);
     expect(find.text('Weight unit'), findsOneWidget);
     expect(find.text('Hold alert'), findsOneWidget);
@@ -285,6 +289,14 @@ void main() {
     );
     expect(find.byKey(const Key('use-24-hour')), findsOneWidget);
 
+    expect(model.idleTimeout, isTrue);
+    await tester.ensureVisible(find.byKey(const Key('idle-timeout')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('idle-timeout')));
+    await tester.pumpAndSettle();
+    expect(model.idleTimeout, isFalse);
+    expect(find.byKey(const Key('idle-timeout')), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('dark-mode')));
     await tester.pumpAndSettle();
     final colors = MendingColors.of(tester.element(find.byType(HomePage)));
@@ -298,6 +310,8 @@ void main() {
     String sizeLabel() =>
         tester.widget<Text>(find.byKey(const Key('text-size-label'))).data!;
     expect(sizeLabel(), 'Default');
+    await tester.ensureVisible(find.byKey(const Key('text-size-larger')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('text-size-larger')));
     await tester.pumpAndSettle();
     expect(model.textSize, 2);

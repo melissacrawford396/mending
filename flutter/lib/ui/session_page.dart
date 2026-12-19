@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import '../domain/effective.dart';
 import '../domain/exercise_timer.dart';
 import '../domain/hold_look.dart';
+import '../domain/idle_timeout.dart';
 import '../domain/movement_type.dart';
 import '../domain/routine.dart';
 import '../domain/session_plan.dart';
@@ -14,6 +15,7 @@ import '../state/mending_scope.dart';
 import 'alert_mark.dart';
 import 'body_area_icon.dart';
 import 'movement_visual_view.dart';
+import 'outline_controls.dart';
 import 'theme.dart';
 
 /// Route name for a guided exercise. The tab bar hides while this is on top.
@@ -72,6 +74,9 @@ class _LiveStep {
   var buzzed = false;
   var skipped = false;
 
+  /// Elapsed time when this step last confirmed it was still going.
+  Duration idleFrom = Duration.zero;
+
   bool get isRest => movement == null;
 }
 
@@ -89,6 +94,8 @@ class _SessionPageState extends State<SessionPage>
   var _skipAdvanced = false;
   int? _skipTo;
   var _alertArmed = false;
+  var _askingIdle = false;
+  var _leaveOpen = false;
   var _lifecycle = AppLifecycleState.resumed;
   late final AnimationController _skipX;
   late AppModel _devices;
@@ -121,6 +128,7 @@ class _SessionPageState extends State<SessionPage>
     _ticker = createTicker((_) {
       if (!mounted) return;
       _watchHold();
+      _watchIdle();
       setState(() {});
     })..start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -430,6 +438,47 @@ class _SessionPageState extends State<SessionPage>
         _elapsedOf(step) >= Duration(seconds: step.target);
     if (finished && !step.buzzed && _alertArmed) step.buzzed = true;
     _alertArmed = false;
+    _watchIdle();
+  }
+
+  int _idleTarget(_LiveStep step) {
+    return idleTargetSeconds(
+      resting: step.isRest,
+      timed: step.timed,
+      restSeconds: step.restSeconds,
+      target: step.target,
+    );
+  }
+
+  void _watchIdle() {
+    if (!mounted || _steps.isEmpty) return;
+    if (!MendingScope.of(context).idleTimeout) return;
+    if (_finishing || _skipping || _askingIdle || _leaveOpen) return;
+    if (_lifecycle != AppLifecycleState.resumed) return;
+    final step = _step;
+    final due = idlePromptAt(
+      targetSeconds: _idleTarget(step),
+      idleFrom: step.idleFrom,
+    );
+    if (_elapsedOf(step) < due) return;
+    unawaited(_askIdle());
+  }
+
+  Future<void> _askIdle() async {
+    if (_askingIdle || _finishing || !mounted) return;
+    _askingIdle = true;
+    final still = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => _StillExercisingDialog(now: _now),
+    );
+    _askingIdle = false;
+    if (!mounted || _finishing) return;
+    if (still == true) {
+      _step.idleFrom = _elapsedOf(_step);
+      return;
+    }
+    await _finish(_logged(through: _index));
   }
 
   Future<void> _finish(List<_LiveStep> logged) async {
@@ -465,11 +514,14 @@ class _SessionPageState extends State<SessionPage>
   }
 
   Future<void> _confirmLeave() async {
+    if (_askingIdle || _finishing) return;
+    _leaveOpen = true;
     final saving = _logged(through: _index);
     final choice = await showDialog<_Leave>(
       context: context,
       builder: (context) => _EndExerciseDialog(canSave: saving.isNotEmpty),
     );
+    _leaveOpen = false;
     if (!mounted || choice == null || choice == _Leave.stay) return;
     if (choice == _Leave.end) {
       _ticker?.stop();
@@ -1264,11 +1316,7 @@ class _StepMark extends StatelessWidget {
         width: edge,
         height: edge,
         child: Center(
-          child: Container(
-            width: 2,
-            height: compact ? 12 : 20,
-            color: color,
-          ),
+          child: Container(width: 2, height: compact ? 12 : 20, color: color),
         ),
       );
     }
@@ -1332,6 +1380,97 @@ String _clock(int seconds) {
   final minutes = safe ~/ 60;
   final rest = safe % 60;
   return '$minutes:${rest.toString().padLeft(2, '0')}';
+}
+
+class _StillExercisingDialog extends StatefulWidget {
+  const _StillExercisingDialog({required this.now});
+
+  final DateTime Function() now;
+
+  @override
+  State<_StillExercisingDialog> createState() => _StillExercisingDialogState();
+}
+
+class _StillExercisingDialogState extends State<_StillExercisingDialog>
+    with SingleTickerProviderStateMixin {
+  late final DateTime _opened = widget.now();
+  Ticker? _ticker;
+  var _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((_) {
+      if (!mounted || _closed) return;
+      if (_left <= 0) {
+        _close(false);
+        return;
+      }
+      setState(() {});
+    })..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    super.dispose();
+  }
+
+  int get _left => idleCountdownLeft(widget.now().difference(_opened));
+
+  void _close(bool still) {
+    if (_closed) return;
+    _closed = true;
+    _ticker?.stop();
+    Navigator.of(context).pop(still);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return PopScope(
+      canPop: false,
+      child: Dialog(
+        backgroundColor: context.mending.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Are you still exercising?',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '$_left',
+                key: const Key('idle-countdown'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 20),
+              OutlinedButton(
+                key: const Key('idle-still'),
+                onPressed: () => _close(true),
+                style: stadiumOutline(ink),
+                child: const Text('Still exercising'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 enum _Leave { stay, save, end }

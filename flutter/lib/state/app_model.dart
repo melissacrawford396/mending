@@ -58,6 +58,7 @@ class AppModel extends ChangeNotifier {
   var use24Hour = true;
   var darkMode = false;
   var weightUnit = WeightUnit.lb;
+  var idleTimeout = true;
   var textSize = defaultTextSize;
   var tabIconSize = defaultTabIconSize;
   var alert = AlertMode.vibrate;
@@ -100,6 +101,7 @@ class AppModel extends ChangeNotifier {
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
     weightUnit = data.weightUnit;
+    idleTimeout = data.idleTimeout;
     textSize = data.textSize;
     tabIconSize = data.tabIconSize;
     alert = data.alert;
@@ -254,6 +256,8 @@ class AppModel extends ChangeNotifier {
       _saveSettings(weightUnit: value);
 
   Future<void> cycleWeightUnit() => setWeightUnit(weightUnit.next);
+
+  Future<void> setIdleTimeout(bool value) => _saveSettings(idleTimeout: value);
 
   Future<void> setTextSize(int value) =>
       _saveSettings(textSize: clampTextSize(value));
@@ -429,6 +433,7 @@ class AppModel extends ChangeNotifier {
     bool? use24Hour,
     bool? darkMode,
     WeightUnit? weightUnit,
+    bool? idleTimeout,
     int? textSize,
     int? tabIconSize,
     AlertMode? alert,
@@ -443,6 +448,7 @@ class AppModel extends ChangeNotifier {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
     this.weightUnit = weightUnit ?? this.weightUnit;
+    this.idleTimeout = idleTimeout ?? this.idleTimeout;
     this.textSize = textSize ?? this.textSize;
     this.tabIconSize = tabIconSize ?? this.tabIconSize;
     this.alert = alert ?? this.alert;
@@ -457,6 +463,7 @@ class AppModel extends ChangeNotifier {
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
       weightUnit: this.weightUnit,
+      idleTimeout: this.idleTimeout,
       textSize: this.textSize,
       tabIconSize: this.tabIconSize,
       alert: this.alert,

@@ -29,6 +29,7 @@ class StoreData {
     this.use24Hour = true,
     this.darkMode = false,
     this.weightUnit = WeightUnit.lb,
+    this.idleTimeout = true,
     this.textSize = defaultTextSize,
     this.tabIconSize = defaultTabIconSize,
     this.alert = AlertMode.vibrate,
@@ -66,6 +67,9 @@ class StoreData {
 
   /// Pounds or kilograms for typed and shown weights.
   final WeightUnit weightUnit;
+
+  /// Ask if a session step runs too long. Default is on.
+  final bool idleTimeout;
 
   /// Index into [textSizeScales].
   final int textSize;
@@ -118,6 +122,7 @@ class StoreData {
     bool? use24Hour,
     bool? darkMode,
     WeightUnit? weightUnit,
+    bool? idleTimeout,
     int? textSize,
     int? tabIconSize,
     AlertMode? alert,
@@ -147,6 +152,7 @@ class StoreData {
       use24Hour: use24Hour ?? this.use24Hour,
       darkMode: darkMode ?? this.darkMode,
       weightUnit: weightUnit ?? this.weightUnit,
+      idleTimeout: idleTimeout ?? this.idleTimeout,
       textSize: textSize ?? this.textSize,
       tabIconSize: tabIconSize ?? this.tabIconSize,
       alert: alert ?? this.alert,
@@ -177,6 +183,7 @@ class StoreData {
     'use24Hour': use24Hour,
     'darkMode': darkMode,
     'weightUnit': weightUnit.name,
+    'idleTimeout': idleTimeout,
     'textSize': textSize,
     'tabIconSize': tabIconSize,
     'vibrate': alert.buzzes,
@@ -209,6 +216,7 @@ class StoreData {
       use24Hour: json['use24Hour'] as bool? ?? true,
       darkMode: json['darkMode'] as bool? ?? false,
       weightUnit: WeightUnit.parse(json['weightUnit']),
+      idleTimeout: json['idleTimeout'] as bool? ?? true,
       textSize: textSizeFromJson(json['textSize']),
       tabIconSize: tabIconSizeFromJson(json['tabIconSize']),
       alert: AlertMode.parse(
@@ -391,6 +399,7 @@ abstract class MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required WeightUnit weightUnit,
+    required bool idleTimeout,
     required int textSize,
     required int tabIconSize,
     required AlertMode alert,
@@ -476,6 +485,7 @@ class MemoryMendingStore implements MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required WeightUnit weightUnit,
+    required bool idleTimeout,
     required int textSize,
     required int tabIconSize,
     required AlertMode alert,
@@ -495,6 +505,7 @@ class MemoryMendingStore implements MendingStore {
       use24Hour: use24Hour,
       darkMode: darkMode,
       weightUnit: weightUnit,
+      idleTimeout: idleTimeout,
       textSize: textSize,
       tabIconSize: tabIconSize,
       alert: alert,
@@ -542,6 +553,7 @@ StoreData _copy(StoreData data) {
     use24Hour: data.use24Hour,
     darkMode: data.darkMode,
     weightUnit: data.weightUnit,
+    idleTimeout: data.idleTimeout,
     textSize: data.textSize,
     tabIconSize: data.tabIconSize,
     alert: data.alert,
@@ -641,6 +653,7 @@ class PrefsMendingStore implements MendingStore {
     required bool use24Hour,
     required bool darkMode,
     required WeightUnit weightUnit,
+    required bool idleTimeout,
     required int textSize,
     required int tabIconSize,
     required AlertMode alert,
@@ -660,6 +673,7 @@ class PrefsMendingStore implements MendingStore {
       use24Hour: use24Hour,
       darkMode: darkMode,
       weightUnit: weightUnit,
+      idleTimeout: idleTimeout,
       textSize: textSize,
       tabIconSize: tabIconSize,
       alert: alert,

@@ -237,6 +237,12 @@ class _AppMenuState extends State<_AppMenu> {
                       value: model.use24Hour,
                       onChanged: model.setUse24Hour,
                     ),
+                    SwitchListTile(
+                      key: const Key('idle-timeout'),
+                      title: Text('Idle timeout', style: TextStyle(color: ink)),
+                      value: model.idleTimeout,
+                      onChanged: model.setIdleTimeout,
+                    ),
                     ListTile(
                       key: const Key('menu-advanced'),
                       title: Text('Advanced', style: TextStyle(color: ink)),

@@ -3307,6 +3307,147 @@ void main() {
     );
   });
 
+  testWidgets('a step that runs 20 minutes asks if you are still exercising', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await startExercise(tester, 'Ankle stretch', celebrate: false);
+
+    clock = clock.add(const Duration(minutes: 19, seconds: 59));
+    await tester.pump();
+    expect(find.text('Are you still exercising?'), findsNothing);
+
+    clock = clock.add(const Duration(seconds: 1));
+    await openIdlePrompt(tester);
+    expect(find.text('Are you still exercising?'), findsOneWidget);
+    expect(find.byKey(const Key('idle-countdown')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('idle-countdown'))).data,
+      '60',
+    );
+    final still = tester.widget<OutlinedButton>(
+      find.byKey(const Key('idle-still')),
+    );
+    expect(still.style?.shape?.resolve({}), isA<StadiumBorder>());
+
+    clock = clock.add(const Duration(seconds: 1));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('idle-countdown'))).data,
+      '59',
+    );
+  });
+
+  testWidgets('a 15 minute hold asks 60 minutes past its target', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await pushTimedSession(tester, seconds: 15 * 60);
+
+    clock = clock.add(const Duration(minutes: 74));
+    await tester.pump();
+    expect(find.text('Are you still exercising?'), findsNothing);
+
+    clock = clock.add(const Duration(minutes: 1));
+    await openIdlePrompt(tester);
+    expect(find.text('Are you still exercising?'), findsOneWidget);
+  });
+
+  testWidgets('still exercising keeps the session and asks again later', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await startExercise(tester, 'Ankle stretch', celebrate: false);
+
+    clock = clock.add(const Duration(minutes: 20));
+    await openIdlePrompt(tester);
+    await tester.tap(find.byKey(const Key('idle-still')));
+    await tester.pump();
+    expect(find.text('Are you still exercising?'), findsNothing);
+    expect(find.byType(SessionPage), findsOneWidget);
+
+    clock = clock.add(const Duration(minutes: 19, seconds: 59));
+    await tester.pump();
+    expect(find.text('Are you still exercising?'), findsNothing);
+
+    clock = clock.add(const Duration(seconds: 1));
+    await openIdlePrompt(tester);
+    expect(find.text('Are you still exercising?'), findsOneWidget);
+  });
+
+  testWidgets('the idle countdown ends the run and saves reached steps', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    final model = await start(
+      tester,
+      now: () => clock,
+      size: const Size(390, 1400),
+    );
+    await startExercise(
+      tester,
+      'Ankle stretch',
+      rest: true,
+      again: true,
+      celebrate: false,
+    );
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    expect(find.text('Rest'), findsOneWidget);
+
+    clock = clock.add(const Duration(minutes: 20));
+    await openIdlePrompt(tester);
+    clock = clock.add(const Duration(seconds: 60));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(SessionPage), findsNothing);
+    expect(find.text('Are you still exercising?'), findsNothing);
+    expect(model.completions, hasLength(1));
+    expect(model.completions.single.movementId, 'ankle-stretch');
+    expect(model.completions.single.setReps, [30]);
+  });
+
+  testWidgets('the idle timeout switch leaves a long step running', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    final model = await start(
+      tester,
+      now: () => clock,
+      size: const Size(390, 1400),
+    );
+    await model.setIdleTimeout(false);
+    await startExercise(tester, 'Ankle stretch', celebrate: false);
+
+    clock = clock.add(const Duration(minutes: 20));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Are you still exercising?'), findsNothing);
+    expect(find.byType(SessionPage), findsOneWidget);
+  });
+
+  testWidgets('the idle prompt waits while the leave dialog is open', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await startExercise(tester, 'Ankle stretch', celebrate: false);
+    await tester.pageBack();
+    await tester.pump();
+    expect(find.text('End exercise?'), findsOneWidget);
+
+    clock = clock.add(const Duration(minutes: 20));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Are you still exercising?'), findsNothing);
+    expect(find.text('End exercise?'), findsOneWidget);
+  });
+
   testWidgets('backing out of a top tab asks before leaving', (tester) async {
     await start(tester);
     await tester.binding.handlePopRoute();
@@ -3411,6 +3552,43 @@ List<SessionPlanStep> movementSteps(
     movementFor: (id) => id == movement.id ? movement : null,
     exerciseFor: (_) => exercise,
   );
+}
+
+Future<void> openIdlePrompt(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump();
+}
+
+Future<void> pushTimedSession(
+  WidgetTester tester, {
+  required int seconds,
+}) async {
+  await openMovement(tester, 'Ankle stretch');
+  final context = tester.element(find.byType(MovementPage));
+  final model = MendingScope.of(context);
+  final movement = model.catalog.find('ankle-stretch')!;
+  unawaited(
+    Navigator.of(context).push<SessionStepResult>(
+      MaterialPageRoute<SessionStepResult>(
+        settings: const RouteSettings(name: sessionRouteName),
+        builder: (_) => SessionPage.routine(
+          steps: [
+            SessionPlanStep.exercise(
+              movement: movement,
+              count: seconds,
+              timed: true,
+              setNumber: 1,
+              setCount: 1,
+            ),
+          ],
+          routineName: movement.name,
+          routineId: null,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
 Future<void> pushExerciseSession(
