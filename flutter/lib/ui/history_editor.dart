@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/completion.dart';
 import '../domain/effective.dart';
+import '../domain/weight_unit.dart';
 import '../state/mending_scope.dart';
 import 'confirm_delete.dart';
+import 'outline_controls.dart';
 import 'theme.dart';
 
 /// Opens the editor for one logged session.
@@ -41,6 +44,8 @@ class _HistoryEditorState extends State<_HistoryEditor> {
   late TimeOfDay _time;
   late int _sets;
   late int _reps;
+  late bool _assisted;
+  final _weight = TextEditingController();
 
   @override
   void didChangeDependencies() {
@@ -66,6 +71,17 @@ class _HistoryEditorState extends State<_HistoryEditor> {
     _reps = _timed
         ? count.clamp(minHoldSeconds, maxHoldSeconds)
         : count.clamp(1, maxReps);
+    final kg = widget.completion.weight;
+    _assisted = (kg ?? 0) < 0;
+    _weight.text = kg == null
+        ? ''
+        : formatWeightAmount(amountFromKilograms(kg.abs(), model.weightUnit));
+  }
+
+  @override
+  void dispose() {
+    _weight.dispose();
+    super.dispose();
   }
 
   Future<void> _pickDate() async {
@@ -112,11 +128,17 @@ class _HistoryEditorState extends State<_HistoryEditor> {
       _time.hour,
       _time.minute,
     );
-    await MendingScope.of(context).updateCompletion(
+    final model = MendingScope.of(context);
+    final typed = parseWeightAmount(_weight.text);
+    final kg = typed == null
+        ? null
+        : kilogramsFrom(typed.abs(), model.weightUnit);
+    await model.updateCompletion(
       widget.completion.copyWith(
         completedAt: when,
         reps: _reps,
         setReps: List<int>.filled(_sets, _reps),
+        weight: kg == null ? null : (_assisted ? -kg : kg),
       ),
     );
     if (!mounted) return;
@@ -176,11 +198,7 @@ class _HistoryEditorState extends State<_HistoryEditor> {
             ),
             _PickerRow(
               label: 'Time',
-              value: clockLabel(
-                _time.hour,
-                _time.minute,
-                use24Hour: use24Hour,
-              ),
+              value: clockLabel(_time.hour, _time.minute, use24Hour: use24Hour),
               onTap: _pickTime,
             ),
             _StepperRow(
@@ -198,6 +216,12 @@ class _HistoryEditorState extends State<_HistoryEditor> {
               onAdd: _reps < (_timed ? maxHoldSeconds : maxReps)
                   ? () => _changeReps(1)
                   : null,
+            ),
+            _WeightRow(
+              controller: _weight,
+              unit: MendingScope.of(context).weightUnit,
+              assisted: _assisted,
+              onAssisted: () => setState(() => _assisted = !_assisted),
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -276,6 +300,72 @@ class _StepperRow extends StatelessWidget {
         ),
         IconButton(onPressed: onAdd, icon: const Icon(Icons.add)),
       ],
+    );
+  }
+}
+
+class _WeightRow extends StatelessWidget {
+  const _WeightRow({
+    required this.controller,
+    required this.unit,
+    required this.assisted,
+    required this.onAssisted,
+  });
+
+  final TextEditingController controller;
+  final WeightUnit unit;
+  final bool assisted;
+  final VoidCallback onAssisted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          const SizedBox(width: 64, child: Text('Weight', style: _labelStyle)),
+          Expanded(
+            child: TextField(
+              key: const Key('history-weight-field'),
+              controller: controller,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              ],
+              style: const TextStyle(color: mendingInk, fontSize: 16),
+              decoration: InputDecoration(
+                isDense: true,
+                suffixText: unit.suffix,
+                suffixStyle: const TextStyle(color: mendingInk, fontSize: 16),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            key: const Key('history-weight-assisted'),
+            onPressed: onAssisted,
+            style: stadiumOutline(mendingInk).copyWith(
+              minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              ),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              side: WidgetStatePropertyAll(
+                BorderSide(
+                  color: assisted
+                      ? mendingBlue
+                      : mendingInk.withValues(alpha: 0.45),
+                  width: assisted ? 4 : 1,
+                ),
+              ),
+            ),
+            child: const Text('Assisted'),
+          ),
+        ],
+      ),
     );
   }
 }

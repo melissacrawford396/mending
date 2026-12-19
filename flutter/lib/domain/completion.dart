@@ -1,6 +1,7 @@
 import 'effective.dart';
 import 'profile.dart';
 import 'routine.dart';
+import 'weight_unit.dart';
 
 var _nextCompletion = 0;
 
@@ -24,6 +25,7 @@ class Completion {
     required int reps,
     List<int>? setReps,
     this.side,
+    this.weight,
   }) : reps = reps,
        setReps = List.unmodifiable(setReps ?? List<int>.filled(sets, reps)),
        sets = (setReps ?? List<int>.filled(sets, reps)).length;
@@ -45,11 +47,15 @@ class Completion {
   /// Both, left, or right. Empty means none, and is left out of the save.
   final SlotSide? side;
 
+  /// Kilograms. Negative means assisted. Empty means none, and is left out.
+  final double? weight;
+
   Completion copyWith({
     String? id,
     DateTime? completedAt,
     int? reps,
     List<int>? setReps,
+    Object? weight = _keepWeight,
   }) {
     final nextSetReps = setReps ?? this.setReps;
     return Completion(
@@ -61,6 +67,7 @@ class Completion {
       reps: reps ?? this.reps,
       setReps: nextSetReps,
       side: side,
+      weight: identical(weight, _keepWeight) ? this.weight : weight as double?,
     );
   }
 
@@ -73,6 +80,7 @@ class Completion {
     'reps': reps,
     'setReps': setReps,
     if (side != null) 'side': side!.name,
+    if (weight != null) 'weight': weight,
   };
 
   factory Completion.fromJson(Map<String, dynamic> json) {
@@ -93,9 +101,12 @@ class Completion {
       reps: reps,
       setReps: parsed.isEmpty ? null : parsed,
       side: SlotSide.parse(json['side']),
+      weight: weightFromJson(json['weight']),
     );
   }
 }
+
+const _keepWeight = Object();
 
 /// A session removed from the calendar, kept until [deletedRetention] ends.
 /// Open Trash from the menu to restore it.

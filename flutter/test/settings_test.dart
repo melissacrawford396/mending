@@ -6,6 +6,7 @@ import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/data_export.dart';
 import 'package:mending/domain/tab_icon_size.dart';
 import 'package:mending/domain/text_size.dart';
+import 'package:mending/domain/weight_unit.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/profile.dart';
 import 'package:mending/domain/routine.dart';
@@ -20,6 +21,13 @@ import 'test_catalog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('switching units converts the shown weight', () {
+    final kg = kilogramsFrom(10, WeightUnit.lb);
+    expect(formatWeight(kg, WeightUnit.lb), '10 lb');
+    expect(formatWeight(kg, WeightUnit.kg), '4.5 kg');
+    expect(formatWeight(-kg, WeightUnit.lb), '-10 lb');
+  });
 
   test('shortDate follows 24-hour and 12-hour clocks', () {
     final evening = DateTime(2026, 11, 2, 18, 30);
@@ -122,6 +130,7 @@ void main() {
       });
       expect(fresh.use24Hour, isTrue);
       expect(fresh.darkMode, isFalse);
+      expect(fresh.weightUnit, WeightUnit.lb);
       expect(fresh.textSize, defaultTextSize);
       expect(fresh.tabIconSize, defaultTabIconSize);
       expect(fresh.alert, AlertMode.vibrate);
@@ -150,6 +159,7 @@ void main() {
       await model.load();
       await model.setUse24Hour(false);
       await model.setDarkMode(true);
+      await model.setWeightUnit(WeightUnit.kg);
       await model.setTextSize(textSizeScales.length - 1);
       await model.setTabIconSize(tabIconScales.length - 1);
       await model.setAlert(AlertMode.off);
@@ -166,6 +176,7 @@ void main() {
       await again.load();
       expect(again.use24Hour, isFalse);
       expect(again.darkMode, isTrue);
+      expect(again.weightUnit, WeightUnit.kg);
       expect(again.textSize, textSizeScales.length - 1);
       expect(again.tabIconSize, tabIconScales.length - 1);
       expect(again.alert, AlertMode.off);
@@ -234,12 +245,22 @@ void main() {
     await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
 
+    final menu = tester.getRect(find.byKey(const Key('app-menu')));
+    final search = tester.getRect(find.byKey(const Key('home-search')));
+    expect(menu.right, closeTo(search.right, 1));
+
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
     expect(find.text('Melissa'), findsOneWidget);
     expect(find.text('24-hour time'), findsOneWidget);
     expect(find.text('Dark mode'), findsOneWidget);
+    expect(find.text('Weight unit'), findsOneWidget);
     expect(find.text('Hold alert'), findsOneWidget);
+    final animations = tester.getRect(find.byKey(const Key('menu-animations')));
+    final unit = tester.getRect(find.byKey(const Key('weight-unit')));
+    final dark = tester.getRect(find.byKey(const Key('dark-mode')));
+    expect(animations.bottom, lessThanOrEqualTo(unit.top + 1));
+    expect(unit.bottom, lessThanOrEqualTo(dark.top + 1));
     expect(model.alert, AlertMode.vibrate);
     expect(find.byKey(const Key('menu-notifications')), findsOneWidget);
     expect(find.byKey(const Key('menu-alert-sound')), findsNothing);
@@ -249,6 +270,11 @@ void main() {
     expect(model.alert, AlertMode.sound);
     expect(find.text('Vibrate and sound'), findsOneWidget);
     expect(find.byKey(const Key('vibrate')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('weight-unit')));
+    await tester.pumpAndSettle();
+    expect(model.weightUnit, WeightUnit.kg);
+    expect(find.text('kg'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('use-24-hour')));
     await tester.pumpAndSettle();
@@ -568,7 +594,11 @@ void main() {
           reviews: const [],
           skippedReviewSession: null,
           routines: const [
-            Routine(id: 'morning', name: 'Morning', profileId: melissaProfileId),
+            Routine(
+              id: 'morning',
+              name: 'Morning',
+              profileId: melissaProfileId,
+            ),
           ],
         ),
       ),

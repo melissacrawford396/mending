@@ -247,6 +247,7 @@ class _TabPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mending'),
+        actionsPadding: const EdgeInsets.only(right: 16),
         actions: const [AppMenuButton()],
       ),
       body: body,

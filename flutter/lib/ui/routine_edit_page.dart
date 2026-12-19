@@ -10,6 +10,7 @@ import '../domain/readiness.dart';
 import '../domain/routine.dart';
 import '../domain/session_plan.dart';
 import '../domain/undo_stack.dart';
+import '../domain/weight_unit.dart';
 import '../state/mending_scope.dart';
 import 'confirm_delete.dart';
 import 'outline_controls.dart';
@@ -176,7 +177,9 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
           a[i].count != b[i].count ||
           a[i].seconds != b[i].seconds ||
           a[i].side != b[i].side ||
-          a[i].timed != b[i].timed) {
+          a[i].timed != b[i].timed ||
+          a[i].weight != b[i].weight ||
+          a[i].sets != b[i].sets) {
         return false;
       }
     }
@@ -274,6 +277,9 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       count: slot.count,
       side: slot.side,
       timed: slot.timed,
+      weight: slot.weight,
+      sets: slot.setCount,
+      seconds: slot.setCount > 1 ? slot.restSeconds : slot.seconds,
     );
   }
 
@@ -1441,12 +1447,16 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                             size: 32,
                           )
                         else if (movement != null)
-                          BodyAreaIcon(
-                            area: effectiveArea(
-                              movement,
-                              model.findExercise(movement.id),
+                          _SlotThumb(
+                            index: index,
+                            sets: slot.setCount,
+                            child: BodyAreaIcon(
+                              area: effectiveArea(
+                                movement,
+                                model.findExercise(movement.id),
+                              ),
+                              size: 40,
                             ),
-                            size: 40,
                           )
                         else
                           Icon(Icons.accessibility_new, color: ink),
@@ -1487,6 +1497,48 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The body icon, with the set count on the top left when there is more than one.
+class _SlotThumb extends StatelessWidget {
+  const _SlotThumb({
+    required this.index,
+    required this.sets,
+    required this.child,
+  });
+
+  final int index;
+  final int sets;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (sets < 2) return child;
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          Positioned(
+            left: 0,
+            top: 0,
+            child: Text(
+              '$sets',
+              key: Key('slot-sets-badge-$index'),
+              style: TextStyle(
+                color: context.mending.ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                height: 1,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -181,6 +181,34 @@ class _SlotSheetState extends State<_SlotSheet> {
     });
   }
 
+  void _setWeight(double? weight) {
+    final slot = _draft;
+    if (slot == null || slot.isRest) return;
+    setState(() {
+      _draft = slot.copyWith(weight: weight);
+    });
+  }
+
+  void _setSets(int sets) {
+    final slot = _draft;
+    if (slot == null || slot.isRest) return;
+    final next = sets.clamp(1, maxSlotSets);
+    setState(() {
+      _draft = slot.copyWith(
+        sets: next,
+        seconds: next >= 2 ? (slot.seconds ?? defaultRestSeconds) : slot.seconds,
+      );
+    });
+  }
+
+  void _setSetRest(int seconds) {
+    final slot = _draft;
+    if (slot == null || slot.isRest) return;
+    setState(() {
+      _draft = slot.copyWith(seconds: seconds);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final slot = _draft;
@@ -243,6 +271,19 @@ class _SlotSheetState extends State<_SlotSheet> {
           if (slot != null && !slot.isRest) ...[
             const SizedBox(height: 20),
             _slotSide(slot: slot, ink: ink, lineStyle: lineStyle),
+            const SizedBox(height: 20),
+            _slotWeight(
+              slot: slot,
+              unit: model.weightUnit,
+              ink: ink,
+              lineStyle: lineStyle,
+            ),
+            const SizedBox(height: 20),
+            _slotSets(slot: slot, ink: ink, lineStyle: lineStyle),
+            if (slot.setCount >= 2) ...[
+              const SizedBox(height: 20),
+              _slotSetRest(slot: slot, ink: ink, lineStyle: lineStyle),
+            ],
           ],
           const SizedBox(height: 40),
           _slotActions(ink: ink),
@@ -423,6 +464,88 @@ class _SlotSheetState extends State<_SlotSheet> {
     );
   }
 
+  Widget _slotWeight({
+    required RoutineSlot slot,
+    required WeightUnit unit,
+    required Color ink,
+    required TextStyle lineStyle,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Weight', style: lineStyle),
+        const SizedBox(height: 8),
+        _SlotWeightEditor(
+          kg: slot.weight,
+          unit: unit,
+          ink: ink,
+          lineStyle: lineStyle,
+          onChanged: _setWeight,
+        ),
+      ],
+    );
+  }
+
+  Widget _slotSets({
+    required RoutineSlot slot,
+    required Color ink,
+    required TextStyle lineStyle,
+  }) {
+    return Row(
+      children: [
+        Text('Sets', style: lineStyle),
+        const SizedBox(width: 10),
+        Text(
+          '${slot.setCount}',
+          key: const Key('slot-sets'),
+          style: lineStyle.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(width: 16),
+        CircleIconButton(
+          buttonKey: const Key('slot-sets-remove'),
+          tooltip: 'Fewer sets',
+          icon: Icons.remove,
+          compact: true,
+          onPressed: slot.setCount <= 1
+              ? null
+              : () => _setSets(slot.setCount - 1),
+        ),
+        const SizedBox(width: 12),
+        CircleIconButton(
+          buttonKey: const Key('slot-sets-add'),
+          tooltip: 'More sets',
+          icon: Icons.add,
+          compact: true,
+          onPressed: slot.setCount >= maxSlotSets
+              ? null
+              : () => _setSets(slot.setCount + 1),
+        ),
+      ],
+    );
+  }
+
+  Widget _slotSetRest({
+    required RoutineSlot slot,
+    required Color ink,
+    required TextStyle lineStyle,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Rest', style: lineStyle),
+        const SizedBox(height: 8),
+        _SlotDurationEditor(
+          keyPrefix: 'slot-set-rest',
+          seconds: slot.restSeconds,
+          enabled: true,
+          ink: ink,
+          lineStyle: lineStyle,
+          onChanged: _setSetRest,
+        ),
+      ],
+    );
+  }
+
   Widget _slotActions({required Color ink}) {
     return Row(
       children: [
@@ -486,6 +609,7 @@ class _SlotSheetState extends State<_SlotSheet> {
 /// Minutes and seconds for a hold or a rest. The pencil opens typed fields.
 class _SlotDurationEditor extends StatefulWidget {
   const _SlotDurationEditor({
+    this.keyPrefix = 'slot-duration',
     required this.seconds,
     required this.enabled,
     required this.ink,
@@ -493,6 +617,7 @@ class _SlotDurationEditor extends StatefulWidget {
     required this.onChanged,
   });
 
+  final String keyPrefix;
   final int seconds;
   final bool enabled;
   final Color ink;
@@ -629,8 +754,9 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final prefix = widget.keyPrefix;
     return Column(
-      key: const Key('slot-duration'),
+      key: Key(prefix),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
@@ -641,7 +767,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
                       groupId: _fieldGroup,
                       onTapOutside: (_) => _stopTyping(),
                       child: _durationField(
-                        fieldKey: const Key('slot-duration-minutes-field'),
+                        fieldKey: Key('$prefix-minutes-field'),
                         controller: _minutesField,
                         focusNode: _minutesFocus,
                         suffix: 'm',
@@ -649,7 +775,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
                       ),
                     )
                   : _durationMenu(
-                      buttonKey: const Key('slot-duration-minutes'),
+                      buttonKey: Key('$prefix-minutes'),
                       tooltip: 'Minutes',
                       value: _minutes,
                       label: '$_minutes m',
@@ -665,7 +791,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
                       groupId: _fieldGroup,
                       onTapOutside: (_) => _stopTyping(),
                       child: _durationField(
-                        fieldKey: const Key('slot-duration-seconds-field'),
+                        fieldKey: Key('$prefix-seconds-field'),
                         controller: _secondsField,
                         focusNode: _secondsFocus,
                         suffix: 's',
@@ -673,7 +799,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
                       ),
                     )
                   : _durationMenu(
-                      buttonKey: const Key('slot-duration-seconds'),
+                      buttonKey: Key('$prefix-seconds'),
                       tooltip: 'Seconds',
                       value: _seconds,
                       label: '$_seconds s',
@@ -686,7 +812,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
             TapRegion(
               groupId: _fieldGroup,
               child: CircleIconButton(
-                buttonKey: const Key('slot-duration-edit'),
+                buttonKey: Key('$prefix-edit'),
                 tooltip: 'Type duration',
                 icon: Icons.edit,
                 compact: true,
@@ -699,7 +825,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
           const SizedBox(height: 4),
           Text(
             'Max value',
-            key: const Key('slot-duration-max'),
+            key: Key('$prefix-max'),
             textAlign: TextAlign.right,
             style: widget.lineStyle.copyWith(fontSize: 16),
           ),
@@ -1006,6 +1132,241 @@ class _SlotRepsEditorState extends State<_SlotRepsEditor> {
           ],
         );
       },
+    );
+  }
+}
+
+/// A typed weight in a pill. Assisted stores the load as a negative.
+class _SlotWeightEditor extends StatefulWidget {
+  const _SlotWeightEditor({
+    required this.kg,
+    required this.unit,
+    required this.ink,
+    required this.lineStyle,
+    required this.onChanged,
+  });
+
+  final double? kg;
+  final WeightUnit unit;
+  final Color ink;
+  final TextStyle lineStyle;
+  final ValueChanged<double?> onChanged;
+
+  @override
+  State<_SlotWeightEditor> createState() => _SlotWeightEditorState();
+}
+
+class _SlotWeightEditorState extends State<_SlotWeightEditor> {
+  var _typing = false;
+  late bool _assisted;
+  late final TextEditingController _field;
+  late final FocusNode _focus;
+  final _fieldGroup = Object();
+
+  @override
+  void initState() {
+    super.initState();
+    _assisted = (widget.kg ?? 0) < 0;
+    _field = TextEditingController(text: _shownAmount());
+    _focus = FocusNode()..addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(_SlotWeightEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_typing) return;
+    if (widget.kg == oldWidget.kg && widget.unit == oldWidget.unit) return;
+    _assisted = (widget.kg ?? 0) < 0;
+    _field.text = _shownAmount();
+  }
+
+  @override
+  void dispose() {
+    _focus
+      ..removeListener(_onFocusChange)
+      ..dispose();
+    _field.dispose();
+    super.dispose();
+  }
+
+  String _shownAmount() {
+    final kg = widget.kg;
+    if (kg == null) return '';
+    return formatWeightAmount(amountFromKilograms(kg.abs(), widget.unit));
+  }
+
+  void _startTyping() {
+    _field.text = _shownAmount();
+    setState(() => _typing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_typing) return;
+      _focus.requestFocus();
+    });
+  }
+
+  void _stopTyping() {
+    if (!_typing) return;
+    _focus.unfocus();
+    _commit(_field.text);
+    setState(() => _typing = false);
+  }
+
+  void _toggleTyping() {
+    if (_typing) {
+      _stopTyping();
+    } else {
+      _startTyping();
+    }
+  }
+
+  void _onFocusChange() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_typing) return;
+      if (_focus.hasFocus) return;
+      _stopTyping();
+    });
+  }
+
+  void _typeWeight(String raw) {
+    final typed = parseWeightAmount(raw);
+    if (typed == null) {
+      widget.onChanged(null);
+      return;
+    }
+    final kg = kilogramsFrom(typed.abs(), widget.unit);
+    widget.onChanged(_assisted ? -kg : kg);
+  }
+
+  void _toggleAssisted() {
+    setState(() => _assisted = !_assisted);
+    final raw = _field.text.isNotEmpty ? _field.text : _shownAmount();
+    _commit(raw);
+  }
+
+  void _commit(String raw) {
+    final typed = parseWeightAmount(raw);
+    if (typed == null) {
+      widget.onChanged(null);
+      _field.text = '';
+      return;
+    }
+    final amount = typed.abs();
+    _field.text = formatWeightAmount(amount);
+    final kg = kilogramsFrom(amount, widget.unit);
+    widget.onChanged(_assisted ? -kg : kg);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const pillRadius = BorderRadius.all(Radius.circular(999));
+    final shown = _shownAmount();
+    return Row(
+      key: const Key('slot-weight'),
+      children: [
+        Expanded(
+          child: _typing
+              ? TapRegion(
+                  groupId: _fieldGroup,
+                  onTapOutside: (_) => _stopTyping(),
+                  child: TextField(
+                    key: const Key('slot-weight-field'),
+                    controller: _field,
+                    focusNode: _focus,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                    ],
+                    style: widget.lineStyle,
+                    textAlign: TextAlign.left,
+                    onChanged: _typeWeight,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      suffixText: widget.unit.suffix,
+                      suffixStyle: widget.lineStyle,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: pillRadius,
+                        borderSide: BorderSide(
+                          color: widget.ink.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: pillRadius,
+                        borderSide: BorderSide(
+                          color: widget.ink.withValues(alpha: 0.45),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : GestureDetector(
+                  onTap: _startTyping,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: widget.ink.withValues(alpha: 0.45),
+                        ),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      child: Text(
+                        shown.isEmpty
+                            ? widget.unit.suffix
+                            : '$shown ${widget.unit.suffix}',
+                        textAlign: TextAlign.left,
+                        style: widget.lineStyle,
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          key: const Key('slot-weight-assisted'),
+          onPressed: _toggleAssisted,
+          style: stadiumOutline(widget.ink).copyWith(
+            minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            ),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+            textStyle: const WidgetStatePropertyAll(
+              TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            side: WidgetStatePropertyAll(
+              BorderSide(
+                color: _assisted
+                    ? context.mending.blue
+                    : widget.ink.withValues(alpha: 0.45),
+                width: _assisted ? 4 : 1,
+              ),
+            ),
+          ),
+          child: const Text('Assisted', maxLines: 1, softWrap: false),
+        ),
+        const SizedBox(width: 8),
+        TapRegion(
+          groupId: _fieldGroup,
+          child: CircleIconButton(
+            buttonKey: const Key('slot-weight-edit'),
+            tooltip: 'Type weight',
+            icon: Icons.edit,
+            compact: true,
+            onPressed: _toggleTyping,
+          ),
+        ),
+      ],
     );
   }
 }

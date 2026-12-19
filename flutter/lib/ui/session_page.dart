@@ -51,7 +51,8 @@ class _LiveStep {
       roundCount = plan.roundCount,
       side = plan.side,
       playedSide = plan.playedSide,
-      slotId = plan.slotId;
+      slotId = plan.slotId,
+      weight = plan.weight;
 
   final MovementType? movement;
   int reps;
@@ -65,6 +66,7 @@ class _LiveStep {
   final String? side;
   final SlotSide? playedSide;
   final String? slotId;
+  final double? weight;
   Duration elapsed = Duration.zero;
   DateTime? runningSince;
   var buzzed = false;
@@ -447,6 +449,7 @@ class _SessionPageState extends State<SessionPage>
         reps: step.reps,
         setReps: [step.reps],
         side: step.playedSide,
+        weight: step.weight,
       );
     }
     unawaited(_devices.showTimer(null));
@@ -1176,12 +1179,37 @@ class _SessionPageState extends State<SessionPage>
     );
   }
 
+  bool _slotRepeats(String? slotId, int round) {
+    if (slotId == null) return false;
+    var n = 0;
+    for (final step in _steps) {
+      if (step.round == round && step.slotId == slotId && !step.isRest) {
+        n++;
+      }
+    }
+    return n > 1;
+  }
+
+  /// Remaining sets of the exercise you are on stay small, so the sets left
+  /// are easy to see.
+  bool _compactMark(int index) {
+    if (index <= _index) return false;
+    if (!_slotRepeats(_step.slotId, _step.round)) return false;
+    final mark = _steps[index];
+    return mark.round == _step.round && mark.slotId == _step.slotId;
+  }
+
+  double _markEdge(int index) => _compactMark(index) ? 20 : 32;
+
   bool _roundMarksOverflow(double maxWidth) {
     final indexes = _indexesInRound(_step.round);
     if (indexes.length < 2) return false;
-    const mark = 32.0;
     const gap = 6.0;
-    final width = indexes.length * mark + (indexes.length - 1) * gap;
+    var width = 0.0;
+    for (var n = 0; n < indexes.length; n++) {
+      if (n > 0) width += gap;
+      width += _markEdge(indexes[n]);
+    }
     return width > maxWidth;
   }
 
@@ -1195,6 +1223,7 @@ class _SessionPageState extends State<SessionPage>
             if (n > 0) const SizedBox(width: 6),
             _StepMark(
               step: _steps[indexes[n]],
+              compact: _compactMark(indexes[n]),
               place: indexes[n] < _index
                   ? _Mark.done
                   : indexes[n] == _index
@@ -1211,14 +1240,20 @@ class _SessionPageState extends State<SessionPage>
 enum _Mark { done, current, ahead }
 
 class _StepMark extends StatelessWidget {
-  const _StepMark({required this.step, required this.place});
+  const _StepMark({
+    required this.step,
+    required this.place,
+    this.compact = false,
+  });
 
   final _LiveStep step;
   final _Mark place;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final ink = context.mending.ink;
+    final edge = compact ? 20.0 : 32.0;
     if (step.isRest) {
       final color = switch (place) {
         _Mark.done => ink,
@@ -1226,16 +1261,22 @@ class _StepMark extends StatelessWidget {
         _Mark.ahead => const Color(0xFFB0B6C2),
       };
       return SizedBox(
-        width: 32,
-        height: 32,
-        child: Center(child: Container(width: 2, height: 20, color: color)),
+        width: edge,
+        height: edge,
+        child: Center(
+          child: Container(
+            width: 2,
+            height: compact ? 12 : 20,
+            color: color,
+          ),
+        ),
       );
     }
     final movement = step.movement!;
     final model = MendingScope.of(context);
     final icon = BodyAreaIcon(
       area: effectiveArea(movement, model.findExercise(movement.id)),
-      size: 22,
+      size: compact ? 14 : 22,
     );
     final picture = switch (place) {
       _Mark.done => ColorFiltered(
@@ -1252,8 +1293,8 @@ class _StepMark extends StatelessWidget {
       _Mark.current => icon,
     };
     return Container(
-      width: 32,
-      height: 32,
+      width: edge,
+      height: edge,
       alignment: Alignment.center,
       decoration: place == _Mark.current
           ? BoxDecoration(

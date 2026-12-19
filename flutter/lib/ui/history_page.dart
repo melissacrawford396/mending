@@ -7,6 +7,7 @@ import '../domain/movement_visual.dart';
 import '../domain/review_prompt.dart';
 import '../domain/routine.dart';
 import '../domain/undo_stack.dart';
+import '../domain/weight_unit.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
@@ -693,6 +694,19 @@ class _SetLine extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       mark,
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                if (index == 0)
+                  if (row.weight case final kg?) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      formatWeight(kg, MendingScope.of(context).weightUnit),
+                      key: Key('history-weight-${row.id}'),
                       style: TextStyle(
                         color: ink,
                         fontSize: 16,

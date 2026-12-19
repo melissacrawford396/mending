@@ -12,6 +12,7 @@ import '../domain/profile.dart';
 import '../domain/review_row.dart';
 import '../domain/reminders.dart';
 import '../domain/routine.dart';
+import '../domain/weight_unit.dart';
 
 const _keep = Object();
 
@@ -27,6 +28,7 @@ class StoreData {
     this.routines = const [],
     this.use24Hour = true,
     this.darkMode = false,
+    this.weightUnit = WeightUnit.lb,
     this.textSize = defaultTextSize,
     this.tabIconSize = defaultTabIconSize,
     this.alert = AlertMode.vibrate,
@@ -61,6 +63,9 @@ class StoreData {
   final List<Routine> routines;
   final bool use24Hour;
   final bool darkMode;
+
+  /// Pounds or kilograms for typed and shown weights.
+  final WeightUnit weightUnit;
 
   /// Index into [textSizeScales].
   final int textSize;
@@ -112,6 +117,7 @@ class StoreData {
     Object? skippedReviewSession = _keep,
     bool? use24Hour,
     bool? darkMode,
+    WeightUnit? weightUnit,
     int? textSize,
     int? tabIconSize,
     AlertMode? alert,
@@ -140,6 +146,7 @@ class StoreData {
           : skippedReviewSession as String?,
       use24Hour: use24Hour ?? this.use24Hour,
       darkMode: darkMode ?? this.darkMode,
+      weightUnit: weightUnit ?? this.weightUnit,
       textSize: textSize ?? this.textSize,
       tabIconSize: tabIconSize ?? this.tabIconSize,
       alert: alert ?? this.alert,
@@ -169,6 +176,7 @@ class StoreData {
     'skippedReviewSession': skippedReviewSession,
     'use24Hour': use24Hour,
     'darkMode': darkMode,
+    'weightUnit': weightUnit.name,
     'textSize': textSize,
     'tabIconSize': tabIconSize,
     'vibrate': alert.buzzes,
@@ -200,6 +208,7 @@ class StoreData {
       skippedReviewSession: json['skippedReviewSession'] as String?,
       use24Hour: json['use24Hour'] as bool? ?? true,
       darkMode: json['darkMode'] as bool? ?? false,
+      weightUnit: WeightUnit.parse(json['weightUnit']),
       textSize: textSizeFromJson(json['textSize']),
       tabIconSize: tabIconSizeFromJson(json['tabIconSize']),
       alert: AlertMode.parse(
@@ -381,6 +390,7 @@ abstract class MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
+    required WeightUnit weightUnit,
     required int textSize,
     required int tabIconSize,
     required AlertMode alert,
@@ -465,6 +475,7 @@ class MemoryMendingStore implements MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
+    required WeightUnit weightUnit,
     required int textSize,
     required int tabIconSize,
     required AlertMode alert,
@@ -483,6 +494,7 @@ class MemoryMendingStore implements MendingStore {
     _cache = _cache.copyWith(
       use24Hour: use24Hour,
       darkMode: darkMode,
+      weightUnit: weightUnit,
       textSize: textSize,
       tabIconSize: tabIconSize,
       alert: alert,
@@ -529,6 +541,7 @@ StoreData _copy(StoreData data) {
     skippedReviewSession: data.skippedReviewSession,
     use24Hour: data.use24Hour,
     darkMode: data.darkMode,
+    weightUnit: data.weightUnit,
     textSize: data.textSize,
     tabIconSize: data.tabIconSize,
     alert: data.alert,
@@ -627,6 +640,7 @@ class PrefsMendingStore implements MendingStore {
   Future<void> saveSettings({
     required bool use24Hour,
     required bool darkMode,
+    required WeightUnit weightUnit,
     required int textSize,
     required int tabIconSize,
     required AlertMode alert,
@@ -645,6 +659,7 @@ class PrefsMendingStore implements MendingStore {
     _cache = _cache.copyWith(
       use24Hour: use24Hour,
       darkMode: darkMode,
+      weightUnit: weightUnit,
       textSize: textSize,
       tabIconSize: tabIconSize,
       alert: alert,

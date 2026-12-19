@@ -3221,6 +3221,92 @@ void main() {
     );
   });
 
+  testWidgets('a slot types weight, and assisted play logs a negative', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1600));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Weight'), findsOneWidget);
+    expect(find.byKey(const Key('slot-duration-remove')), findsNothing);
+    await tester.tap(find.byKey(const Key('slot-weight-edit')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('slot-weight-field')), '20');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-weight-assisted')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-weight-edit')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-apply')));
+    await tester.pumpAndSettle();
+
+    final saved = madeRoutines(model).single.slots.single.weight;
+    expect(saved, isNotNull);
+    expect(saved!, lessThan(0));
+    expect(saved.abs() * 2.2046226218, closeTo(20, 0.05));
+
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(model.completions, isNotEmpty);
+    expect(model.completions.last.weight, saved);
+  });
+
+  testWidgets('a slot can set repeats and shows that count on the row', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1600));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sets'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('slot-sets'))).data, '1');
+    expect(find.text('Rest'), findsNothing);
+    expect(find.byKey(const Key('slot-set-rest')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('slot-sets-add')));
+    await tester.pump();
+    expect(tester.widget<Text>(find.byKey(const Key('slot-sets'))).data, '2');
+    expect(find.text('Rest'), findsOneWidget);
+    expect(find.byKey(const Key('slot-set-rest')), findsOneWidget);
+    expect(find.text('0 m'), findsWidgets);
+    expect(find.text('30 s'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('slot-apply')));
+    await tester.pumpAndSettle();
+
+    final saved = madeRoutines(model).single.slots.single;
+    expect(saved.setCount, 2);
+    expect(saved.restSeconds, 30);
+    expect(find.byKey(const Key('slot-sets-badge-0')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('slot-sets-badge-0'))).data,
+      '2',
+    );
+  });
+
   testWidgets('backing out of a top tab asks before leaving', (tester) async {
     await start(tester);
     await tester.binding.handlePopRoute();

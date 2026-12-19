@@ -8,6 +8,7 @@ import 'package:mending/domain/profile.dart';
 import 'package:mending/domain/review_prompt.dart';
 import 'package:mending/domain/routine.dart';
 import 'package:mending/domain/sensation.dart';
+import 'package:mending/domain/weight_unit.dart';
 import 'package:mending/main.dart';
 import 'package:mending/state/app_model.dart';
 import 'package:mending/ui/body_area_icon.dart';
@@ -411,6 +412,49 @@ void main() {
     expect(find.text('09:00'), findsOneWidget);
     expect(find.text('10:00'), findsOneWidget);
     expect(find.text('11:00'), findsOneWidget);
+  });
+
+  testWidgets('history shows signed weight and the editor can change it', (
+    tester,
+  ) async {
+    final kg = kilogramsFrom(20, WeightUnit.lb);
+    final model = await start(
+      tester,
+      logged([
+        Completion(
+          id: 'weighted',
+          user: melissaProfileId,
+          movementId: 'toe-flex',
+          completedAt: DateTime(2026, 11, 25, 8),
+          sets: 1,
+          reps: 10,
+          weight: -kg,
+        ),
+      ]),
+    );
+    await openHistory(tester);
+    await tester.tap(find.byKey(const ValueKey('history-day-2026-11-25')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('history-expand-toe-flex')));
+    await tester.pump();
+    expect(find.text('-20 lb'), findsOneWidget);
+
+    await tester.tap(find.text('08:00'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('history-weight-field')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('history-weight-field')), '15');
+    await tester.tap(find.byKey(const Key('history-weight-assisted')));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      model.completions.single.weight,
+      closeTo(kilogramsFrom(15, WeightUnit.lb), 0.001),
+    );
+    expect(find.text('15 lb'), findsOneWidget);
   });
 
   testWidgets('history text stays light in dark mode', (tester) async {

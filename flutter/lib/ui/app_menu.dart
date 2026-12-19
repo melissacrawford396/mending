@@ -216,6 +216,15 @@ class _AppMenuState extends State<_AppMenu> {
                         );
                       },
                     ),
+                    ListTile(
+                      key: const Key('weight-unit'),
+                      title: Text('Weight unit', style: TextStyle(color: ink)),
+                      subtitle: Text(
+                        model.weightUnit.suffix,
+                        style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                      ),
+                      onTap: model.cycleWeightUnit,
+                    ),
                     SwitchListTile(
                       key: const Key('dark-mode'),
                       title: Text('Dark mode', style: TextStyle(color: ink)),
