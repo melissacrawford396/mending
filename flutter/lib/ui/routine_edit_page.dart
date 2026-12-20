@@ -1773,6 +1773,7 @@ class _DurationTypeButton extends StatelessWidget {
     required this.ink,
     required this.onPressed,
     this.fontSize = 22,
+    this.height,
   });
 
   final Key buttonKey;
@@ -1781,6 +1782,7 @@ class _DurationTypeButton extends StatelessWidget {
   final Color ink;
   final VoidCallback onPressed;
   final double fontSize;
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
@@ -1788,12 +1790,17 @@ class _DurationTypeButton extends StatelessWidget {
       key: buttonKey,
       onPressed: onPressed,
       style: stadiumOutline(ink).copyWith(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+        minimumSize: WidgetStatePropertyAll(Size(0, height ?? 40)),
+        maximumSize: height == null
+            ? null
+            : WidgetStatePropertyAll(Size(double.infinity, height!)),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
+        visualDensity: height == null
+            ? VisualDensity.compact
+            : VisualDensity.standard,
         textStyle: WidgetStatePropertyAll(
           TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700),
         ),

@@ -1449,6 +1449,32 @@ void main() {
     expect(find.byKey(const Key('slot-duration-minutes')), findsOneWidget);
     expect(find.byKey(const Key('slot-duration-seconds')), findsOneWidget);
     expect(find.byKey(const Key('slot-duration-add')), findsNothing);
+    final typeHeight = tester
+        .getSize(find.byKey(const Key('slot-type-time')))
+        .height;
+    expect(typeHeight, 40);
+    expect(
+      tester.getSize(find.byKey(const Key('slot-side-both'))).height,
+      typeHeight,
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('slot-duration-minutes'))).height,
+      typeHeight,
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('slot-weight'))).height,
+      typeHeight,
+    );
+    await tester.tap(find.byKey(const Key('slot-duration-edit')));
+    await tester.pump();
+    expect(
+      tester
+          .getSize(find.byKey(const Key('slot-duration-minutes-field')))
+          .height,
+      typeHeight,
+    );
+    await tester.tap(find.byKey(const Key('slot-duration-edit')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('slot-duration-minutes')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('2 m').last);
