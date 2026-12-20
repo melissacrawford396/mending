@@ -3,6 +3,26 @@ part of 'routine_edit_page.dart';
 /// Height of Type, side, duration, reps, and weight pills on the slot sheet.
 const _slotPillHeight = 40.0;
 
+/// Light blue-grey for the Sets pill outline and the minus and plus ends.
+Color _slotSetsFill(BuildContext context) {
+  final colors = context.mending;
+  final mutedBlue = Color.lerp(colors.blue, Colors.grey, 0.55)!;
+  return Color.lerp(colors.paper, mutedBlue, 0.38)!;
+}
+
+/// Corner radius of the Type and Side segmented rectangles.
+const _slotSegmentRadius = 8.0;
+
+/// Width of the Duration label, so Reps, Weight, and Rest start in the same place.
+double _slotHeadingWidth(BuildContext context, TextStyle style) {
+  final painter = TextPainter(
+    text: TextSpan(text: 'Duration', style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  return painter.width.ceilToDouble() + 1;
+}
+
 class _SlotBounds {
   const _SlotBounds({
     required this.value,
@@ -239,19 +259,20 @@ class _SlotSheetState extends State<_SlotSheet> {
     final lengthLabel = counting ? 'Reps' : 'Duration';
     final titleStyle = TextStyle(
       color: ink,
-      fontSize: 24,
+      fontSize: 22,
       fontWeight: FontWeight.w800,
     );
     final headingStyle = TextStyle(
       color: ink,
-      fontSize: 20,
+      fontSize: 18,
       fontWeight: FontWeight.w700,
     );
     final fieldStyle = TextStyle(
       color: ink,
-      fontSize: 20,
+      fontSize: 18,
       fontWeight: FontWeight.w700,
     );
+    final labelWidth = _slotHeadingWidth(context, headingStyle);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -267,12 +288,18 @@ class _SlotSheetState extends State<_SlotSheet> {
           _DottedRule(color: ink.withValues(alpha: 0.35)),
           if (movement != null) ...[
             const SizedBox(height: 20),
-            _slotType(timed: timed, ink: ink, headingStyle: headingStyle),
+            _slotType(
+              timed: timed,
+              ink: ink,
+              headingStyle: headingStyle,
+              labelWidth: labelWidth,
+            ),
           ],
           const SizedBox(height: 20),
           _slotLength(
             counting: counting,
             lengthLabel: lengthLabel,
+            labelWidth: labelWidth,
             seconds: seconds,
             bounds: bounds,
             ink: ink,
@@ -289,23 +316,29 @@ class _SlotSheetState extends State<_SlotSheet> {
               ink: ink,
               headingStyle: headingStyle,
               fieldStyle: fieldStyle,
+              labelWidth: labelWidth,
             ),
             const SizedBox(height: 20),
             _slotSets(
               slot: slot,
-              ink: ink,
               headingStyle: headingStyle,
               fieldStyle: fieldStyle,
             ),
-            if (slot.setCount >= 2) ...[
-              const SizedBox(height: 20),
-              _slotSetRest(
+            const SizedBox(height: 20),
+            Visibility(
+              key: const Key('slot-set-rest-space'),
+              visible: slot.setCount >= 2,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: _slotSetRest(
                 slot: slot,
                 ink: ink,
                 headingStyle: headingStyle,
                 fieldStyle: fieldStyle,
+                labelWidth: labelWidth,
               ),
-            ],
+            ),
           ],
           const SizedBox(height: 40),
           _slotActions(ink: ink),
@@ -376,32 +409,32 @@ class _SlotSheetState extends State<_SlotSheet> {
     required bool timed,
     required Color ink,
     required TextStyle headingStyle,
+    required double labelWidth,
   }) {
     return Row(
       children: [
-        Text('Type', style: headingStyle),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _DurationTypeButton(
-            buttonKey: const Key('slot-type-time'),
-            label: 'Time',
-            selected: timed,
-            ink: ink,
-            fontSize: 20,
-            height: _slotPillHeight,
-            onPressed: () => _setTimed(true),
-          ),
+        SizedBox(
+          width: labelWidth,
+          child: Text('Type', style: headingStyle),
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: _DurationTypeButton(
-            buttonKey: const Key('slot-type-reps'),
-            label: 'Reps',
-            selected: !timed,
+          child: _SlotSegmented(
             ink: ink,
-            fontSize: 20,
-            height: _slotPillHeight,
-            onPressed: () => _setTimed(false),
+            segments: [
+              _SlotSegment(
+                buttonKey: const Key('slot-type-time'),
+                label: 'Time',
+                selected: timed,
+                onPressed: () => _setTimed(true),
+              ),
+              _SlotSegment(
+                buttonKey: const Key('slot-type-reps'),
+                label: 'Reps',
+                selected: !timed,
+                onPressed: () => _setTimed(false),
+              ),
+            ],
           ),
         ),
       ],
@@ -411,35 +444,45 @@ class _SlotSheetState extends State<_SlotSheet> {
   Widget _slotLength({
     required bool counting,
     required String lengthLabel,
+    required double labelWidth,
     required int? seconds,
     required _SlotBounds? bounds,
     required Color ink,
     required TextStyle headingStyle,
     required TextStyle fieldStyle,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
       children: [
-        Text(lengthLabel, style: headingStyle),
-        const SizedBox(height: 8),
-        if (counting)
-          _SlotRepsEditor(
-            reps: bounds?.value ?? 1,
-            min: bounds?.min ?? 1,
-            max: bounds?.max ?? maxReps,
-            enabled: bounds != null,
-            ink: ink,
-            lineStyle: fieldStyle,
-            onChanged: _setLength,
-          )
-        else
-          _SlotDurationEditor(
-            seconds: seconds ?? 0,
-            enabled: bounds != null,
-            ink: ink,
-            lineStyle: fieldStyle,
-            onChanged: _setLength,
+        SizedBox(
+          width: labelWidth,
+          child: Text(
+            lengthLabel,
+            key: const Key('slot-length-label'),
+            maxLines: 1,
+            softWrap: false,
+            style: headingStyle,
           ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: counting
+              ? _SlotRepsEditor(
+                  reps: bounds?.value ?? 1,
+                  min: bounds?.min ?? 1,
+                  max: bounds?.max ?? maxReps,
+                  enabled: bounds != null,
+                  ink: ink,
+                  lineStyle: fieldStyle,
+                  onChanged: _setLength,
+                )
+              : _SlotDurationEditor(
+                  seconds: seconds ?? 0,
+                  enabled: bounds != null,
+                  ink: ink,
+                  lineStyle: fieldStyle,
+                  onChanged: _setLength,
+                ),
+        ),
       ],
     );
   }
@@ -454,42 +497,16 @@ class _SlotSheetState extends State<_SlotSheet> {
       children: [
         Text('Which Side?', style: headingStyle),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            for (final choice in SlotSide.values) ...[
-              if (choice != SlotSide.both) const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  key: Key('slot-side-${choice.name}'),
-                  onPressed: () => _setSide(choice),
-                  style: stadiumOutline(ink).copyWith(
-                    minimumSize: const WidgetStatePropertyAll(
-                      Size(0, _slotPillHeight),
-                    ),
-                    maximumSize: const WidgetStatePropertyAll(
-                      Size(double.infinity, _slotPillHeight),
-                    ),
-                    padding: const WidgetStatePropertyAll(
-                      EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                    ),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.standard,
-                    textStyle: const WidgetStatePropertyAll(
-                      TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                    ),
-                    side: WidgetStatePropertyAll(
-                      BorderSide(
-                        color: slot.side == choice
-                            ? context.mending.blue
-                            : ink.withValues(alpha: 0.45),
-                        width: slot.side == choice ? 4 : 1,
-                      ),
-                    ),
-                  ),
-                  child: Text(choice.label, maxLines: 1, softWrap: false),
-                ),
+        _SlotSegmented(
+          ink: ink,
+          segments: [
+            for (final choice in SlotSide.values)
+              _SlotSegment(
+                buttonKey: Key('slot-side-${choice.name}'),
+                label: choice.label,
+                selected: slot.side == choice,
+                onPressed: () => _setSide(choice),
               ),
-            ],
           ],
         ),
       ],
@@ -502,18 +519,27 @@ class _SlotSheetState extends State<_SlotSheet> {
     required Color ink,
     required TextStyle headingStyle,
     required TextStyle fieldStyle,
+    required double labelWidth,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
       children: [
-        Text('Weight', style: headingStyle),
-        const SizedBox(height: 8),
-        _SlotWeightEditor(
-          kg: slot.weight,
-          unit: unit,
-          ink: ink,
-          lineStyle: fieldStyle,
-          onChanged: _setWeight,
+        SizedBox(
+          width: labelWidth,
+          child: Text(
+            'Weight',
+            key: const Key('slot-weight-label'),
+            style: headingStyle,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _SlotWeightEditor(
+            kg: slot.weight,
+            unit: unit,
+            ink: ink,
+            lineStyle: fieldStyle,
+            onChanged: _setWeight,
+          ),
         ),
       ],
     );
@@ -521,38 +547,58 @@ class _SlotSheetState extends State<_SlotSheet> {
 
   Widget _slotSets({
     required RoutineSlot slot,
-    required Color ink,
     required TextStyle headingStyle,
     required TextStyle fieldStyle,
   }) {
+    final outline = _slotSetsFill(context);
     return Row(
       children: [
         Text('Sets', style: headingStyle),
-        const SizedBox(width: 10),
-        Text(
-          '${slot.setCount}',
-          key: const Key('slot-sets'),
-          style: fieldStyle.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(width: 16),
-        CircleIconButton(
-          buttonKey: const Key('slot-sets-remove'),
-          tooltip: 'Fewer sets',
-          icon: Icons.remove,
-          compact: true,
-          onPressed: slot.setCount <= 1
-              ? null
-              : () => _setSets(slot.setCount - 1),
-        ),
-        const SizedBox(width: 12),
-        CircleIconButton(
-          buttonKey: const Key('slot-sets-add'),
-          tooltip: 'More sets',
-          icon: Icons.add,
-          compact: true,
-          onPressed: slot.setCount >= maxSlotSets
-              ? null
-              : () => _setSets(slot.setCount + 1),
+        const SizedBox(width: 8),
+        Expanded(
+          child: SizedBox(
+            height: _slotPillHeight,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                shape: StadiumBorder(side: BorderSide(color: outline)),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(_slotPillHeight / 2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SlotTubeIcon(
+                      buttonKey: const Key('slot-sets-remove'),
+                      tooltip: 'Fewer sets',
+                      icon: Icons.remove,
+                      onPressed: slot.setCount <= 1
+                          ? null
+                          : () => _setSets(slot.setCount - 1),
+                    ),
+                    Container(width: 1, color: outline),
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          '${slot.setCount}',
+                          key: const Key('slot-sets'),
+                          style: fieldStyle.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                    Container(width: 1, color: outline),
+                    _SlotTubeIcon(
+                      buttonKey: const Key('slot-sets-add'),
+                      tooltip: 'More sets',
+                      icon: Icons.add,
+                      onPressed: slot.setCount >= maxSlotSets
+                          ? null
+                          : () => _setSets(slot.setCount + 1),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -563,19 +609,28 @@ class _SlotSheetState extends State<_SlotSheet> {
     required Color ink,
     required TextStyle headingStyle,
     required TextStyle fieldStyle,
+    required double labelWidth,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
       children: [
-        Text('Rest', style: headingStyle),
-        const SizedBox(height: 8),
-        _SlotDurationEditor(
-          keyPrefix: 'slot-set-rest',
-          seconds: slot.restSeconds,
-          enabled: true,
-          ink: ink,
-          lineStyle: fieldStyle,
-          onChanged: _setSetRest,
+        SizedBox(
+          width: labelWidth,
+          child: Text(
+            'Rest',
+            key: const Key('slot-rest-label'),
+            style: headingStyle,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _SlotDurationEditor(
+            keyPrefix: 'slot-set-rest',
+            seconds: slot.restSeconds,
+            enabled: true,
+            ink: ink,
+            lineStyle: fieldStyle,
+            onChanged: _setSetRest,
+          ),
         ),
       ],
     );
@@ -606,7 +661,7 @@ class _SlotSheetState extends State<_SlotSheet> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
               textStyle: const WidgetStatePropertyAll(
-                TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
             ),
             child: const Text('Cancel'),
@@ -629,7 +684,7 @@ class _SlotSheetState extends State<_SlotSheet> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
               textStyle: const TextStyle(
-                fontSize: 20,
+                fontSize: 18,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -742,6 +797,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
   }
 
   void _onFocusChange() {
+    setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_typing) return;
       if (_minutesFocus.hasFocus || _secondsFocus.hasFocus) return;
@@ -797,51 +853,84 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
         Row(
           children: [
             Expanded(
-              child: _typing
-                  ? TapRegion(
-                      groupId: _fieldGroup,
-                      onTapOutside: (_) => _stopTyping(),
-                      child: _durationField(
-                        fieldKey: Key('$prefix-minutes-field'),
-                        controller: _minutesField,
-                        focusNode: _minutesFocus,
-                        suffix: 'm',
-                        onChanged: _typeMinutes,
+              child: SizedBox(
+                key: Key('$prefix-tube'),
+                height: _slotPillHeight,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: StadiumBorder(
+                      side: BorderSide(
+                        color: _typing
+                            ? context.mending.blue
+                            : widget.ink.withValues(alpha: 0.45),
+                        width: _typing ? 2 : 1,
                       ),
-                    )
-                  : _durationMenu(
-                      buttonKey: Key('$prefix-minutes'),
-                      tooltip: 'Minutes',
-                      value: _minutes,
-                      label: '$_minutes m',
-                      values: _minuteChoices(_minutes),
-                      itemLabel: (value) => '$value m',
-                      onSelected: _pickMinutes,
                     ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _typing
-                  ? TapRegion(
-                      groupId: _fieldGroup,
-                      onTapOutside: (_) => _stopTyping(),
-                      child: _durationField(
-                        fieldKey: Key('$prefix-seconds-field'),
-                        controller: _secondsField,
-                        focusNode: _secondsFocus,
-                        suffix: 's',
-                        onChanged: _typeSeconds,
-                      ),
-                    )
-                  : _durationMenu(
-                      buttonKey: Key('$prefix-seconds'),
-                      tooltip: 'Seconds',
-                      value: _seconds,
-                      label: '$_seconds s',
-                      values: _secondChoices(_seconds),
-                      itemLabel: (value) => '$value s',
-                      onSelected: _pickSeconds,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(_slotPillHeight / 2),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _typing
+                              ? TapRegion(
+                                  groupId: _fieldGroup,
+                                  onTapOutside: (_) => _stopTyping(),
+                                  child: _durationField(
+                                    pillKey: Key('$prefix-minutes-pill'),
+                                    fieldKey: Key('$prefix-minutes-field'),
+                                    controller: _minutesField,
+                                    focusNode: _minutesFocus,
+                                    suffix: 'm',
+                                    onChanged: _typeMinutes,
+                                  ),
+                                )
+                              : _durationMenu(
+                                  buttonKey: Key('$prefix-minutes'),
+                                  tooltip: 'Minutes',
+                                  value: _minutes,
+                                  label: '$_minutes m',
+                                  values: _minuteChoices(_minutes),
+                                  itemLabel: (value) => '$value m',
+                                  onSelected: _pickMinutes,
+                                ),
+                        ),
+                        Container(
+                          width: 1,
+                          color: _typing
+                              ? context.mending.blue
+                              : widget.ink.withValues(alpha: 0.45),
+                        ),
+                        Expanded(
+                          child: _typing
+                              ? TapRegion(
+                                  groupId: _fieldGroup,
+                                  onTapOutside: (_) => _stopTyping(),
+                                  child: _durationField(
+                                    pillKey: Key('$prefix-seconds-pill'),
+                                    fieldKey: Key('$prefix-seconds-field'),
+                                    controller: _secondsField,
+                                    focusNode: _secondsFocus,
+                                    suffix: 's',
+                                    onChanged: _typeSeconds,
+                                  ),
+                                )
+                              : _durationMenu(
+                                  buttonKey: Key('$prefix-seconds'),
+                                  tooltip: 'Seconds',
+                                  value: _seconds,
+                                  label: '$_seconds s',
+                                  values: _secondChoices(_seconds),
+                                  itemLabel: (value) => '$value s',
+                                  onSelected: _pickSeconds,
+                                ),
+                        ),
+                      ],
                     ),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(width: 8),
             TapRegion(
@@ -892,34 +981,14 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
       ],
       child: SizedBox(
         height: _slotPillHeight,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: StadiumBorder(
-              side: BorderSide(color: widget.ink.withValues(alpha: 0.45)),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: widget.lineStyle,
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Icon(
-                    Icons.arrow_drop_down_rounded,
-                    color: widget.ink,
-                    size: 24,
-                  ),
-                ),
-              ],
-            ),
+        width: double.infinity,
+        child: Center(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: widget.lineStyle,
           ),
         ),
       ),
@@ -927,37 +996,54 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
   }
 
   Widget _durationField({
+    required Key pillKey,
     required Key fieldKey,
     required TextEditingController controller,
     required FocusNode focusNode,
     required String suffix,
     required ValueChanged<String> onChanged,
   }) {
+    final digits = controller.text.isEmpty ? '0' : controller.text;
+    final painter = TextPainter(
+      text: TextSpan(text: digits, style: widget.lineStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final fieldWidth = painter.width.ceilToDouble() + 8;
     return SizedBox(
+      key: pillKey,
       height: _slotPillHeight,
-      child: TextField(
-        key: fieldKey,
-        controller: controller,
-        focusNode: focusNode,
-        enabled: widget.enabled,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        style: widget.lineStyle,
-        textAlign: TextAlign.center,
-        textAlignVertical: TextAlignVertical.center,
-        onChanged: onChanged,
-        decoration: InputDecoration(
-          isDense: true,
-          suffixText: suffix,
-          suffixStyle: widget.lineStyle,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(24),
-            borderSide: BorderSide(color: widget.ink.withValues(alpha: 0.45)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(24),
-            borderSide: BorderSide(color: widget.ink.withValues(alpha: 0.45)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: fieldWidth,
+                  child: TextField(
+                    key: fieldKey,
+                    controller: controller,
+                    focusNode: focusNode,
+                    enabled: widget.enabled,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    style: widget.lineStyle,
+                    textAlign: TextAlign.center,
+                    textAlignVertical: TextAlignVertical.center,
+                    onChanged: onChanged,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+                Text(' $suffix', style: widget.lineStyle),
+              ],
+            ),
           ),
         ),
       ),
@@ -1095,6 +1181,7 @@ class _SlotRepsEditorState extends State<_SlotRepsEditor> {
           key: const Key('slot-duration'),
           children: [
             SizedBox(
+              key: const Key('slot-reps-pill'),
               width: pillWidth,
               height: _slotPillHeight,
               child: _typing
@@ -1111,7 +1198,7 @@ class _SlotRepsEditorState extends State<_SlotRepsEditor> {
                           FilteringTextInputFormatter.digitsOnly,
                         ],
                         style: widget.lineStyle,
-                        textAlign: TextAlign.left,
+                        textAlign: TextAlign.center,
                         textAlignVertical: TextAlignVertical.center,
                         onChanged: _typeReps,
                         decoration: InputDecoration(
@@ -1147,10 +1234,10 @@ class _SlotRepsEditorState extends State<_SlotRepsEditor> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Align(
-                            alignment: Alignment.centerLeft,
+                            alignment: Alignment.center,
                             child: Text(
                               '$_reps',
-                              textAlign: TextAlign.left,
+                              textAlign: TextAlign.center,
                               style: widget.lineStyle,
                             ),
                           ),
@@ -1232,6 +1319,16 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
     return formatWeightAmount(amountFromKilograms(kg.abs(), widget.unit));
   }
 
+  double _weightFieldWidth(BuildContext context) {
+    final digits = _field.text.isEmpty ? '0' : _field.text;
+    final painter = TextPainter(
+      text: TextSpan(text: digits, style: widget.lineStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    return painter.width.ceilToDouble() + 8;
+  }
+
   void _startTyping() {
     _field.text = _shownAmount();
     setState(() => _typing = true);
@@ -1257,6 +1354,7 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
   }
 
   void _onFocusChange() {
+    setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_typing) return;
       if (_focus.hasFocus) return;
@@ -1265,6 +1363,7 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
   }
 
   void _typeWeight(String raw) {
+    setState(() {});
     final typed = parseWeightAmount(raw);
     if (typed == null) {
       widget.onChanged(null);
@@ -1287,93 +1386,272 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
 
   @override
   Widget build(BuildContext context) {
-    const pillRadius = BorderRadius.all(Radius.circular(999));
     final shown = _shownAmount();
-    return Row(
-      key: const Key('slot-weight'),
-      children: [
-        Expanded(
-          child: SizedBox(
-            height: _slotPillHeight,
-            child: _typing
-                ? TapRegion(
-                    groupId: _fieldGroup,
-                    onTapOutside: (_) => _stopTyping(),
-                    child: TextField(
-                      key: const Key('slot-weight-field'),
-                      controller: _field,
-                      focusNode: _focus,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                      ],
-                      style: widget.lineStyle,
-                      textAlign: TextAlign.left,
-                      textAlignVertical: TextAlignVertical.center,
-                      onChanged: _typeWeight,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        suffixText: widget.unit.suffix,
-                        suffixStyle: widget.lineStyle,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: pillRadius,
-                          borderSide: BorderSide(
-                            color: widget.ink.withValues(alpha: 0.45),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pillWidth = constraints.maxWidth * 0.5;
+        return Row(
+          key: const Key('slot-weight'),
+          children: [
+            SizedBox(
+              key: const Key('slot-weight-pill'),
+              width: pillWidth,
+              height: _slotPillHeight,
+              child: _typing
+                  ? TapRegion(
+                      groupId: _fieldGroup,
+                      onTapOutside: (_) => _stopTyping(),
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          shape: StadiumBorder(
+                            side: BorderSide(
+                              color: context.mending.blue,
+                              width: 2,
+                            ),
                           ),
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: pillRadius,
-                          borderSide: BorderSide(
-                            color: widget.ink.withValues(alpha: 0.45),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: _weightFieldWidth(context),
+                                    child: TextField(
+                                      key: const Key('slot-weight-field'),
+                                      controller: _field,
+                                      focusNode: _focus,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.allow(
+                                          RegExp(r'[0-9.]'),
+                                        ),
+                                      ],
+                                      style: widget.lineStyle,
+                                      textAlign: TextAlign.left,
+                                      textAlignVertical:
+                                          TextAlignVertical.center,
+                                      onChanged: _typeWeight,
+                                      decoration: const InputDecoration(
+                                        isDense: true,
+                                        border: InputBorder.none,
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    _field.text.isEmpty
+                                        ? widget.unit.suffix
+                                        : ' ${widget.unit.suffix}',
+                                    style: widget.lineStyle,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : GestureDetector(
+                      onTap: _startTyping,
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          shape: StadiumBorder(
+                            side: BorderSide(
+                              color: widget.ink.withValues(alpha: 0.45),
+                            ),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              shown.isEmpty
+                                  ? widget.unit.suffix
+                                  : '$shown ${widget.unit.suffix}',
+                              textAlign: TextAlign.left,
+                              style: widget.lineStyle,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  )
-                : GestureDetector(
-                    onTap: _startTyping,
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        shape: StadiumBorder(
-                          side: BorderSide(
-                            color: widget.ink.withValues(alpha: 0.45),
-                          ),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            shown.isEmpty
-                                ? widget.unit.suffix
-                                : '$shown ${widget.unit.suffix}',
-                            textAlign: TextAlign.left,
-                            style: widget.lineStyle,
-                          ),
-                        ),
-                      ),
-                    ),
+            ),
+            const Spacer(),
+            TapRegion(
+              groupId: _fieldGroup,
+              child: CircleIconButton(
+                buttonKey: const Key('slot-weight-edit'),
+                tooltip: 'Type weight',
+                icon: Icons.edit,
+                compact: true,
+                onPressed: _toggleTyping,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SlotSegment {
+  const _SlotSegment({
+    required this.buttonKey,
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final bool selected;
+  final VoidCallback onPressed;
+}
+
+/// One rounded rectangle split by hairline dividers.
+class _SlotSegmented extends StatelessWidget {
+  const _SlotSegmented({required this.ink, required this.segments});
+
+  final Color ink;
+  final List<_SlotSegment> segments;
+
+  @override
+  Widget build(BuildContext context) {
+    final outline = ink.withValues(alpha: 0.45);
+    return SizedBox(
+      height: _slotPillHeight,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(_slotSegmentRadius),
+            side: BorderSide(color: outline),
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(_slotSegmentRadius),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < segments.length; i++) ...[
+                if (i > 0) Container(width: 1, color: outline),
+                Expanded(
+                  child: _SlotSegmentButton(
+                    segment: segments[i],
+                    first: i == 0,
+                    last: i == segments.length - 1,
+                    ink: ink,
                   ),
+                ),
+              ],
+            ],
           ),
         ),
-        const SizedBox(width: 8),
-        TapRegion(
-          groupId: _fieldGroup,
-          child: CircleIconButton(
-            buttonKey: const Key('slot-weight-edit'),
-            tooltip: 'Type weight',
-            icon: Icons.edit,
-            compact: true,
-            onPressed: _toggleTyping,
+      ),
+    );
+  }
+}
+
+class _SlotSegmentButton extends StatelessWidget {
+  const _SlotSegmentButton({
+    required this.segment,
+    required this.first,
+    required this.last,
+    required this.ink,
+  });
+
+  final _SlotSegment segment;
+  final bool first;
+  final bool last;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = Radius.circular(_slotSegmentRadius);
+    final corners = BorderRadius.only(
+      topLeft: first ? radius : Radius.zero,
+      bottomLeft: first ? radius : Radius.zero,
+      topRight: last ? radius : Radius.zero,
+      bottomRight: last ? radius : Radius.zero,
+    );
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: segment.buttonKey,
+        onTap: segment.onPressed,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: corners,
+            border: segment.selected
+                ? Border.all(color: context.mending.blue, width: 4)
+                : null,
+          ),
+          child: Center(
+            child: Text(
+              segment.label,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                color: ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+/// Minus or plus on the end of the Sets tube.
+class _SlotTubeIcon extends StatelessWidget {
+  const _SlotTubeIcon({
+    required this.buttonKey,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.mending;
+    final fill = _slotSetsFill(context);
+    return SizedBox(
+      width: 48,
+      height: _slotPillHeight,
+      child: IconButton(
+        key: buttonKey,
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 20),
+        style: IconButton.styleFrom(
+          backgroundColor: fill,
+          foregroundColor: colors.ink,
+          disabledBackgroundColor: fill.withValues(alpha: 0.55),
+          disabledForegroundColor: colors.ink.withValues(alpha: 0.35),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(48, _slotPillHeight),
+          maximumSize: const Size(48, _slotPillHeight),
+          fixedSize: const Size(48, _slotPillHeight),
+          shape: const RoundedRectangleBorder(),
+        ),
+      ),
     );
   }
 }

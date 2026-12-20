@@ -29,6 +29,7 @@ import 'package:mending/ui/movement_page.dart';
 import 'package:mending/ui/routine_marks.dart';
 import 'package:mending/ui/routine_row.dart';
 import 'package:mending/ui/session_page.dart';
+import 'package:mending/ui/theme.dart';
 
 import 'test_catalog.dart';
 
@@ -558,10 +559,15 @@ void main() {
       of: find.byKey(const Key('slot-duration-minutes')),
       matching: find.text('0 m'),
     );
-    expect(fontSize(name), greaterThan(fontSize(find.text('Type'))));
-    expect(fontSize(find.text('Type')), fontSize(find.text('Duration')));
-    expect(fontSize(find.text('Type')), fontSize(length));
-    expect(fontSize(find.text('Time')), fontSize(length));
+    expect(fontSize(name), 22);
+    expect(fontSize(find.text('Type')), 18);
+    expect(fontSize(find.text('Duration')), 18);
+    expect(fontSize(length), 18);
+    expect(fontSize(find.text('Time')), 18);
+    expect(
+      tester.getSize(find.text('Duration')).height,
+      tester.getSize(find.text('Type')).height,
+    );
 
     final nameHeight = tester.getSize(name).height;
     final typeHeight = tester.getSize(find.text('Type')).height;
@@ -1458,21 +1464,96 @@ void main() {
       typeHeight,
     );
     expect(
+      tester.getTopLeft(find.byKey(const Key('slot-type-reps'))).dx -
+          tester.getTopRight(find.byKey(const Key('slot-type-time'))).dx,
+      1,
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const Key('slot-side-left'))).dx -
+          tester.getTopRight(find.byKey(const Key('slot-side-both'))).dx,
+      1,
+    );
+    expect(
       tester.getSize(find.byKey(const Key('slot-duration-minutes'))).height,
       typeHeight,
     );
     expect(
-      tester.getSize(find.byKey(const Key('slot-weight'))).height,
+      tester.getTopLeft(find.byKey(const Key('slot-type-time'))).dx,
+      tester.getTopLeft(find.byKey(const Key('slot-duration-minutes'))).dx,
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const Key('slot-duration-seconds'))).dx -
+          tester.getTopRight(find.byKey(const Key('slot-duration-minutes'))).dx,
+      1,
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('slot-weight-pill'))).height,
       typeHeight,
     );
-    await tester.tap(find.byKey(const Key('slot-duration-edit')));
+    expect(
+      tester.getCenter(find.byKey(const Key('slot-length-label'))).dy,
+      tester.getCenter(find.byKey(const Key('slot-duration-minutes'))).dy,
+    );
+    expect(
+      tester.getCenter(find.byKey(const Key('slot-weight-label'))).dy,
+      tester.getCenter(find.byKey(const Key('slot-weight-pill'))).dy,
+    );
+    final weightWidth = tester
+        .getSize(find.byKey(const Key('slot-weight-pill')))
+        .width;
+    await tester.tap(find.byKey(const Key('slot-type-reps')));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('slot-length-label'))).dy,
+      tester.getCenter(find.byKey(const Key('slot-reps-pill'))).dy,
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('slot-reps-pill'))).width,
+      weightWidth,
+    );
+    expect(
+      tester
+          .getCenter(
+            find.descendant(
+              of: find.byKey(const Key('slot-reps-pill')),
+              matching: find.text('30'),
+            ),
+          )
+          .dx,
+      tester.getCenter(find.byKey(const Key('slot-reps-pill'))).dx,
+    );
+    await tester.tap(find.byKey(const Key('slot-reps-edit')));
     await tester.pump();
     expect(
       tester
-          .getSize(find.byKey(const Key('slot-duration-minutes-field')))
-          .height,
-      typeHeight,
+          .widget<TextField>(find.byKey(const Key('slot-reps-field')))
+          .textAlign,
+      TextAlign.center,
     );
+    await tester.tap(find.byKey(const Key('slot-reps-edit')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-type-time')));
+    await tester.pump();
+    final minutesMenu = tester.getSize(
+      find.byKey(const Key('slot-duration-minutes')),
+    );
+    await tester.tap(find.byKey(const Key('slot-duration-edit')));
+    await tester.pump();
+    final minutesField = find.byKey(const Key('slot-duration-minutes-field'));
+    final minutesPill = find.byKey(const Key('slot-duration-minutes-pill'));
+    expect(tester.getSize(minutesPill), minutesMenu);
+    expect(
+      find.descendant(of: minutesPill, matching: find.text(' m')),
+      findsOneWidget,
+    );
+    final typedTube = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: find.byKey(const Key('slot-duration-tube')),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    final typedShape = typedTube.decoration as ShapeDecoration;
+    expect((typedShape.shape as StadiumBorder).side.color, mendingBlue);
     await tester.tap(find.byKey(const Key('slot-duration-edit')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('slot-duration-minutes')));
@@ -1504,8 +1585,20 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('slot-duration-minutes-field')), findsNothing);
     expect(find.byKey(const Key('slot-duration-minutes')), findsOneWidget);
-    expect(find.text('1 m'), findsOneWidget);
-    expect(find.text('30 s'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('slot-duration')),
+        matching: find.text('1 m'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('slot-duration')),
+        matching: find.text('30 s'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('slot-duration-edit')));
     await tester.pump();
     await tester.tap(find.text('Duration'));
@@ -3265,8 +3358,20 @@ void main() {
     expect(find.text('Weight'), findsOneWidget);
     expect(find.byKey(const Key('slot-weight-assisted')), findsNothing);
     expect(find.byKey(const Key('slot-duration-remove')), findsNothing);
+    final weightPill = find.byKey(const Key('slot-weight-pill'));
+    final closedWeight = tester.getSize(weightPill);
     await tester.tap(find.byKey(const Key('slot-weight-edit')));
     await tester.pump();
+    expect(tester.getSize(weightPill), closedWeight);
+    expect(
+      find.descendant(of: weightPill, matching: find.text('lb')),
+      findsOneWidget,
+    );
+    final typedWeight = tester.widget<DecoratedBox>(
+      find.descendant(of: weightPill, matching: find.byType(DecoratedBox)),
+    );
+    final typedWeightShape = typedWeight.decoration as ShapeDecoration;
+    expect((typedWeightShape.shape as StadiumBorder).side.color, mendingBlue);
     await tester.enterText(find.byKey(const Key('slot-weight-field')), '20');
     await tester.pump();
     await tester.tap(find.byKey(const Key('slot-weight-edit')));
@@ -3307,14 +3412,64 @@ void main() {
 
     expect(find.text('Sets'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('slot-sets'))).data, '1');
-    expect(find.text('Rest'), findsNothing);
-    expect(find.byKey(const Key('slot-set-rest')), findsNothing);
+    expect(
+      tester.getCenter(find.byKey(const Key('slot-sets-remove'))).dx,
+      lessThan(tester.getCenter(find.byKey(const Key('slot-sets'))).dx),
+    );
+    expect(
+      tester.getCenter(find.byKey(const Key('slot-sets-add'))).dx,
+      greaterThan(tester.getCenter(find.byKey(const Key('slot-sets'))).dx),
+    );
+    final setsFill = Color.lerp(
+      mendingPaper,
+      Color.lerp(mendingBlue, Colors.grey, 0.55)!,
+      0.38,
+    );
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const Key('slot-sets-add')))
+          .style
+          ?.backgroundColor
+          ?.resolve({}),
+      setsFill,
+    );
+    final setsOutline = tester.widget<DecoratedBox>(
+      find.ancestor(
+        of: find.byKey(const Key('slot-sets')),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    expect(
+      ((setsOutline.decoration as ShapeDecoration).shape as StadiumBorder)
+          .side
+          .color,
+      setsFill,
+    );
+    final restSpace = find.byKey(const Key('slot-set-rest-space'));
+    expect(tester.widget<Visibility>(restSpace).visible, isFalse);
+    final sheetHeight = tester.getSize(restSpace).height;
+    final applyTop = tester.getTopLeft(find.byKey(const Key('slot-apply'))).dy;
 
     await tester.tap(find.byKey(const Key('slot-sets-add')));
     await tester.pump();
     expect(tester.widget<Text>(find.byKey(const Key('slot-sets'))).data, '2');
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const Key('slot-sets-remove')))
+          .style
+          ?.backgroundColor
+          ?.resolve({}),
+      setsFill,
+    );
+    expect(tester.widget<Visibility>(restSpace).visible, isTrue);
     expect(find.text('Rest'), findsOneWidget);
     expect(find.byKey(const Key('slot-set-rest')), findsOneWidget);
+    expect(tester.getSize(restSpace).height, sheetHeight);
+    expect(tester.getTopLeft(find.byKey(const Key('slot-apply'))).dy, applyTop);
+    expect(
+      tester.getCenter(find.byKey(const Key('slot-rest-label'))).dy,
+      tester.getCenter(find.byKey(const Key('slot-set-rest-minutes'))).dy,
+    );
     expect(find.text('0 m'), findsWidgets);
     expect(find.text('30 s'), findsOneWidget);
 
