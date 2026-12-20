@@ -246,7 +246,7 @@ class _SlotSheetState extends State<_SlotSheet> {
     );
     final fieldStyle = TextStyle(
       color: ink,
-      fontSize: 16,
+      fontSize: 20,
       fontWeight: FontWeight.w700,
     );
     return SingleChildScrollView(
@@ -384,7 +384,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             label: 'Time',
             selected: timed,
             ink: ink,
-            fontSize: 16,
+            fontSize: 20,
             onPressed: () => _setTimed(true),
           ),
         ),
@@ -395,7 +395,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             label: 'Reps',
             selected: !timed,
             ink: ink,
-            fontSize: 16,
+            fontSize: 20,
             onPressed: () => _setTimed(false),
           ),
         ),
@@ -465,7 +465,7 @@ class _SlotSheetState extends State<_SlotSheet> {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
                     textStyle: const WidgetStatePropertyAll(
-                      TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                     ),
                     side: WidgetStatePropertyAll(
                       BorderSide(
@@ -596,7 +596,7 @@ class _SlotSheetState extends State<_SlotSheet> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
               textStyle: const WidgetStatePropertyAll(
-                TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),
             ),
             child: const Text('Cancel'),
@@ -619,7 +619,7 @@ class _SlotSheetState extends State<_SlotSheet> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
               textStyle: const TextStyle(
-                fontSize: 16,
+                fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -852,7 +852,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
             'Max value',
             key: Key('$prefix-max'),
             textAlign: TextAlign.right,
-            style: widget.lineStyle.copyWith(fontSize: 16),
+            style: widget.lineStyle,
           ),
         ],
       ],

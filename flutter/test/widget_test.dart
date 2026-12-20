@@ -560,7 +560,7 @@ void main() {
     );
     expect(fontSize(name), greaterThan(fontSize(find.text('Type'))));
     expect(fontSize(find.text('Type')), fontSize(find.text('Duration')));
-    expect(fontSize(find.text('Type')), greaterThan(fontSize(length)));
+    expect(fontSize(find.text('Type')), fontSize(length));
     expect(fontSize(find.text('Time')), fontSize(length));
 
     final nameHeight = tester.getSize(name).height;
