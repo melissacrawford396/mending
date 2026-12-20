@@ -47,7 +47,7 @@ class Completion {
   /// Both, left, or right. Empty means none, and is left out of the save.
   final SlotSide? side;
 
-  /// Kilograms. Negative means assisted. Empty means none, and is left out.
+  /// Kilograms. Empty means none, and is left out.
   final double? weight;
 
   Completion copyWith({
@@ -80,7 +80,7 @@ class Completion {
     'reps': reps,
     'setReps': setReps,
     if (side != null) 'side': side!.name,
-    if (weight != null) 'weight': weight,
+    if (weight != null) 'weight': keptWeight(weight),
   };
 
   factory Completion.fromJson(Map<String, dynamic> json) {

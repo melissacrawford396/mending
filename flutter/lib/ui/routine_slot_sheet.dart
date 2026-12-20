@@ -196,7 +196,9 @@ class _SlotSheetState extends State<_SlotSheet> {
     setState(() {
       _draft = slot.copyWith(
         sets: next,
-        seconds: next >= 2 ? (slot.seconds ?? defaultRestSeconds) : slot.seconds,
+        seconds: next >= 2
+            ? (slot.seconds ?? defaultRestSeconds)
+            : slot.seconds,
       );
     });
   }
@@ -234,12 +236,17 @@ class _SlotSheetState extends State<_SlotSheet> {
     final lengthLabel = counting ? 'Reps' : 'Duration';
     final titleStyle = TextStyle(
       color: ink,
-      fontSize: 22,
+      fontSize: 24,
       fontWeight: FontWeight.w800,
     );
-    final lineStyle = TextStyle(
+    final headingStyle = TextStyle(
       color: ink,
-      fontSize: 22,
+      fontSize: 20,
+      fontWeight: FontWeight.w700,
+    );
+    final fieldStyle = TextStyle(
+      color: ink,
+      fontSize: 16,
       fontWeight: FontWeight.w700,
     );
     return SingleChildScrollView(
@@ -257,7 +264,7 @@ class _SlotSheetState extends State<_SlotSheet> {
           _DottedRule(color: ink.withValues(alpha: 0.35)),
           if (movement != null) ...[
             const SizedBox(height: 20),
-            _slotType(timed: timed, ink: ink, lineStyle: lineStyle),
+            _slotType(timed: timed, ink: ink, headingStyle: headingStyle),
           ],
           const SizedBox(height: 20),
           _slotLength(
@@ -266,23 +273,35 @@ class _SlotSheetState extends State<_SlotSheet> {
             seconds: seconds,
             bounds: bounds,
             ink: ink,
-            lineStyle: lineStyle,
+            headingStyle: headingStyle,
+            fieldStyle: fieldStyle,
           ),
           if (slot != null && !slot.isRest) ...[
             const SizedBox(height: 20),
-            _slotSide(slot: slot, ink: ink, lineStyle: lineStyle),
+            _slotSide(slot: slot, ink: ink, headingStyle: headingStyle),
             const SizedBox(height: 20),
             _slotWeight(
               slot: slot,
               unit: model.weightUnit,
               ink: ink,
-              lineStyle: lineStyle,
+              headingStyle: headingStyle,
+              fieldStyle: fieldStyle,
             ),
             const SizedBox(height: 20),
-            _slotSets(slot: slot, ink: ink, lineStyle: lineStyle),
+            _slotSets(
+              slot: slot,
+              ink: ink,
+              headingStyle: headingStyle,
+              fieldStyle: fieldStyle,
+            ),
             if (slot.setCount >= 2) ...[
               const SizedBox(height: 20),
-              _slotSetRest(slot: slot, ink: ink, lineStyle: lineStyle),
+              _slotSetRest(
+                slot: slot,
+                ink: ink,
+                headingStyle: headingStyle,
+                fieldStyle: fieldStyle,
+              ),
             ],
           ],
           const SizedBox(height: 40),
@@ -353,11 +372,11 @@ class _SlotSheetState extends State<_SlotSheet> {
   Widget _slotType({
     required bool timed,
     required Color ink,
-    required TextStyle lineStyle,
+    required TextStyle headingStyle,
   }) {
     return Row(
       children: [
-        Text('Type', style: lineStyle),
+        Text('Type', style: headingStyle),
         const SizedBox(width: 8),
         Expanded(
           child: _DurationTypeButton(
@@ -365,6 +384,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             label: 'Time',
             selected: timed,
             ink: ink,
+            fontSize: 16,
             onPressed: () => _setTimed(true),
           ),
         ),
@@ -375,6 +395,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             label: 'Reps',
             selected: !timed,
             ink: ink,
+            fontSize: 16,
             onPressed: () => _setTimed(false),
           ),
         ),
@@ -388,12 +409,13 @@ class _SlotSheetState extends State<_SlotSheet> {
     required int? seconds,
     required _SlotBounds? bounds,
     required Color ink,
-    required TextStyle lineStyle,
+    required TextStyle headingStyle,
+    required TextStyle fieldStyle,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(lengthLabel, style: lineStyle),
+        Text(lengthLabel, style: headingStyle),
         const SizedBox(height: 8),
         if (counting)
           _SlotRepsEditor(
@@ -402,7 +424,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             max: bounds?.max ?? maxReps,
             enabled: bounds != null,
             ink: ink,
-            lineStyle: lineStyle,
+            lineStyle: fieldStyle,
             onChanged: _setLength,
           )
         else
@@ -410,7 +432,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             seconds: seconds ?? 0,
             enabled: bounds != null,
             ink: ink,
-            lineStyle: lineStyle,
+            lineStyle: fieldStyle,
             onChanged: _setLength,
           ),
       ],
@@ -420,12 +442,12 @@ class _SlotSheetState extends State<_SlotSheet> {
   Widget _slotSide({
     required RoutineSlot slot,
     required Color ink,
-    required TextStyle lineStyle,
+    required TextStyle headingStyle,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Which Side?', style: lineStyle),
+        Text('Which Side?', style: headingStyle),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -468,18 +490,19 @@ class _SlotSheetState extends State<_SlotSheet> {
     required RoutineSlot slot,
     required WeightUnit unit,
     required Color ink,
-    required TextStyle lineStyle,
+    required TextStyle headingStyle,
+    required TextStyle fieldStyle,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Weight', style: lineStyle),
+        Text('Weight', style: headingStyle),
         const SizedBox(height: 8),
         _SlotWeightEditor(
           kg: slot.weight,
           unit: unit,
           ink: ink,
-          lineStyle: lineStyle,
+          lineStyle: fieldStyle,
           onChanged: _setWeight,
         ),
       ],
@@ -489,16 +512,17 @@ class _SlotSheetState extends State<_SlotSheet> {
   Widget _slotSets({
     required RoutineSlot slot,
     required Color ink,
-    required TextStyle lineStyle,
+    required TextStyle headingStyle,
+    required TextStyle fieldStyle,
   }) {
     return Row(
       children: [
-        Text('Sets', style: lineStyle),
+        Text('Sets', style: headingStyle),
         const SizedBox(width: 10),
         Text(
           '${slot.setCount}',
           key: const Key('slot-sets'),
-          style: lineStyle.copyWith(fontWeight: FontWeight.w800),
+          style: fieldStyle.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(width: 16),
         CircleIconButton(
@@ -527,19 +551,20 @@ class _SlotSheetState extends State<_SlotSheet> {
   Widget _slotSetRest({
     required RoutineSlot slot,
     required Color ink,
-    required TextStyle lineStyle,
+    required TextStyle headingStyle,
+    required TextStyle fieldStyle,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Rest', style: lineStyle),
+        Text('Rest', style: headingStyle),
         const SizedBox(height: 8),
         _SlotDurationEditor(
           keyPrefix: 'slot-set-rest',
           seconds: slot.restSeconds,
           enabled: true,
           ink: ink,
-          lineStyle: lineStyle,
+          lineStyle: fieldStyle,
           onChanged: _setSetRest,
         ),
       ],
@@ -1136,7 +1161,7 @@ class _SlotRepsEditorState extends State<_SlotRepsEditor> {
   }
 }
 
-/// A typed weight in a pill. Assisted stores the load as a negative.
+/// A typed weight in a pill.
 class _SlotWeightEditor extends StatefulWidget {
   const _SlotWeightEditor({
     required this.kg,
@@ -1158,7 +1183,6 @@ class _SlotWeightEditor extends StatefulWidget {
 
 class _SlotWeightEditorState extends State<_SlotWeightEditor> {
   var _typing = false;
-  late bool _assisted;
   late final TextEditingController _field;
   late final FocusNode _focus;
   final _fieldGroup = Object();
@@ -1166,7 +1190,6 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
   @override
   void initState() {
     super.initState();
-    _assisted = (widget.kg ?? 0) < 0;
     _field = TextEditingController(text: _shownAmount());
     _focus = FocusNode()..addListener(_onFocusChange);
   }
@@ -1176,7 +1199,6 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
     super.didUpdateWidget(oldWidget);
     if (_typing) return;
     if (widget.kg == oldWidget.kg && widget.unit == oldWidget.unit) return;
-    _assisted = (widget.kg ?? 0) < 0;
     _field.text = _shownAmount();
   }
 
@@ -1233,14 +1255,7 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
       widget.onChanged(null);
       return;
     }
-    final kg = kilogramsFrom(typed.abs(), widget.unit);
-    widget.onChanged(_assisted ? -kg : kg);
-  }
-
-  void _toggleAssisted() {
-    setState(() => _assisted = !_assisted);
-    final raw = _field.text.isNotEmpty ? _field.text : _shownAmount();
-    _commit(raw);
+    widget.onChanged(kilogramsFrom(typed.abs(), widget.unit));
   }
 
   void _commit(String raw) {
@@ -1252,8 +1267,7 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
     }
     final amount = typed.abs();
     _field.text = formatWeightAmount(amount);
-    final kg = kilogramsFrom(amount, widget.unit);
-    widget.onChanged(_assisted ? -kg : kg);
+    widget.onChanged(kilogramsFrom(amount, widget.unit));
   }
 
   @override
@@ -1329,31 +1343,6 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
                     ),
                   ),
                 ),
-        ),
-        const SizedBox(width: 8),
-        OutlinedButton(
-          key: const Key('slot-weight-assisted'),
-          onPressed: _toggleAssisted,
-          style: stadiumOutline(widget.ink).copyWith(
-            minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            ),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-            textStyle: const WidgetStatePropertyAll(
-              TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-            side: WidgetStatePropertyAll(
-              BorderSide(
-                color: _assisted
-                    ? context.mending.blue
-                    : widget.ink.withValues(alpha: 0.45),
-                width: _assisted ? 4 : 1,
-              ),
-            ),
-          ),
-          child: const Text('Assisted', maxLines: 1, softWrap: false),
         ),
         const SizedBox(width: 8),
         TapRegion(

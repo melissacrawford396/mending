@@ -6,7 +6,6 @@ import '../domain/effective.dart';
 import '../domain/weight_unit.dart';
 import '../state/mending_scope.dart';
 import 'confirm_delete.dart';
-import 'outline_controls.dart';
 import 'theme.dart';
 
 /// Opens the editor for one logged session.
@@ -44,7 +43,6 @@ class _HistoryEditorState extends State<_HistoryEditor> {
   late TimeOfDay _time;
   late int _sets;
   late int _reps;
-  late bool _assisted;
   final _weight = TextEditingController();
 
   @override
@@ -72,7 +70,6 @@ class _HistoryEditorState extends State<_HistoryEditor> {
         ? count.clamp(minHoldSeconds, maxHoldSeconds)
         : count.clamp(1, maxReps);
     final kg = widget.completion.weight;
-    _assisted = (kg ?? 0) < 0;
     _weight.text = kg == null
         ? ''
         : formatWeightAmount(amountFromKilograms(kg.abs(), model.weightUnit));
@@ -138,7 +135,7 @@ class _HistoryEditorState extends State<_HistoryEditor> {
         completedAt: when,
         reps: _reps,
         setReps: List<int>.filled(_sets, _reps),
-        weight: kg == null ? null : (_assisted ? -kg : kg),
+        weight: kg,
       ),
     );
     if (!mounted) return;
@@ -220,8 +217,6 @@ class _HistoryEditorState extends State<_HistoryEditor> {
             _WeightRow(
               controller: _weight,
               unit: MendingScope.of(context).weightUnit,
-              assisted: _assisted,
-              onAssisted: () => setState(() => _assisted = !_assisted),
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -305,17 +300,10 @@ class _StepperRow extends StatelessWidget {
 }
 
 class _WeightRow extends StatelessWidget {
-  const _WeightRow({
-    required this.controller,
-    required this.unit,
-    required this.assisted,
-    required this.onAssisted,
-  });
+  const _WeightRow({required this.controller, required this.unit});
 
   final TextEditingController controller;
   final WeightUnit unit;
-  final bool assisted;
-  final VoidCallback onAssisted;
 
   @override
   Widget build(BuildContext context) {
@@ -341,28 +329,6 @@ class _WeightRow extends StatelessWidget {
                 suffixStyle: const TextStyle(color: mendingInk, fontSize: 16),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            key: const Key('history-weight-assisted'),
-            onPressed: onAssisted,
-            style: stadiumOutline(mendingInk).copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
-              padding: const WidgetStatePropertyAll(
-                EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              ),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-              side: WidgetStatePropertyAll(
-                BorderSide(
-                  color: assisted
-                      ? mendingBlue
-                      : mendingInk.withValues(alpha: 0.45),
-                  width: assisted ? 4 : 1,
-                ),
-              ),
-            ),
-            child: const Text('Assisted'),
           ),
         ],
       ),

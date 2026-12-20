@@ -558,9 +558,10 @@ void main() {
       of: find.byKey(const Key('slot-duration-minutes')),
       matching: find.text('0 m'),
     );
-    expect(fontSize(name), fontSize(find.text('Type')));
-    expect(fontSize(name), fontSize(find.text('Reps')));
-    expect(fontSize(name), fontSize(length));
+    expect(fontSize(name), greaterThan(fontSize(find.text('Type'))));
+    expect(fontSize(find.text('Type')), fontSize(find.text('Duration')));
+    expect(fontSize(find.text('Type')), greaterThan(fontSize(length)));
+    expect(fontSize(find.text('Time')), fontSize(length));
 
     final nameHeight = tester.getSize(name).height;
     final typeHeight = tester.getSize(find.text('Type')).height;
@@ -3221,9 +3222,7 @@ void main() {
     );
   });
 
-  testWidgets('a slot types weight, and assisted play logs a negative', (
-    tester,
-  ) async {
+  testWidgets('a slot types weight, and play logs that load', (tester) async {
     final model = await start(tester, size: const Size(390, 1600));
     await tester.tap(find.byKey(const Key('make-routine')));
     await tester.pump();
@@ -3238,12 +3237,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Weight'), findsOneWidget);
+    expect(find.byKey(const Key('slot-weight-assisted')), findsNothing);
     expect(find.byKey(const Key('slot-duration-remove')), findsNothing);
     await tester.tap(find.byKey(const Key('slot-weight-edit')));
     await tester.pump();
     await tester.enterText(find.byKey(const Key('slot-weight-field')), '20');
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('slot-weight-assisted')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('slot-weight-edit')));
     await tester.pump();
@@ -3252,8 +3250,8 @@ void main() {
 
     final saved = madeRoutines(model).single.slots.single.weight;
     expect(saved, isNotNull);
-    expect(saved!, lessThan(0));
-    expect(saved.abs() * 2.2046226218, closeTo(20, 0.05));
+    expect(saved!, greaterThan(0));
+    expect(saved * 2.2046226218, closeTo(20, 0.05));
 
     await tester.tap(find.byKey(const Key('routine-play')));
     await tester.pump();

@@ -36,11 +36,10 @@ String formatWeightAmount(double amount) {
   return rounded.toStringAsFixed(1);
 }
 
-/// Signed amount and unit, such as `-20 lb`.
+/// Amount and unit, such as `20 lb`.
 String formatWeight(double kg, WeightUnit unit) {
-  final amount = amountFromKilograms(kg, unit);
-  final sign = amount < 0 ? '-' : '';
-  return '$sign${formatWeightAmount(amount.abs())} ${unit.suffix}';
+  final amount = amountFromKilograms(kg.abs(), unit);
+  return '${formatWeightAmount(amount)} ${unit.suffix}';
 }
 
 /// A typed weight. Empty or junk is unset.
@@ -50,8 +49,15 @@ double? parseWeightAmount(String raw) {
   return double.tryParse(trimmed);
 }
 
+/// A saved load in kilograms. Empty stays empty. A negative old value
+/// loads as the same amount without the minus.
+double? keptWeight(double? value) {
+  if (value == null) return null;
+  return value.abs();
+}
+
 /// A saved kilogram value. Integers and decimals both load.
 double? weightFromJson(Object? value) {
-  if (value is num) return value.toDouble();
+  if (value is num) return keptWeight(value.toDouble());
   return null;
 }

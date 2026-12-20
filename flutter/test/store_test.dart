@@ -306,16 +306,15 @@ void main() {
     expect(none.side, isNull);
     expect(none.toJson().containsKey('side'), isFalse);
     expect(Completion.fromJson(left.toJson()).side, SlotSide.left);
-    await model.complete(
-      movementId: 'step-up',
-      sets: 1,
-      reps: 10,
-      weight: -4.5,
+    await model.complete(movementId: 'step-up', sets: 1, reps: 10, weight: 4.5);
+    final weighed = model.completions.last;
+    expect(weighed.weight, 4.5);
+    expect(weighed.toJson()['weight'], 4.5);
+    expect(Completion.fromJson(weighed.toJson()).weight, 4.5);
+    expect(
+      Completion.fromJson({...weighed.toJson(), 'weight': -4.5}).weight,
+      4.5,
     );
-    final assisted = model.completions.last;
-    expect(assisted.weight, -4.5);
-    expect(assisted.toJson()['weight'], -4.5);
-    expect(Completion.fromJson(assisted.toJson()).weight, -4.5);
     expect(none.toJson().containsKey('weight'), isFalse);
     final deleted = DeletedCompletion.fromJson({
       ...left.toJson(),

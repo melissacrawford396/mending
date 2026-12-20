@@ -68,7 +68,7 @@ class SessionPlanStep {
   /// The slot side to save. Empty when the slot has no side.
   final SlotSide? playedSide;
 
-  /// Kilograms from the slot. Negative means assisted.
+  /// Kilograms from the slot. Empty means none.
   final double? weight;
 
   bool get isRest => movement == null;

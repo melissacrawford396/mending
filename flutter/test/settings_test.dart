@@ -26,7 +26,7 @@ void main() {
     final kg = kilogramsFrom(10, WeightUnit.lb);
     expect(formatWeight(kg, WeightUnit.lb), '10 lb');
     expect(formatWeight(kg, WeightUnit.kg), '4.5 kg');
-    expect(formatWeight(-kg, WeightUnit.lb), '-10 lb');
+    expect(formatWeight(-kg, WeightUnit.lb), '10 lb');
   });
 
   test('shortDate follows 24-hour and 12-hour clocks', () {

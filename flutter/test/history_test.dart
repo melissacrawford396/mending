@@ -414,7 +414,7 @@ void main() {
     expect(find.text('11:00'), findsOneWidget);
   });
 
-  testWidgets('history shows signed weight and the editor can change it', (
+  testWidgets('history shows weight and the editor can change it', (
     tester,
   ) async {
     final kg = kilogramsFrom(20, WeightUnit.lb);
@@ -428,7 +428,7 @@ void main() {
           completedAt: DateTime(2026, 11, 25, 8),
           sets: 1,
           reps: 10,
-          weight: -kg,
+          weight: kg,
         ),
       ]),
     );
@@ -438,14 +438,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('history-expand-toe-flex')));
     await tester.pump();
-    expect(find.text('-20 lb'), findsOneWidget);
+    expect(find.text('20 lb'), findsOneWidget);
 
     await tester.tap(find.text('08:00'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('history-weight-field')), findsOneWidget);
+    expect(find.byKey(const Key('history-weight-assisted')), findsNothing);
     await tester.enterText(find.byKey(const Key('history-weight-field')), '15');
-    await tester.tap(find.byKey(const Key('history-weight-assisted')));
     await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pump();
@@ -455,6 +455,29 @@ void main() {
       closeTo(kilogramsFrom(15, WeightUnit.lb), 0.001),
     );
     expect(find.text('15 lb'), findsOneWidget);
+  });
+
+  test('a saved negative weight loads as the same amount', () {
+    expect(weightFromJson(-4.5), 4.5);
+    expect(
+      Completion.fromJson({
+        'id': 'old',
+        'movementId': 'toe-flex',
+        'completedAt': '2026-11-25T14:00:00.000Z',
+        'sets': 1,
+        'reps': 10,
+        'weight': -4.5,
+      }).weight,
+      4.5,
+    );
+    expect(
+      RoutineSlot.fromJson({
+        'id': 'slot-old',
+        'movementId': 'toe-flex',
+        'weight': -9.07,
+      }).weight,
+      9.07,
+    );
   });
 
   testWidgets('history text stays light in dark mode', (tester) async {

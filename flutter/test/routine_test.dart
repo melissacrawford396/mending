@@ -187,13 +187,17 @@ void main() {
     expect(cleared.toJson().containsKey('side'), isFalse);
     final timed = saved.slots.first.copyWith(timed: true);
     expect(RoutineSlot.fromJson(timed.toJson()).timed, isTrue);
-    final weighed = timed.copyWith(weight: -9.07);
-    expect(RoutineSlot.fromJson(weighed.toJson()).weight, -9.07);
+    final weighed = timed.copyWith(weight: 9.07);
+    expect(RoutineSlot.fromJson(weighed.toJson()).weight, 9.07);
     expect(
       weighed.copyWith(weight: null).toJson().containsKey('weight'),
       isFalse,
     );
-    expect(copiedSlot(weighed).weight, -9.07);
+    expect(copiedSlot(weighed).weight, 9.07);
+    expect(
+      RoutineSlot.fromJson({...weighed.toJson(), 'weight': -9.07}).weight,
+      9.07,
+    );
     expect(again.slots.first.setCount, 1);
     expect(again.slots.first.toJson().containsKey('sets'), isFalse);
     expect(again.slots.first.toJson().containsKey('restSeconds'), isFalse);
@@ -398,7 +402,10 @@ void main() {
       'b',
     ]);
     expect(
-      [for (final step in steps) if (!step.isRest) step.setNumber],
+      [
+        for (final step in steps)
+          if (!step.isRest) step.setNumber,
+      ],
       [1, 2, 3, 1, 2],
     );
     expect(steps[1].restSeconds, 20);

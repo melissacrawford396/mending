@@ -1772,6 +1772,7 @@ class _DurationTypeButton extends StatelessWidget {
     required this.selected,
     required this.ink,
     required this.onPressed,
+    this.fontSize = 22,
   });
 
   final Key buttonKey;
@@ -1779,6 +1780,7 @@ class _DurationTypeButton extends StatelessWidget {
   final bool selected;
   final Color ink;
   final VoidCallback onPressed;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -1792,8 +1794,8 @@ class _DurationTypeButton extends StatelessWidget {
         ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+        textStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700),
         ),
         side: WidgetStatePropertyAll(
           BorderSide(
@@ -1808,7 +1810,7 @@ class _DurationTypeButton extends StatelessWidget {
         label,
         maxLines: 1,
         softWrap: false,
-        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+        style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700),
       ),
     );
   }

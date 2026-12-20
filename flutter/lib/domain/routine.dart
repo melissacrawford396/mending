@@ -94,7 +94,7 @@ class RoutineSlot {
   /// Hold for time, or count reps. Empty uses the exercise's own choice.
   final bool? timed;
 
-  /// Kilograms. Negative means assisted. Empty means none, and is not stored.
+  /// Kilograms. Empty means none, and is not stored.
   final double? weight;
 
   /// How many times Play repeats this exercise. A rest stays 1.
@@ -145,7 +145,7 @@ class RoutineSlot {
     if (!isRest && count != null) 'count': count,
     if (!isRest && side != null) 'side': side!.name,
     if (!isRest && timed != null) 'timed': timed,
-    if (!isRest && weight != null) 'weight': weight,
+    if (!isRest && weight != null) 'weight': keptWeight(weight),
     if (!isRest && setCount > 1) 'sets': setCount,
     if (!isRest && setCount > 1) 'restSeconds': restSeconds,
     if (isRest) 'seconds': restSeconds,

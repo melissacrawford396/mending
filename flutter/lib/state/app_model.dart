@@ -571,7 +571,7 @@ class AppModel extends ChangeNotifier {
       reps: reps,
       setReps: setReps,
       side: side,
-      weight: weight,
+      weight: keptWeight(weight),
     );
     await store.appendCompletion(row);
     completions = [...completions, row];
@@ -589,7 +589,10 @@ class AppModel extends ChangeNotifier {
     await _writeLog(
       completions: [
         for (final row in completions)
-          if (row.id == next.id) next else row,
+          if (row.id == next.id)
+            next.copyWith(weight: keptWeight(next.weight))
+          else
+            row,
       ],
       reviews: [
         for (final review in reviews)
