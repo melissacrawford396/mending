@@ -8,7 +8,17 @@ Login lists each profile on this phone. Choosing one calls `signInAs` and opens 
 
 Routines, exercises, history, reviews, and days logged follow the open profile. Theme, text size, the 24-hour clock, the weight unit, the idle timeout, reminders, and hold colors stay on the phone and do not change when the profile changes. A new profile starts with only the starter routines that were checked. An old row with no user belongs to Melissa, `melissaProfileId` (`me`).
 
-The exercise list is Pick exercise. `AreaMovementsPanel` is gone. The photo library opened from Add exercise is the system picker, not an app screen.
+The exercise list is one screen type. The Exercises tab and Pick exercise fill that list from two configs. `AreaMovementsPanel` is gone. The photo library opened from Add exercise is the system picker, not an app screen.
+
+Shared pages live in `ui/types/`. Each type has a page and Dart configs. The look of each fill stays the same.
+
+- Exercise list: Exercises tab, and Add exercise from a routine
+- Routine edit: edit, and place after Add
+- Session: an exercise step, and a rest step
+- History calendar: month, week, and last 3 days
+- Disclaimer: the first-open waiver, and Legal
+- Feelings: Last time, and Track on a history day
+- Color editor: one page, one config per animation swatch
 
 Delete confirmations are dialogs, not screens. Movement can delete an added exercise or revert its defaults. Routine edit can delete a slot. The history editor can delete a logged session. Each one asks first, and cancel leaves you where you were.
 
@@ -39,16 +49,16 @@ flowchart TD
   tab[Current tab]
   profile[Profile]
   notifications[Notifications]
-  animations[Animations]
+  colors[Colors]
   colorEditor[Color editor]
   disclaimer[Disclaimer]
   trash[Trash]
   tab -->|Profile| profile
   tab -->|Notifications| notifications
-  tab -->|Animations| animations
+  tab -->|Colors| colors
   tab -->|Legal| disclaimer
-  animations -->|Tap a color| colorEditor
-  colorEditor -->|Cancel or Apply| animations
+  colors -->|Tap an animation color| colorEditor
+  colorEditor -->|Cancel or Apply| colors
   tab -->|Advanced then Trash| trash
 ```
 
@@ -99,5 +109,7 @@ flowchart TD
   history -->|Day with sessions| day
   day -->|Tap a time| editor
 ```
+
+The menu opens Colors. Animations is the first section: hold blink colors stay editable, and Other colors lists the rest of the palette as read-only swatches. Tap an animation color to open the color editor.
 
 The editor closes onto the day page. History, the history editor, and Trash print the time with the menu's 24-hour switch. History shows a logged weight in the menu's lb or kg unit. The history editor can change that weight. The history editor date keeps the year. History groups by calendar day. Readiness still starts a day at 4 AM.
