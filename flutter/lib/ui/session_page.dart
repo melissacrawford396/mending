@@ -88,6 +88,7 @@ class _SessionPageState extends State<SessionPage>
   ];
   var _index = 0;
   var _visualLarge = false;
+  var _titleOpen = false;
   final _visualKey = GlobalKey();
   final _marksScroll = ScrollController();
   final _setMarkKeys = <String, GlobalKey>{};
@@ -255,6 +256,7 @@ class _SessionPageState extends State<SessionPage>
     }
     setState(() {
       _visualLarge = false;
+      _titleOpen = false;
       _index++;
       _resume(_index);
     });
@@ -268,6 +270,7 @@ class _SessionPageState extends State<SessionPage>
     _pause(_index);
     setState(() {
       _visualLarge = false;
+      _titleOpen = false;
       _index--;
       _resume(_index);
     });
@@ -374,6 +377,7 @@ class _SessionPageState extends State<SessionPage>
     }
     setState(() {
       _visualLarge = false;
+      _titleOpen = false;
       _index = landing;
       _resume(_index);
     });
@@ -681,11 +685,53 @@ class _SessionPageState extends State<SessionPage>
   }
 
   /// The exercise name, with a circuit step under it. "Set n of m" stays when
-  /// this exercise has more than one set and no step name.
+  /// this exercise has more than one set and no step name. The set line's
+  /// height stays even when that line is blank.
   Widget _setHeading(_LiveStep current) {
     final movement = current.movement!;
     final set = current.setNumber;
     final step = movement.stepForSet(set);
+    return _headingRow(
+      title: movement.name,
+      setLine: step == null && current.setCount > 1
+          ? 'Set $set of ${current.setCount}'
+          : null,
+      below: [
+        if (step != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            step.name,
+            style: TextStyle(
+              color: context.mending.ink,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+        if (step != null && step.cue.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            step.cue,
+            style: TextStyle(
+              color: context.mending.ink,
+              height: 1.4,
+              fontSize: 16,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _restHeading() => _headingRow(title: 'Rest');
+
+  /// Title, reserved set line, then any circuit lines. The vibrate button
+  /// stays on the right of the title.
+  Widget _headingRow({
+    required String title,
+    String? setLine,
+    List<Widget> below = const [],
+  }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -693,70 +739,62 @@ class _SessionPageState extends State<SessionPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                movement.name,
-                style: TextStyle(
-                  color: context.mending.ink,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (step != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  step.name,
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ] else if (current.setCount > 1) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Set $set of ${current.setCount}',
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-              if (step != null && step.cue.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  step.cue,
-                  style: TextStyle(
-                    color: context.mending.ink,
-                    height: 1.4,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
+              _sessionTitle(title),
+              const SizedBox(height: 4),
+              _setLineSlot(setLine),
+              ...below,
             ],
           ),
         ),
+        const SizedBox(width: 4),
         const _VibrateButton(),
       ],
     );
   }
 
-  Widget _restHeading() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Text(
-            'Rest',
-            style: TextStyle(
-              color: context.mending.ink,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const _VibrateButton(),
-      ],
+  /// One line, unless a tap opened a name that would otherwise end in ....
+  Widget _sessionTitle(String name) {
+    final style = TextStyle(
+      color: context.mending.ink,
+      fontSize: 28,
+      fontWeight: FontWeight.w800,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: name, style: style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflowed = painter.didExceedMaxLines;
+        painter.dispose();
+        final title = Text(
+          name,
+          key: const Key('session-title'),
+          maxLines: _titleOpen ? null : 1,
+          overflow: _titleOpen ? TextOverflow.visible : TextOverflow.ellipsis,
+          style: style,
+        );
+        if (!overflowed && !_titleOpen) return title;
+        return GestureDetector(
+          onTap: () => setState(() => _titleOpen = !_titleOpen),
+          child: title,
+        );
+      },
+    );
+  }
+
+  /// The set line, or a blank line of the same height.
+  Widget _setLineSlot(String? text) {
+    return Text(
+      text ?? '',
+      key: const Key('session-set-line'),
+      style: TextStyle(
+        color: context.mending.ink,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+      ),
     );
   }
 
@@ -785,33 +823,34 @@ class _SessionPageState extends State<SessionPage>
           const SizedBox(height: 12),
           _targetLabel(step),
           const SizedBox(height: 16),
-          Expanded(
-            flex: 5,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                const aspect = 3 / 2;
-                final span = constraints.maxWidth;
-                final cap = span < 600
-                    ? span * 0.9
-                    : (span * 0.36).clamp(240.0, 420.0);
-                var width = cap;
-                var height = width / aspect;
-                if (constraints.maxHeight < height) {
-                  height = constraints.maxHeight;
-                  width = height * aspect;
-                }
-                return Align(
-                  alignment: Alignment.topCenter,
-                  child: SizedBox(
-                    width: width,
-                    height: height,
-                    child: _visualLarge ? null : _sessionVisual(step, movement),
-                  ),
-                );
-              },
-            ),
-          ),
+          _clipSlot(_visualLarge ? null : _sessionVisual(step, movement)),
         ],
+      ),
+    );
+  }
+
+  /// The clip rectangle, sized from the space under the target.
+  Widget _clipSlot(Widget? child) {
+    return Expanded(
+      flex: 5,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const aspect = 3 / 2;
+          final span = constraints.maxWidth;
+          final cap = span < 600
+              ? span * 0.9
+              : (span * 0.36).clamp(240.0, 420.0);
+          var width = cap;
+          var height = width / aspect;
+          if (constraints.maxHeight < height) {
+            height = constraints.maxHeight;
+            width = height * aspect;
+          }
+          return Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(width: width, height: height, child: child),
+          );
+        },
       ),
     );
   }
@@ -1190,7 +1229,7 @@ class _SessionPageState extends State<SessionPage>
             const Key('rest-target'),
           ),
           const SizedBox(height: 16),
-          const Expanded(flex: 5, child: SizedBox.shrink()),
+          _clipSlot(const _RestMark()),
         ],
       ),
     );
@@ -1456,6 +1495,41 @@ class _StepMark extends StatelessWidget {
             )
           : null,
       child: picture,
+    );
+  }
+}
+
+/// Same rectangle as the exercise clip, with zzz so rest is easy to tell.
+class _RestMark extends StatelessWidget {
+  const _RestMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('session-rest-mark'),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: const Color(0xFFE7ECF5),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.mending.ink, width: 2),
+      ),
+      alignment: Alignment.center,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = (constraints.maxHeight * 0.28).clamp(22.0, 48.0);
+          return Text(
+            'zzz',
+            style: TextStyle(
+              color: context.mending.ink,
+              fontSize: size,
+              fontWeight: FontWeight.w800,
+            ),
+          );
+        },
+      ),
     );
   }
 }
