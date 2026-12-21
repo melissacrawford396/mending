@@ -658,16 +658,21 @@ class _SlotSheetState extends State<_SlotSheet> {
         ),
         if (canCopy) ...[
           const SizedBox(width: 8),
-          CircleIconButton(
-            buttonKey: const Key('slot-copy'),
+          IconButton(
+            key: const Key('slot-copy'),
             tooltip: 'Copy',
-            icon: Icons.copy_outlined,
-            compact: true,
             onPressed: () {
               final current = _draft;
               if (current == null || current.isRest) return;
               widget.onCopy(current);
             },
+            style: IconButton.styleFrom(
+              foregroundColor: ink,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+            ),
+            icon: const Icon(Icons.copy_outlined, size: 24),
           ),
         ],
         const SizedBox(width: 8),

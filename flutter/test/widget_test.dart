@@ -1820,6 +1820,16 @@ void main() {
     await tester.tap(find.byKey(const Key('slot-delete')));
     await tester.pumpAndSettle();
     expect(find.text('Delete this rest?'), findsOneWidget);
+    final deleteDialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(deleteDialog.actionsAlignment, MainAxisAlignment.center);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('delete-confirm')))
+          .style
+          ?.backgroundColor
+          ?.resolve({}),
+      mendingBlue,
+    );
     await tester.tap(find.byKey(const Key('delete-confirm')));
     await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots, isEmpty);
@@ -1857,10 +1867,20 @@ void main() {
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('slot-copy')), findsOneWidget);
-    final copyButton = tester.widget<IconButton>(
-      find.byKey(const Key('slot-copy')),
+    final copyIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const Key('slot-copy')),
+        matching: find.byType(Icon),
+      ),
     );
-    expect(copyButton.style?.shape?.resolve({}), isA<CircleBorder>());
+    final trashIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const Key('slot-delete')),
+        matching: find.byType(Icon),
+      ),
+    );
+    expect(copyIcon.size, trashIcon.size);
+    expect(copyIcon.size, 24);
     await tester.tap(find.byKey(const Key('slot-sets-add')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('slot-apply')));
@@ -1872,6 +1892,16 @@ void main() {
     await tester.tap(find.byKey(const Key('slot-copy')));
     await tester.pumpAndSettle();
     expect(find.text('Do you want to copy this exercise?'), findsOneWidget);
+    final copyDialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(copyDialog.actionsAlignment, MainAxisAlignment.center);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('copy-confirm')))
+          .style
+          ?.backgroundColor
+          ?.resolve({}),
+      mendingBlue,
+    );
     await tester.tap(find.byKey(const Key('copy-cancel')));
     await tester.pumpAndSettle();
     expect(madeRoutines(model).single.slots, hasLength(2));

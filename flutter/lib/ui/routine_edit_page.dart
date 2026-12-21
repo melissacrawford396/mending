@@ -454,7 +454,13 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               final message = slot.isRest
                   ? 'Delete this rest?'
                   : 'Delete this exercise?';
-              if (!await _askDelete(message: message)) return;
+              if (!await _askDelete(
+                message: message,
+                centerActions: true,
+                highlightConfirm: true,
+              )) {
+                return;
+              }
               if (!sheetContext.mounted || !mounted) return;
               Navigator.of(sheetContext).pop();
               setState(() => _selected.remove(slotId));
@@ -480,10 +486,16 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     );
   }
 
-  Future<bool> _askDelete({String message = 'Delete the selected rows?'}) {
+  Future<bool> _askDelete({
+    String message = 'Delete the selected rows?',
+    bool centerActions = false,
+    bool highlightConfirm = false,
+  }) {
     return confirmDelete(
       context,
       message: message,
+      centerActions: centerActions,
+      highlightConfirm: highlightConfirm,
       cancelKey: const Key('delete-cancel'),
       confirmKey: const Key('delete-confirm'),
     );
@@ -496,6 +508,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         final ink = context.mending.ink;
         return AlertDialog(
           content: const Text('Do you want to copy this exercise?'),
+          actionsAlignment: MainAxisAlignment.center,
           actions: [
             OutlinedButton(
               key: const Key('copy-cancel'),
@@ -503,10 +516,14 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               style: stadiumOutline(ink),
               child: const Text('Cancel'),
             ),
-            OutlinedButton(
+            FilledButton(
               key: const Key('copy-confirm'),
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              style: stadiumOutline(ink),
+              style: FilledButton.styleFrom(
+                backgroundColor: context.mending.blue,
+                foregroundColor: Colors.white,
+                shape: const StadiumBorder(),
+              ),
               child: const Text('Copy'),
             ),
           ],
