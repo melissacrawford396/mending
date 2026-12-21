@@ -3786,7 +3786,7 @@ void main() {
     await placeAtBottom(tester);
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
-    for (var n = 1; n < 10; n++) {
+    for (var n = 1; n < 16; n++) {
       await tester.tap(find.byKey(const Key('slot-sets-add')));
       await tester.pump();
     }
@@ -3801,22 +3801,52 @@ void main() {
 
     final bar = find.byKey(const Key('session-round-marks'));
     final first = find.byKey(Key('session-set-mark-$slotId-1'));
-    await tester.drag(bar, const Offset(-180, 0));
+    final second = find.byKey(Key('session-set-mark-$slotId-2'));
+    final barRect = tester.getRect(bar);
+    expect(tester.getRect(second).left, greaterThanOrEqualTo(barRect.left - 1));
+    expect(tester.getRect(second).right, lessThanOrEqualTo(barRect.right + 1));
+    final firstLeft = tester.getTopLeft(first).dx;
+
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.getTopLeft(first).dx, closeTo(firstLeft, 1));
+    expect(
+      tester.getRect(second).left,
+      greaterThanOrEqualTo(tester.getRect(bar).left - 1),
+    );
+    expect(
+      tester.getRect(second).right,
+      lessThanOrEqualTo(tester.getRect(bar).right + 1),
+    );
+
+    Future<void> nextSet() async {
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await nextSet();
+    await nextSet();
+
+    final fifth = find.byKey(Key('session-set-mark-$slotId-5'));
+    await tester.drag(bar, const Offset(-280, 0));
     await tester.pump();
     expect(tester.getTopLeft(first).dx, lessThan(tester.getTopLeft(bar).dx));
+    expect(tester.getRect(fifth).right, lessThan(tester.getRect(bar).left + 1));
 
-    await tester.tap(find.byKey(const Key('session-next')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('session-next')));
-    await tester.pump();
-    await tester.pump();
+    await nextSet();
 
-    final current = find.byKey(Key('session-set-mark-$slotId-2'));
-    final barRect = tester.getRect(bar);
-    final currentRect = tester.getRect(current);
-    expect(currentRect.left, greaterThanOrEqualTo(barRect.left - 1));
-    expect(currentRect.left, lessThan(barRect.left + 8));
-    expect(currentRect.right, lessThanOrEqualTo(barRect.right + 1));
+    final afterRect = tester.getRect(bar);
+    final currentRect = tester.getRect(fifth);
+    expect(currentRect.left, greaterThanOrEqualTo(afterRect.left - 1));
+    expect(currentRect.right, lessThanOrEqualTo(afterRect.right + 1));
+    expect(currentRect.center.dx, closeTo(afterRect.center.dx, 8));
   });
 
   testWidgets('a step that runs 20 minutes asks if you are still exercising', (

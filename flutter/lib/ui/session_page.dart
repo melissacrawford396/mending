@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../domain/effective.dart';
@@ -1330,18 +1331,37 @@ class _SessionPageState extends State<SessionPage>
     return width > maxWidth;
   }
 
-  /// After a rest, or after an exercise with no rest, bring the current set
-  /// icon back to the leading edge.
+  /// After a rest, or after an exercise with no rest, leave the bar alone
+  /// when the current set icon is already on screen. Otherwise center it.
   void _snapMarksToCurrent() {
     if (!widget.routineRun || _steps.isEmpty || _step.isRest) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _step.isRest || !_marksScroll.hasClients) return;
       final target = _setMarkKey(_step).currentContext;
       if (target == null) return;
+      if (_markFullyVisible(target)) return;
       unawaited(
-        Scrollable.ensureVisible(target, alignment: 0, duration: Duration.zero),
+        Scrollable.ensureVisible(
+          target,
+          alignment: 0.5,
+          duration: Duration.zero,
+        ),
       );
     });
+  }
+
+  /// True when [target] sits fully inside the icon bar's viewport.
+  bool _markFullyVisible(BuildContext target) {
+    final mark = target.findRenderObject();
+    if (mark is! RenderBox || !mark.hasSize) return false;
+    final viewport = RenderAbstractViewport.maybeOf(mark);
+    if (viewport is! RenderBox) return false;
+    final view = viewport as RenderBox;
+    if (!view.hasSize) return false;
+    final markRect = mark.localToGlobal(Offset.zero) & mark.size;
+    final viewRect = view.localToGlobal(Offset.zero) & view.size;
+    return markRect.left >= viewRect.left - 0.5 &&
+        markRect.right <= viewRect.right + 0.5;
   }
 
   Widget _roundMarks() {
