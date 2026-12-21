@@ -576,7 +576,7 @@ class _ExerciseGroupTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: ink.withValues(alpha: paletteAlpha35)),
+        side: BorderSide(color: ink.withValues(alpha: paletteFaintLine)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -605,7 +605,7 @@ class _ExerciseGroupTile extends StatelessWidget {
                     Text(
                       setsRepsLabel(counts, seconds: timed),
                       style: TextStyle(
-                        color: ink.withValues(alpha: paletteAlpha72),
+                        color: ink.withValues(alpha: paletteMutedAlpha),
                       ),
                     ),
                   ],

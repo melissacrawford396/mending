@@ -453,7 +453,7 @@ class _MonthGrid extends StatelessWidget {
                         child: Text(
                           label,
                           style: TextStyle(
-                            color: ink.withValues(alpha: paletteAlpha55),
+                            color: ink.withValues(alpha: paletteAlpha45),
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
@@ -587,13 +587,13 @@ class _RoundedDay extends StatelessWidget {
           child: Ink(
             decoration: BoxDecoration(
               color: current
-                  ? mendingBlue.withValues(alpha: paletteAlpha12)
+                  ? mendingBlue.withValues(alpha: paletteWash)
                   : null,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: current
                     ? mendingBlue
-                    : ink.withValues(alpha: paletteAlpha22),
+                    : ink.withValues(alpha: paletteQuiet),
                 width: current ? 2 : 1,
               ),
             ),
@@ -680,7 +680,7 @@ class _DayCell extends StatelessWidget {
                   ? mendingBlue
                   : inSpan
                   ? ink
-                  : ink.withValues(alpha: paletteAlpha28),
+                  : ink.withValues(alpha: paletteQuiet),
               fontSize: 18,
               fontWeight: current ? FontWeight.w800 : FontWeight.w600,
             ),
@@ -703,9 +703,9 @@ class _DayCell extends StatelessWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: current ? mendingBlue.withValues(alpha: paletteAlpha12) : null,
+        color: current ? mendingBlue.withValues(alpha: paletteWash) : null,
         border: Border.all(
-          color: current ? mendingBlue : ink.withValues(alpha: paletteAlpha08),
+          color: current ? mendingBlue : ink.withValues(alpha: paletteWash),
           width: current ? 1.5 : 1,
         ),
       ),
@@ -830,7 +830,7 @@ class HistoryMark extends StatelessWidget {
           border: Border.all(
             color: Theme.of(
               context,
-            ).colorScheme.onSurface.withValues(alpha: paletteAlpha20),
+            ).colorScheme.onSurface.withValues(alpha: paletteQuiet),
           ),
         ),
         child: _still(icon) ?? icon,

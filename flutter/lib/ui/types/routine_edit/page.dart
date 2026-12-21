@@ -1511,7 +1511,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         color: picked
             ? context.mending.blue.withValues(alpha: paletteAlpha45)
             : flashed
-            ? context.mending.blue.withValues(alpha: paletteAlpha35)
+            ? context.mending.blue.withValues(alpha: paletteFaintLine)
             : context.mending.surface,
         borderRadius: BorderRadius.circular(compact ? 12 : 16),
         border: _picking ? Border.all(color: _pickRing, width: 2.5) : null,
@@ -1685,7 +1685,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       child: _ClearCard(
         child: Material(
           color: selected
-              ? context.mending.blue.withValues(alpha: paletteAlpha28)
+              ? context.mending.blue.withValues(alpha: paletteQuiet)
               : context.mending.paper,
           shape: StadiumBorder(
             side: BorderSide(
@@ -2187,14 +2187,14 @@ class _HoldStepState extends State<_HoldStep> {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: ink.withValues(
-                alpha: enabled ? paletteAlpha45 : paletteAlpha20,
+                alpha: enabled ? paletteAlpha45 : paletteQuiet,
               ),
             ),
           ),
           child: Icon(
             widget.icon,
             size: 24,
-            color: enabled ? ink : ink.withValues(alpha: paletteAlpha30),
+            color: enabled ? ink : ink.withValues(alpha: paletteQuiet),
           ),
         ),
       ),

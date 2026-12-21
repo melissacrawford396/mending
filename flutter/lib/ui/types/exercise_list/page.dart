@@ -201,7 +201,7 @@ class _PickExercisePageState extends State<PickExercisePage> {
                     color: context.mending.paper,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: ink.withValues(alpha: paletteAlpha35),
+                      color: ink.withValues(alpha: paletteFaintLine),
                     ),
                   ),
                   child: Row(
@@ -471,7 +471,7 @@ class _ExerciseCard extends StatelessWidget {
         side: BorderSide(
           color: checked
               ? context.mending.blue
-              : context.mending.ink.withValues(alpha: paletteAlpha35),
+              : context.mending.ink.withValues(alpha: paletteFaintLine),
           width: checked ? 2 : 1,
         ),
       ),

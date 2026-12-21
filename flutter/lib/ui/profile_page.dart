@@ -32,7 +32,7 @@ class ProfilePage extends StatelessWidget {
           Text(
             'Days logged',
             style: TextStyle(
-              color: ink.withValues(alpha: paletteAlpha72),
+              color: ink.withValues(alpha: paletteMutedAlpha),
               fontSize: 16,
             ),
           ),
@@ -51,7 +51,7 @@ class ProfilePage extends StatelessWidget {
             'Profiles are only saved on this phone for now.',
             key: const Key('profile-local-note'),
             style: TextStyle(
-              color: ink.withValues(alpha: paletteAlpha72),
+              color: ink.withValues(alpha: paletteMutedAlpha),
               fontSize: 16,
             ),
           ),

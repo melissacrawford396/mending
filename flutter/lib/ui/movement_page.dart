@@ -288,7 +288,7 @@ class MovementPage extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: ink.withValues(alpha: paletteAlpha35),
+                        color: ink.withValues(alpha: paletteFaintLine),
                       ),
                     ),
                     child: Padding(
@@ -309,7 +309,7 @@ class MovementPage extends StatelessWidget {
                             Text(
                               'Not in a routine yet.',
                               style: TextStyle(
-                                color: ink.withValues(alpha: paletteAlpha72),
+                                color: ink.withValues(alpha: paletteMutedAlpha),
                               ),
                             )
                           else

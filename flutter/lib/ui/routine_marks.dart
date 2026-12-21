@@ -101,7 +101,7 @@ class _Circle extends StatelessWidget {
         border: Border.all(
           color: Theme.of(
             context,
-          ).colorScheme.onSurface.withValues(alpha: paletteAlpha20),
+          ).colorScheme.onSurface.withValues(alpha: paletteQuiet),
         ),
       ),
       child: child,

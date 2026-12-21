@@ -751,7 +751,7 @@ class _HomeListState extends State<HomeList> {
                     color: context.mending.paper,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: ink.withValues(alpha: paletteAlpha35),
+                      color: ink.withValues(alpha: paletteFaintLine),
                     ),
                   ),
                   child: Row(
@@ -788,7 +788,7 @@ class _HomeListState extends State<HomeList> {
                   'No routines yet.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: ink.withValues(alpha: paletteAlpha70),
+                    color: ink.withValues(alpha: paletteMutedAlpha),
                     fontSize: 16,
                   ),
                 ),
@@ -1140,7 +1140,7 @@ class _RoutineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final wash = Color.lerp(
       context.mending.surface,
-      context.mending.blue.withValues(alpha: paletteAlpha28),
+      context.mending.blue.withValues(alpha: paletteQuiet),
       highlight.clamp(0.0, 1.0),
     );
     return Padding(
@@ -1305,7 +1305,7 @@ class _GreyFold extends StatelessWidget {
                   width: double.infinity,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: ink.withValues(alpha: paletteAlpha14),
+                      color: ink.withValues(alpha: paletteWash),
                       borderRadius: const BorderRadius.only(
                         bottomLeft: Radius.circular(12),
                         bottomRight: Radius.circular(12),
@@ -1404,9 +1404,9 @@ class _SeeLessTriangle extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           customBorder: shape,
-          hoverColor: ink.withValues(alpha: paletteAlpha08),
-          highlightColor: ink.withValues(alpha: paletteAlpha12),
-          splashColor: ink.withValues(alpha: paletteAlpha16),
+          hoverColor: ink.withValues(alpha: paletteWash),
+          highlightColor: ink.withValues(alpha: paletteWash),
+          splashColor: ink.withValues(alpha: paletteWash),
           child: SizedBox(
             width: width,
             height: height,
@@ -1598,7 +1598,7 @@ class _BatchMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       painter: _DashPainter(
-        context.mending.ink.withValues(alpha: paletteAlpha28),
+        context.mending.ink.withValues(alpha: paletteQuiet),
       ),
     );
   }
@@ -1664,7 +1664,7 @@ class _SectionRule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.mending.ink.withValues(alpha: paletteAlpha28);
+    final color = context.mending.ink.withValues(alpha: paletteQuiet);
     return Padding(
       key: ruleKey,
       padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
@@ -1776,7 +1776,7 @@ class _HomeOutline extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: context.mending.ink.withValues(alpha: paletteAlpha35),
+          color: context.mending.ink.withValues(alpha: paletteFaintLine),
         ),
       ),
       child: child,

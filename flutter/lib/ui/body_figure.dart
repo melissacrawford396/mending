@@ -315,9 +315,9 @@ class FigurePainter extends CustomPainter {
         fill = colors.blue;
         label = paletteWhite;
       } else if (dimmed) {
-        strokeColor = colors.ink.withValues(alpha: paletteAlpha35);
+        strokeColor = colors.ink.withValues(alpha: paletteFaintLine);
         if (isHovered) {
-          fill = colors.blue.withValues(alpha: paletteAlpha25);
+          fill = colors.blue.withValues(alpha: paletteQuiet);
           label = colors.ink;
         }
       } else if (target) {
@@ -434,7 +434,7 @@ class _AreaControlState extends State<AreaControl> {
     final colors = context.mending;
     final hot = widget.selected || (!widget.dimmed && (hovered || pressed));
     final ink = widget.dimmed
-        ? colors.ink.withValues(alpha: paletteAlpha35)
+        ? colors.ink.withValues(alpha: paletteFaintLine)
         : colors.ink;
     return Tooltip(
       message: widget.label,

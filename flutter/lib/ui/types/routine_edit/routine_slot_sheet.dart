@@ -287,7 +287,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             titleStyle: titleStyle,
           ),
           const SizedBox(height: 8),
-          _DottedRule(color: ink.withValues(alpha: paletteAlpha35)),
+          _DottedRule(color: ink.withValues(alpha: paletteFaintLine)),
           if (movement != null) ...[
             const SizedBox(height: 20),
             _slotType(
@@ -1674,8 +1674,10 @@ class _SlotTubeIcon extends StatelessWidget {
         style: IconButton.styleFrom(
           backgroundColor: fill,
           foregroundColor: colors.ink,
-          disabledBackgroundColor: fill.withValues(alpha: paletteAlpha55),
-          disabledForegroundColor: colors.ink.withValues(alpha: paletteAlpha35),
+          disabledBackgroundColor: fill.withValues(alpha: paletteAlpha45),
+          disabledForegroundColor: colors.ink.withValues(
+            alpha: paletteFaintLine,
+          ),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: EdgeInsets.zero,
           minimumSize: const Size(48, _slotPillHeight),

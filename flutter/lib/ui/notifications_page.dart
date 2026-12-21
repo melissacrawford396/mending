@@ -68,7 +68,7 @@ class _NotificationsPageState extends State<NotificationsPage>
                   subtitle: Text(
                     model.alertSoundTitle,
                     style: TextStyle(
-                      color: ink.withValues(alpha: paletteAlpha72),
+                      color: ink.withValues(alpha: paletteMutedAlpha),
                     ),
                   ),
                   trailing: Icon(Icons.chevron_right, color: ink),
@@ -169,7 +169,7 @@ class _TimerControls extends StatelessWidget {
           title: Text('Show exercise timer', style: title),
           subtitle: Text(
             'Counts while Mending is in the background',
-            style: TextStyle(color: ink.withValues(alpha: paletteAlpha72)),
+            style: TextStyle(color: ink.withValues(alpha: paletteMutedAlpha)),
           ),
           value: model.exerciseTimer,
           onChanged: (value) async {
@@ -219,7 +219,7 @@ class _TimerControls extends StatelessWidget {
           title: Text('System settings', style: title),
           subtitle: Text(
             'Turn notification permission off for Mending',
-            style: TextStyle(color: ink.withValues(alpha: paletteAlpha72)),
+            style: TextStyle(color: ink.withValues(alpha: paletteMutedAlpha)),
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -311,7 +311,7 @@ class _RemindersSectionState extends State<_RemindersSection>
     final settings = model.reminders;
     final ink = context.mending.ink;
     final title = TextStyle(color: ink);
-    final muted = TextStyle(color: ink.withValues(alpha: paletteAlpha72));
+    final muted = TextStyle(color: ink.withValues(alpha: paletteMutedAlpha));
     final use24Hour = model.use24Hour;
     final custom = settings.cadence == ReminderCadence.chooseDays;
     final width = MediaQuery.sizeOf(context).width;
@@ -783,7 +783,7 @@ class _ClockChoice<T> extends StatelessWidget {
       decoration: ShapeDecoration(
         color: colors.paper,
         shape: StadiumBorder(
-          side: BorderSide(color: colors.ink.withValues(alpha: paletteAlpha25)),
+          side: BorderSide(color: colors.ink.withValues(alpha: paletteQuiet)),
         ),
       ),
       child: Padding(
@@ -831,7 +831,7 @@ class _DayBubble extends StatelessWidget {
       message: name,
       child: Material(
         color: selected
-            ? colors.blue.withValues(alpha: paletteAlpha16)
+            ? colors.blue.withValues(alpha: paletteWash)
             : paletteTransparent,
         shape: CircleBorder(side: BorderSide(color: color)),
         clipBehavior: Clip.antiAlias,

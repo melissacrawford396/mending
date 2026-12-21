@@ -58,26 +58,23 @@ const paletteDialogBarrier = Color(0x8A000000);
 const paletteSkipWash = Color(0xFF000000);
 const paletteSkipWashMaxAlpha = 0.5;
 
-// Alpha steps already in use
-const paletteAlpha08 = 0.08;
-const paletteAlpha12 = 0.12;
-const paletteAlpha14 = 0.14;
-const paletteAlpha15 = 0.15;
-const paletteAlpha16 = 0.16;
-const paletteAlpha20 = 0.20;
-const paletteAlpha22 = 0.22;
-const paletteAlpha25 = 0.25;
-const paletteAlpha26 = 0.26;
-const paletteAlpha28 = 0.28;
-const paletteAlpha30 = 0.30;
-const paletteAlpha35 = 0.35;
-const paletteAlpha40 = 0.40;
-const paletteAlpha42 = 0.42;
+// Fade steps. Nearby opacities snap to one of these.
+/// Wash: faint fills, hover, splash, selected day, timer track, Home peek.
+const paletteWash = 0.12;
+
+/// Quiet: quiet borders, disabled controls, unselected hurt chips.
+const paletteQuiet = 0.28;
+
+/// Faint line: dimmed figures, dotted rules, greyed progress.
+const paletteFaintLine = 0.35;
+
+/// Outline: buttons, fields, selected outlines. Tests lock this name.
 const paletteAlpha45 = 0.45;
-const paletteAlpha54 = 0.54;
-const paletteAlpha55 = 0.55;
-const paletteAlpha70 = 0.70;
-const paletteAlpha72 = 0.72;
+
+/// Muted text: secondary labels.
+const paletteMutedAlpha = 0.72;
+
+/// Paper: floating pill.
 const paletteAlpha94 = 0.94;
 
 /// Rest-slot fill: blue toward grey, then paper toward that mix.
@@ -90,8 +87,8 @@ const paletteWaitingOpacity = 0.45;
 Color paletteAt(Color color, double alpha) => color.withValues(alpha: alpha);
 
 Color paletteOutline(Color ink) => paletteAt(ink, paletteAlpha45);
-Color paletteMuted(Color ink) => paletteAt(ink, paletteAlpha72);
-Color paletteFaint(Color ink) => paletteAt(ink, paletteAlpha35);
+Color paletteMuted(Color ink) => paletteAt(ink, paletteMutedAlpha);
+Color paletteFaint(Color ink) => paletteAt(ink, paletteFaintLine);
 
 /// Hex label that stays readable on [fill].
 Color paletteHexInk(Color fill) {
@@ -200,7 +197,7 @@ const otherPaletteSwatches = <PaletteSwatch>[
   PaletteSwatch(
     name: 'Hurt chip',
     light: paletteHurt,
-    usage: 'Tingling, dull, and sharp chips, at 28% and 42%.',
+    usage: 'Tingling, dull, and sharp chips, at quiet 28% and outline 45%.',
   ),
   PaletteSwatch(
     name: 'Spinner track',
@@ -246,11 +243,11 @@ const otherPaletteSwatches = <PaletteSwatch>[
 
 /// Notes under Other colors for alphas, mixes, and framework paints.
 const otherPaletteNotes = <String>[
-  'Ink alphas in use: 8%, 12%, 14%, 16%, 20%, 22%, 25%, 28%, 30%, 35%, 45%, 55%, 70%, 72%. Outlined buttons and field borders use ink at 45%. Muted menu text uses ink at 72%.',
-  'Blue alphas in use: 12%, 15%, 16%, 25%, 28%, 35%, 45%.',
-  'Paper at 94% is the floating pill. Hurt chips use 28% and 42%. Disabled sets fill uses 55%. Animation speed greys the ink at 35%, then that grey at 40% and 45%.',
-  'Rest-slot fill mixes blue with grey, then paper with that mix. Home highlight washes surface toward blue at 28%.',
+  'Fade steps: wash 12%, quiet 28%, faint line 35%, outline 45%, muted text 72%. Outlined buttons and field borders use ink at 45%. Muted menu text uses ink at 72%.',
+  'Blue uses wash 12%, quiet 28%, faint line 35%, and outline 45%.',
+  'Paper at 94% is the floating pill. Hurt chips use quiet 28% and outline 45%. Disabled sets fill uses outline 45%. Animation speed greys the ink at faint line 35%, then that grey at outline 45%.',
+  'Rest-slot fill mixes blue with grey, then paper with that mix. Home highlight washes surface toward blue at quiet 28%.',
   'History editor always uses light ink #1E2A4A and light paper #F4F6FB. History calendar current day always uses light blue #2F6FED.',
-  'Material 3 ColorScheme.fromSeed of the theme blue paints default filled buttons, dialogs, snack bars, and chips. Routine marks and history stills use onSurface at 20%. Elevation shadows sit on the menu, slot sheet, Home cards, and the routine count badge.',
+  'Material 3 ColorScheme.fromSeed of the theme blue paints default filled buttons, dialogs, snack bars, and chips. Routine marks and history stills use onSurface at quiet 28%. Elevation shadows sit on the menu, slot sheet, Home cards, and the routine count badge.',
   'Hold defaults also live here. Animations edits the live hold colors.',
 ];

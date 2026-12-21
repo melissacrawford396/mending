@@ -146,7 +146,7 @@ class _AppMenuState extends State<_AppMenu> {
                                   key: const Key('text-size-label'),
                                   style: TextStyle(
                                     color: ink.withValues(
-                                      alpha: paletteAlpha72,
+                                      alpha: paletteMutedAlpha,
                                     ),
                                   ),
                                 ),
@@ -201,7 +201,7 @@ class _AppMenuState extends State<_AppMenu> {
                       subtitle: Text(
                         model.alert.label,
                         style: TextStyle(
-                          color: ink.withValues(alpha: paletteAlpha72),
+                          color: ink.withValues(alpha: paletteMutedAlpha),
                         ),
                       ),
                       onTap: model.cycleAlert,
@@ -226,7 +226,7 @@ class _AppMenuState extends State<_AppMenu> {
                       subtitle: Text(
                         model.weightUnit.suffix,
                         style: TextStyle(
-                          color: ink.withValues(alpha: paletteAlpha72),
+                          color: ink.withValues(alpha: paletteMutedAlpha),
                         ),
                       ),
                       onTap: model.cycleWeightUnit,

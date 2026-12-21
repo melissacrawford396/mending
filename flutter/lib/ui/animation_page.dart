@@ -609,7 +609,7 @@ class _SpeedLineState extends State<_SpeedLine> {
         : (width * 0.018).clamp(14.0, 22.0);
     final ink = context.mending.ink;
     final blue = context.mending.blue;
-    final grey = ink.withValues(alpha: paletteAlpha35);
+    final grey = ink.withValues(alpha: paletteFaintLine);
     final active = _active;
     final selected = _index.round();
     return Column(
@@ -665,12 +665,12 @@ class _SpeedLineState extends State<_SpeedLine> {
                 data: SliderTheme.of(context).copyWith(
                   activeTrackColor: active ? blue : grey,
                   inactiveTrackColor: active
-                      ? blue.withValues(alpha: paletteAlpha28)
-                      : grey.withValues(alpha: paletteAlpha40),
+                      ? blue.withValues(alpha: paletteQuiet)
+                      : grey.withValues(alpha: paletteAlpha45),
                   thumbColor: active ? blue : grey,
                   disabledActiveTrackColor: grey,
                   disabledInactiveTrackColor: grey.withValues(
-                    alpha: paletteAlpha40,
+                    alpha: paletteAlpha45,
                   ),
                   disabledThumbColor: grey,
                   overlayShape: RoundSliderOverlayShape(overlayRadius: dot),

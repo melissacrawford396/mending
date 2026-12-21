@@ -76,7 +76,7 @@ class MovementTile extends StatelessWidget {
       ),
       subtitle: Text(
         area.label,
-        style: TextStyle(color: ink.withValues(alpha: paletteAlpha72)),
+        style: TextStyle(color: ink.withValues(alpha: paletteMutedAlpha)),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

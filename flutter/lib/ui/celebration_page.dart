@@ -146,7 +146,7 @@ class _CelebrationPageState extends State<CelebrationPage>
                             summary,
                             style: TextStyle(
                               color: context.mending.ink.withValues(
-                                alpha: 0.72,
+                                alpha: paletteMutedAlpha,
                               ),
                               fontSize: 16,
                             ),

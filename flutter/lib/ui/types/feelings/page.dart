@@ -300,7 +300,7 @@ class _ReviewCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: context.mending.ink.withValues(alpha: paletteAlpha12),
+          color: context.mending.ink.withValues(alpha: paletteWash),
         ),
       ),
       child: Padding(
@@ -352,7 +352,7 @@ class _PartTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: ink.withValues(alpha: paletteAlpha12)),
+        side: BorderSide(color: ink.withValues(alpha: paletteWash)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -373,7 +373,7 @@ class _PartTile extends StatelessWidget {
                     Text(
                       sensation!.label,
                       style: TextStyle(
-                        color: ink.withValues(alpha: paletteAlpha70),
+                        color: ink.withValues(alpha: paletteMutedAlpha),
                       ),
                     ),
                   ],

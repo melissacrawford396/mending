@@ -114,7 +114,7 @@ ThemeData mendingTheme(MendingColors colors) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: colors.nav,
-      indicatorColor: colors.blue.withValues(alpha: paletteAlpha16),
+      indicatorColor: colors.blue.withValues(alpha: paletteWash),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(

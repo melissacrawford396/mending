@@ -1137,7 +1137,7 @@ class _SessionPageState extends State<SessionPage>
                   strokeWidth: stroke,
                   color: context.mending.blue,
                   backgroundColor: context.mending.blue.withValues(
-                    alpha: paletteAlpha15,
+                    alpha: paletteWash,
                   ),
                 ),
                 Padding(

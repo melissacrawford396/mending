@@ -67,7 +67,7 @@ class RoutineRow extends StatelessWidget {
                   child: Text(
                     rank,
                     style: TextStyle(
-                      color: ink.withValues(alpha: paletteAlpha72),
+                      color: ink.withValues(alpha: paletteMutedAlpha),
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -100,7 +100,7 @@ class RoutineRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: ink.withValues(alpha: paletteAlpha72),
+                color: ink.withValues(alpha: paletteMutedAlpha),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),

@@ -346,7 +346,7 @@ class _Controls extends StatelessWidget {
     required Widget progress,
   }) {
     final ink = grey
-        ? context.mending.ink.withValues(alpha: paletteAlpha35)
+        ? context.mending.ink.withValues(alpha: paletteFaintLine)
         : context.mending.ink;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -401,10 +401,10 @@ class _Track extends StatelessWidget {
         value: value,
         minHeight: 2,
         color: grey
-            ? ink.withValues(alpha: paletteAlpha35)
+            ? ink.withValues(alpha: paletteFaintLine)
             : context.mending.blue,
         backgroundColor: grey
-            ? ink.withValues(alpha: paletteAlpha12)
+            ? ink.withValues(alpha: paletteWash)
             : paletteClipGround,
       ),
     );
