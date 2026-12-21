@@ -3484,6 +3484,208 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('slot-sets-badge-0'))).data,
       '2',
     );
+    final badgeCircle = tester.widget<Container>(
+      find.byKey(const Key('slot-sets-circle-0')),
+    );
+    final badgeDecoration = badgeCircle.decoration as BoxDecoration;
+    expect(badgeDecoration.color, Colors.white);
+    expect(badgeDecoration.shape, BoxShape.circle);
+    expect(
+      badgeDecoration.border!.top.color,
+      mendingInk.withValues(alpha: 0.45),
+    );
+  });
+
+  testWidgets(
+    'play groups set icons and keeps the current set lit through rest',
+    (tester) async {
+      final model = await start(tester, size: const Size(390, 1800));
+      await tester.tap(find.byKey(const Key('make-routine')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      Future<void> addExercise(String name, String id) async {
+        await tester.tap(find.byKey(const Key('add-routine-slot')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('movement-search')), name);
+        await tester.pump();
+        await tester.tap(find.byKey(Key('pick-$id')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('add-picked')));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> setSlotSets(String name, int sets) async {
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+        for (var n = 1; n < sets; n++) {
+          await tester.tap(find.byKey(const Key('slot-sets-add')));
+          await tester.pump();
+        }
+        await tester.tap(find.byKey(const Key('slot-apply')));
+        await tester.pumpAndSettle();
+      }
+
+      await addExercise('Toe flex', 'toe-flex');
+      await addExercise('Ankle stretch', 'ankle-stretch');
+      await tester.tap(find.byKey(const Key('add-routine-rest')));
+      await tester.pumpAndSettle();
+      await addExercise('Arch roll', 'arch-roll');
+      await setSlotSets('Arch roll', 2);
+      await addExercise('Fire hydrant', 'fire-hydrant');
+      await setSlotSets('Fire hydrant', 3);
+
+      final slots = madeRoutines(model).single.slots;
+      expect(slots, hasLength(5));
+      final a = slots[0].id;
+      final b = slots[1].id;
+      final c = slots[3].id;
+      final d = slots[4].id;
+
+      await tester.tap(find.byKey(const Key('routine-play')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      Finder setMark(String slotId, int set) =>
+          find.byKey(Key('session-set-mark-$slotId-$set'));
+
+      bool currentRing(String slotId, int set) {
+        final box = tester.widget<Container>(
+          find.descendant(
+            of: setMark(slotId, set),
+            matching: find.byType(Container),
+          ),
+        );
+        final decoration = box.decoration as BoxDecoration?;
+        return decoration?.border != null;
+      }
+
+      ColorFilter? markFilter(String slotId, int set) {
+        final filters = find.descendant(
+          of: setMark(slotId, set),
+          matching: find.byType(ColorFiltered),
+        );
+        if (filters.evaluate().isEmpty) return null;
+        return tester.widget<ColorFiltered>(filters).colorFilter;
+      }
+
+      const aheadGrey = ColorFilter.mode(Color(0xFFB0B6C2), BlendMode.srcIn);
+
+      expect(setMark(a, 1), findsOneWidget);
+      expect(setMark(b, 1), findsOneWidget);
+      expect(setMark(c, 1), findsOneWidget);
+      expect(setMark(c, 2), findsOneWidget);
+      expect(setMark(d, 1), findsOneWidget);
+      expect(setMark(d, 2), findsOneWidget);
+      expect(setMark(d, 3), findsOneWidget);
+      expect(find.byKey(const Key('session-rest-gap-2')), findsOneWidget);
+      expect(find.byKey(const Key('session-rest-gap-4')), findsNothing);
+      expect(find.byKey(const Key('session-rest-gap-6')), findsOneWidget);
+      expect(find.byKey(const Key('session-rest-gap-8')), findsNothing);
+      expect(find.byKey(const Key('session-rest-gap-10')), findsNothing);
+      expect(tester.getSize(setMark(a, 1)), tester.getSize(setMark(c, 2)));
+      expect(
+        tester.getTopLeft(setMark(b, 1)).dx -
+            tester.getTopRight(setMark(a, 1)).dx,
+        lessThan(16),
+      );
+      expect(
+        tester.getTopLeft(setMark(c, 1)).dx -
+            tester.getTopRight(setMark(b, 1)).dx,
+        greaterThan(16),
+      );
+      expect(currentRing(a, 1), isTrue);
+      expect(markFilter(b, 1), aheadGrey);
+      expect(markFilter(c, 1), aheadGrey);
+
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(currentRing(b, 1), isTrue);
+      expect(markFilter(a, 1), isNot(aheadGrey));
+
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(find.text('Rest'), findsWidgets);
+      expect(currentRing(b, 1), isTrue);
+
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(currentRing(c, 1), isTrue);
+      expect(markFilter(c, 2), aheadGrey);
+      final firstC = tester.getSize(setMark(c, 1));
+
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(find.text('Rest'), findsWidgets);
+      expect(currentRing(c, 1), isTrue);
+      expect(markFilter(c, 2), aheadGrey);
+      expect(tester.getSize(setMark(c, 1)), firstC);
+      expect(tester.getSize(setMark(c, 2)), firstC);
+
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(currentRing(c, 2), isTrue);
+      expect(markFilter(c, 1), isNot(aheadGrey));
+
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(find.text('Rest'), findsWidgets);
+      expect(currentRing(c, 2), isTrue);
+
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(currentRing(d, 1), isTrue);
+      expect(markFilter(d, 2), aheadGrey);
+      expect(tester.getSize(setMark(d, 1)), firstC);
+    },
+  );
+
+  testWidgets('the session bar snaps the current set back into view', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(320, 900));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pumpAndSettle();
+    for (var n = 1; n < 10; n++) {
+      await tester.tap(find.byKey(const Key('slot-sets-add')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('slot-apply')));
+    await tester.pumpAndSettle();
+
+    final slotId = madeRoutines(model).single.slots.single.id;
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    final bar = find.byKey(const Key('session-round-marks'));
+    final first = find.byKey(Key('session-set-mark-$slotId-1'));
+    await tester.drag(bar, const Offset(-180, 0));
+    await tester.pump();
+    expect(tester.getTopLeft(first).dx, lessThan(tester.getTopLeft(bar).dx));
+
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.pump();
+
+    final current = find.byKey(Key('session-set-mark-$slotId-2'));
+    final barRect = tester.getRect(bar);
+    final currentRect = tester.getRect(current);
+    expect(currentRect.left, greaterThanOrEqualTo(barRect.left - 1));
+    expect(currentRect.left, lessThan(barRect.left + 8));
+    expect(currentRect.right, lessThanOrEqualTo(barRect.right + 1));
   });
 
   testWidgets('a step that runs 20 minutes asks if you are still exercising', (

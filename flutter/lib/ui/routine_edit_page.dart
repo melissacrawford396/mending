@@ -1527,21 +1527,58 @@ class _SlotThumb extends StatelessWidget {
           Positioned(
             left: 0,
             top: 0,
-            child: Text(
-              '$sets',
-              key: Key('slot-sets-badge-$index'),
-              style: TextStyle(
-                color: context.mending.ink,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                height: 1,
-              ),
-            ),
+            child: _SetsBadge(index: index, sets: sets),
           ),
         ],
       ),
     );
   }
+}
+
+/// The set count in a filled circle, sized to the digits.
+class _SetsBadge extends StatelessWidget {
+  const _SetsBadge({required this.index, required this.sets});
+
+  final int index;
+  final int sets;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    final style = TextStyle(
+      color: ink,
+      fontSize: 12,
+      fontWeight: FontWeight.w800,
+      height: 1,
+    );
+    final edge = _setsBadgeEdge(context, '$sets', style);
+    return Container(
+      key: Key('slot-sets-circle-$index'),
+      width: edge,
+      height: edge,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: context.mending.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: ink.withValues(alpha: 0.45)),
+      ),
+      child: Text('$sets', key: Key('slot-sets-badge-$index'), style: style),
+    );
+  }
+}
+
+/// Square that holds the set digits, the padding, and the circle stroke.
+double _setsBadgeEdge(BuildContext context, String label, TextStyle style) {
+  final painter = TextPainter(
+    text: TextSpan(text: label, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  const pad = 3.0;
+  const stroke = 1.0;
+  final side = painter.width > painter.height ? painter.width : painter.height;
+  painter.dispose();
+  return side + pad * 2 + stroke * 2;
 }
 
 /// Height of the add buttons inside the floating pill.

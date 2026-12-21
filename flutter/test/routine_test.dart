@@ -447,6 +447,50 @@ void main() {
     );
   });
 
+  test(
+    'a custom rest replaces the trailing rest of the exercise before it',
+    () {
+      final toe = movement('toe-flex', 'Toe flex', BodyArea.feet);
+      final steps = routinePlaySteps(
+        slots: const [
+          RoutineSlot.exercise(
+            id: 'a',
+            movementId: 'toe-flex',
+            sets: 2,
+            seconds: 30,
+          ),
+          RoutineSlot.rest(id: 'rest', seconds: 40),
+        ],
+        rounds: 1,
+        movementFor: (_) => toe,
+        exerciseFor: (_) => null,
+      );
+      expect(steps.map((step) => step.isRest), [false, true, false, true]);
+      expect(steps[1].restSeconds, 30);
+      expect(steps[3].restSeconds, 40);
+      expect(steps.map((step) => step.slotId), ['a', 'a', 'a', 'rest']);
+      expect(
+        routineDurationSeconds(
+          slots: const [
+            RoutineSlot.exercise(
+              id: 'a',
+              movementId: 'toe-flex',
+              count: 10,
+              timed: true,
+              sets: 2,
+              seconds: 30,
+            ),
+            RoutineSlot.rest(id: 'rest', seconds: 40),
+          ],
+          rounds: 1,
+          movementFor: (_) => toe,
+          exerciseFor: (_) => null,
+        ),
+        10 + 30 + 10 + 40,
+      );
+    },
+  );
+
   test('old cooldown keys load as frequency and a missing kind stays main', () {
     final routine = Routine.fromJson({
       'id': 'routine-old',

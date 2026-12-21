@@ -88,6 +88,8 @@ class _SessionPageState extends State<SessionPage>
   var _index = 0;
   var _visualLarge = false;
   final _visualKey = GlobalKey();
+  final _marksScroll = ScrollController();
+  final _setMarkKeys = <String, GlobalKey>{};
   Ticker? _ticker;
   var _finishing = false;
   var _skipping = false;
@@ -135,6 +137,7 @@ class _SessionPageState extends State<SessionPage>
       if (!mounted) return;
       _resume(_index);
       _pushTimer();
+      _snapMarksToCurrent();
     });
   }
 
@@ -142,6 +145,7 @@ class _SessionPageState extends State<SessionPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _skipX.dispose();
+    _marksScroll.dispose();
     _ticker?.dispose();
     unawaited(_devices.showTimer(null));
     unawaited(_devices.clearHoldAlert());
@@ -254,6 +258,7 @@ class _SessionPageState extends State<SessionPage>
       _resume(_index);
     });
     _pushTimer();
+    _snapMarksToCurrent();
   }
 
   void _onPrevious() {
@@ -266,6 +271,7 @@ class _SessionPageState extends State<SessionPage>
       _resume(_index);
     });
     _pushTimer();
+    _snapMarksToCurrent();
   }
 
   void _changeRest(int seconds) {
@@ -371,6 +377,7 @@ class _SessionPageState extends State<SessionPage>
       _resume(_index);
     });
     _pushTimer();
+    _snapMarksToCurrent();
   }
 
   int get _countStep => _step.timed ? holdStepSeconds : 1;
@@ -1231,59 +1238,144 @@ class _SessionPageState extends State<SessionPage>
     );
   }
 
-  bool _slotRepeats(String? slotId, int round) {
-    if (slotId == null) return false;
-    var n = 0;
-    for (final step in _steps) {
-      if (step.round == round && step.slotId == slotId && !step.isRest) {
-        n++;
+  static const _markEdge = 32.0;
+  static const _markGap = 6.0;
+
+  /// Set icons, plus a | for each rest that sits between exercises.
+  List<int> _barStepIndexes() {
+    final indexes = _indexesInRound(_step.round);
+    final shown = <int>[];
+    String? drawnSlot;
+    int? drawnSet;
+    for (final index in indexes) {
+      final step = _steps[index];
+      if (step.isRest) {
+        if (_hiddenSetRest(index, indexes)) continue;
+        shown.add(index);
+        continue;
+      }
+      if (step.slotId == drawnSlot && step.setNumber == drawnSet) continue;
+      drawnSlot = step.slotId;
+      drawnSet = step.setNumber;
+      shown.add(index);
+    }
+    return shown;
+  }
+
+  /// A rest between two sets of the same slot stays off the bar.
+  bool _hiddenSetRest(int index, List<int> roundIndexes) {
+    final before = _neighborExercise(index, roundIndexes, -1);
+    final after = _neighborExercise(index, roundIndexes, 1);
+    if (before == null || after == null) return false;
+    return before.slotId != null && before.slotId == after.slotId;
+  }
+
+  _LiveStep? _neighborExercise(int index, List<int> roundIndexes, int dir) {
+    final pos = roundIndexes.indexOf(index);
+    if (pos < 0) return null;
+    for (var n = pos + dir; n >= 0 && n < roundIndexes.length; n += dir) {
+      final step = _steps[roundIndexes[n]];
+      if (!step.isRest) return step;
+    }
+    return null;
+  }
+
+  /// The set icon that stays current through the rest that follows it.
+  int _highlightStep() {
+    if (!_step.isRest) return _index;
+    for (var i = _index - 1; i >= 0; i--) {
+      if (_steps[i].round != _step.round) break;
+      if (!_steps[i].isRest) return i;
+    }
+    for (var i = _index + 1; i < _steps.length; i++) {
+      if (_steps[i].round != _step.round) break;
+      if (!_steps[i].isRest) return i;
+    }
+    return _index;
+  }
+
+  int _firstSetIndex(_LiveStep step) {
+    for (var i = 0; i < _steps.length; i++) {
+      final other = _steps[i];
+      if (other.round != step.round || other.isRest) continue;
+      if (other.slotId == step.slotId && other.setNumber == step.setNumber) {
+        return i;
       }
     }
-    return n > 1;
+    return 0;
   }
 
-  /// Remaining sets of the exercise you are on stay small, so the sets left
-  /// are easy to see.
-  bool _compactMark(int index) {
-    if (index <= _index) return false;
-    if (!_slotRepeats(_step.slotId, _step.round)) return false;
-    final mark = _steps[index];
-    return mark.round == _step.round && mark.slotId == _step.slotId;
+  _Mark _setPlace(_LiveStep mark) {
+    final highlight = _steps[_highlightStep()];
+    if (highlight.isRest) return _Mark.ahead;
+    if (mark.slotId == highlight.slotId &&
+        mark.setNumber == highlight.setNumber) {
+      return _Mark.current;
+    }
+    if (_firstSetIndex(mark) < _firstSetIndex(highlight)) return _Mark.done;
+    return _Mark.ahead;
   }
 
-  double _markEdge(int index) => _compactMark(index) ? 20 : 32;
+  _Mark _gapPlace(int index) => index < _index ? _Mark.done : _Mark.ahead;
+
+  GlobalKey _setMarkKey(_LiveStep step) {
+    final id = '${step.slotId ?? step.movement?.id}-${step.setNumber}';
+    return _setMarkKeys.putIfAbsent(id, GlobalKey.new);
+  }
 
   bool _roundMarksOverflow(double maxWidth) {
-    final indexes = _indexesInRound(_step.round);
-    if (indexes.length < 2) return false;
-    const gap = 6.0;
-    var width = 0.0;
-    for (var n = 0; n < indexes.length; n++) {
-      if (n > 0) width += gap;
-      width += _markEdge(indexes[n]);
-    }
+    final shown = _barStepIndexes();
+    if (shown.length < 2) return false;
+    final width = shown.length * _markEdge + (shown.length - 1) * _markGap;
     return width > maxWidth;
   }
 
+  /// After a rest, or after an exercise with no rest, bring the current set
+  /// icon back to the leading edge.
+  void _snapMarksToCurrent() {
+    if (!widget.routineRun || _steps.isEmpty || _step.isRest) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _step.isRest || !_marksScroll.hasClients) return;
+      final target = _setMarkKey(_step).currentContext;
+      if (target == null) return;
+      unawaited(
+        Scrollable.ensureVisible(target, alignment: 0, duration: Duration.zero),
+      );
+    });
+  }
+
   Widget _roundMarks() {
-    final indexes = _indexesInRound(_step.round);
+    final shown = _barStepIndexes();
     return SingleChildScrollView(
+      key: const Key('session-round-marks'),
+      controller: _marksScroll,
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          for (var n = 0; n < indexes.length; n++) ...[
-            if (n > 0) const SizedBox(width: 6),
-            _StepMark(
-              step: _steps[indexes[n]],
-              compact: _compactMark(indexes[n]),
-              place: indexes[n] < _index
-                  ? _Mark.done
-                  : indexes[n] == _index
-                  ? _Mark.current
-                  : _Mark.ahead,
-            ),
+          for (var n = 0; n < shown.length; n++) ...[
+            if (n > 0) const SizedBox(width: _markGap),
+            _barMark(shown[n]),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _barMark(int index) {
+    final step = _steps[index];
+    if (step.isRest) {
+      return _StepMark(
+        key: Key('session-rest-gap-$index'),
+        step: step,
+        place: _gapPlace(index),
+      );
+    }
+    return KeyedSubtree(
+      key: _setMarkKey(step),
+      child: _StepMark(
+        key: Key('session-set-mark-${step.slotId}-${step.setNumber}'),
+        step: step,
+        place: _setPlace(step),
       ),
     );
   }
@@ -1292,20 +1384,15 @@ class _SessionPageState extends State<SessionPage>
 enum _Mark { done, current, ahead }
 
 class _StepMark extends StatelessWidget {
-  const _StepMark({
-    required this.step,
-    required this.place,
-    this.compact = false,
-  });
+  const _StepMark({super.key, required this.step, required this.place});
 
   final _LiveStep step;
   final _Mark place;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final ink = context.mending.ink;
-    final edge = compact ? 20.0 : 32.0;
+    const edge = 32.0;
     if (step.isRest) {
       final color = switch (place) {
         _Mark.done => ink,
@@ -1315,16 +1402,14 @@ class _StepMark extends StatelessWidget {
       return SizedBox(
         width: edge,
         height: edge,
-        child: Center(
-          child: Container(width: 2, height: compact ? 12 : 20, color: color),
-        ),
+        child: Center(child: Container(width: 2, height: 20, color: color)),
       );
     }
     final movement = step.movement!;
     final model = MendingScope.of(context);
     final icon = BodyAreaIcon(
       area: effectiveArea(movement, model.findExercise(movement.id)),
-      size: compact ? 14 : 22,
+      size: 22,
     );
     final picture = switch (place) {
       _Mark.done => ColorFiltered(

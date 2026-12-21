@@ -108,6 +108,7 @@ List<SessionPlanStep> routinePlaySteps({
   for (var round = 0; round < count; round++) {
     for (final slot in slots) {
       if (slot.isRest) {
+        pendingRest = null;
         add(
           SessionPlanStep.rest(
             slot.restSeconds,
