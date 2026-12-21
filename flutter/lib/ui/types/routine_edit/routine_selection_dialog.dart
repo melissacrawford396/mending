@@ -1,4 +1,4 @@
-part of 'routine_edit_page.dart';
+part of 'page.dart';
 
 class _GroupEdit {
   const _GroupEdit({

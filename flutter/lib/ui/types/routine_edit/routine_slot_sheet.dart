@@ -1,4 +1,4 @@
-part of 'routine_edit_page.dart';
+part of 'page.dart';
 
 /// Height of Type, side, duration, reps, and weight pills on the slot sheet.
 const _slotPillHeight = 40.0;

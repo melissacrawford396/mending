@@ -170,7 +170,7 @@ class _HomePageState extends State<HomePage> {
                 child: _tab(tab, switch (tab) {
                   0 => const HomeList(),
                   1 => PickExercisePage(
-                    picking: false,
+                    config: exercisesTabConfig,
                     rewind: _exerciseRewind,
                   ),
                   _ => HistoryPage(visit: _historyVisit),

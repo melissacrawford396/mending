@@ -1,4 +1,4 @@
-part of 'history_page.dart';
+part of 'page.dart';
 
 class _SnapPlan {
   double box = 1;
@@ -201,7 +201,7 @@ class _HistoryCalendar extends StatefulWidget {
     required this.onDay,
   });
 
-  final _HistoryView view;
+  final HistoryView view;
   final DateTime today;
   final Map<String, List<Completion>> byDay;
   final ScrollController scroll;
@@ -214,13 +214,13 @@ class _HistoryCalendar extends StatefulWidget {
 class _HistoryCalendarState extends State<_HistoryCalendar> {
   static const _nowKey = Key('history-now');
   late var _past = switch (widget.view) {
-    _HistoryView.week => 26 * 7,
-    _HistoryView.last3 => 90,
+    HistoryView.week => 26 * 7,
+    HistoryView.last3 => 90,
     _ => _pastMonths,
   };
   late var _future = switch (widget.view) {
-    _HistoryView.week => 8 * 7,
-    _HistoryView.last3 => 30,
+    HistoryView.week => 8 * 7,
+    HistoryView.last3 => 30,
     _ => _futureMonths,
   };
   var _extent = 0.0;
@@ -249,7 +249,7 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
   }
 
   bool get _showsMonth =>
-      widget.view == _HistoryView.week || widget.view == _HistoryView.last3;
+      widget.view == HistoryView.week || widget.view == HistoryView.last3;
 
   void _onScroll() {
     if (!_controller.hasClients) return;
@@ -296,16 +296,16 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
           widget.today.day,
         );
         final listAnchor = switch (widget.view) {
-          _HistoryView.week => _weekStart(anchor),
-          _HistoryView.last3 => _addDays(anchor, -2),
+          HistoryView.week => _weekStart(anchor),
+          HistoryView.last3 => _addDays(anchor, -2),
           _ => anchor,
         };
-        final monthView = widget.view == _HistoryView.month;
+        final monthView = widget.view == HistoryView.month;
         final header = _titleRow(context) + _weekdayRow(context);
         final weekRow = monthView ? (height - header) / 5 : 0.0;
         _extent = switch (widget.view) {
-          _HistoryView.week => (height - weekGap) / 7,
-          _HistoryView.last3 => height / 3,
+          HistoryView.week => (height - weekGap) / 7,
+          HistoryView.last3 => height / 3,
           _ => height,
         };
         _weekRow = monthView ? (weekRow < 1 ? 1 : weekRow) : _extent;
@@ -341,8 +341,8 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
   }
 
   int get _page => switch (widget.view) {
-    _HistoryView.week => 16 * 7,
-    _HistoryView.last3 => 30,
+    HistoryView.week => 16 * 7,
+    HistoryView.last3 => 30,
     _ => _monthPage,
   };
 
@@ -352,7 +352,7 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
     final weekDay = _addDays(_weekStart(anchor), offset);
     final recentDay = _addDays(anchor, offset - 2);
     return switch (widget.view) {
-      _HistoryView.week => _DayBand(
+      HistoryView.week => _DayBand(
         day: weekDay,
         today: shared.today,
         box: _extent,
@@ -363,7 +363,7 @@ class _HistoryCalendarState extends State<_HistoryCalendar> {
         byDay: shared.byDay,
         onDay: shared.onDay,
       ),
-      _HistoryView.last3 => _DayBand(
+      HistoryView.last3 => _DayBand(
         day: recentDay,
         today: shared.today,
         box: _extent,
