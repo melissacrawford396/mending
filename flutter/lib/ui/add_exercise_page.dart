@@ -196,7 +196,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
               _timed
                   ? 'Hold for a set time. Turn off to count reps'
                   : 'Count each rep. Turn on for a timed hold',
-              style: TextStyle(color: ink.withValues(alpha: 0.72)),
+              style: TextStyle(color: ink.withValues(alpha: paletteMutedAlpha)),
             ),
             value: _timed,
             onChanged: _setTimed,
@@ -269,10 +269,10 @@ class _AddExercisePageState extends State<AddExercisePage> {
                   child: media.kind == MediaKind.image
                       ? buildLocalStill(
                           media.path,
-                          const ColoredBox(color: Color(0xFFE7ECF5)),
+                          const ColoredBox(color: paletteClipGround),
                         )
                       : ColoredBox(
-                          color: const Color(0xFFE7ECF5),
+                          color: paletteClipGround,
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [

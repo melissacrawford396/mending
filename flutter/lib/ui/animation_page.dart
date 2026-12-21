@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import '../domain/hold_look.dart';
 import '../state/mending_scope.dart';
 import 'theme.dart';
+import 'types/color_editor/configs.dart';
+import 'types/color_editor/page.dart';
 
 /// Fastest blink the screen can show. Unknown displays fall back to 60.
 double screenRefreshRate(BuildContext context) {
@@ -124,34 +126,50 @@ class _AnimationPageState extends State<AnimationPage>
       required Color shown,
       required HoldSettings Function(String? hex) write,
     }) {
+      void onApply(Color value) =>
+          _applyColor(value: value, fallback: fallback, write: write);
+      final config = text
+          ? holdTextEditorConfig(
+              title: name,
+              color: color,
+              fallback: fallback,
+              grounds: [
+                look.button,
+                look.buttonFlash,
+                look.background,
+                look.backgroundFlash,
+              ],
+              onApply: onApply,
+            )
+          : holdColorEditorConfig(
+              title: name,
+              color: color,
+              fallback: fallback,
+              shown: shown,
+              onApply: onApply,
+            );
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => _ColorEditor(
-            title: name,
-            color: color,
-            fallback: fallback,
-            textColor: text ? color : shown,
-            grounds: text
-                ? [
-                    look.button,
-                    look.buttonFlash,
-                    look.background,
-                    look.backgroundFlash,
-                  ]
-                : [color],
-            textFollowsEdit: text,
-            onApply: (value) =>
-                _applyColor(value: value, fallback: fallback, write: write),
-          ),
+          builder: (_) => ColorEditorPage(config: config),
         ),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Animations')),
+      appBar: AppBar(title: const Text('Colors')),
       body: ListView(
+        key: const Key('colors-list'),
         padding: EdgeInsets.fromLTRB(gap, gap * 0.5, gap, gap),
         children: [
+          Text(
+            'Animations',
+            style: TextStyle(
+              color: context.mending.ink,
+              fontSize: title,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: gap * 0.35),
           Text(
             'Done button',
             style: TextStyle(
@@ -164,9 +182,8 @@ class _AnimationPageState extends State<AnimationPage>
           _ColorPair(
             first: _ColorBox(
               fillKey: const Key('button-color-fill'),
-              label: 'color 1',
+              caption: 'color 1',
               fill: Color.lerp(look.button, look.buttonFlash, buttonWave)!,
-              textColor: Color.lerp(look.text, look.textFlash, buttonWave)!,
               onTap: () => edit(
                 name: 'Color 1',
                 color: look.button,
@@ -178,9 +195,8 @@ class _AnimationPageState extends State<AnimationPage>
             ),
             second: _ColorBox(
               fillKey: const Key('button-flash-fill'),
-              label: 'color 2',
+              caption: 'color 2',
               fill: Color.lerp(look.buttonFlash, look.button, buttonWave)!,
-              textColor: Color.lerp(look.textFlash, look.text, buttonWave)!,
               onTap: () => edit(
                 name: 'Color 2',
                 color: look.buttonFlash,
@@ -215,13 +231,12 @@ class _AnimationPageState extends State<AnimationPage>
           _ColorPair(
             first: _ColorBox(
               fillKey: const Key('background-color-fill'),
-              label: 'color 1',
+              caption: 'color 1',
               fill: Color.lerp(
                 look.background,
                 look.backgroundFlash,
                 backgroundWave,
               )!,
-              textColor: Color.lerp(look.text, look.textFlash, backgroundWave)!,
               onTap: () => edit(
                 name: 'Color 1',
                 color: look.background,
@@ -235,13 +250,12 @@ class _AnimationPageState extends State<AnimationPage>
             ),
             second: _ColorBox(
               fillKey: const Key('background-flash-fill'),
-              label: 'color 2',
+              caption: 'color 2',
               fill: Color.lerp(
                 look.backgroundFlash,
                 look.background,
                 backgroundWave,
               )!,
-              textColor: Color.lerp(look.textFlash, look.text, backgroundWave)!,
               onTap: () => edit(
                 name: 'Color 2',
                 color: look.backgroundFlash,
@@ -310,6 +324,43 @@ class _AnimationPageState extends State<AnimationPage>
             onPressed: _togglePlay,
             child: Text(_playing ? 'Stop' : 'Play Animation'),
           ),
+          SizedBox(height: gap),
+          Text(
+            'Other colors',
+            style: TextStyle(
+              color: context.mending.ink,
+              fontSize: title,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: gap * 0.35),
+          for (var i = 0; i < otherPaletteSwatches.length; i += 2)
+            Padding(
+              padding: EdgeInsets.only(bottom: gap * 0.5),
+              child: _ColorPair(
+                first: _ReadOnlySwatch(
+                  swatch: otherPaletteSwatches[i],
+                  dark: dark,
+                ),
+                second: i + 1 < otherPaletteSwatches.length
+                    ? _ReadOnlySwatch(
+                        swatch: otherPaletteSwatches[i + 1],
+                        dark: dark,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          for (final note in otherPaletteNotes)
+            Padding(
+              padding: EdgeInsets.only(bottom: gap * 0.35),
+              child: Text(
+                note,
+                style: TextStyle(
+                  color: context.mending.ink,
+                  fontSize: title * 0.7,
+                ),
+              ),
+            ),
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -366,28 +417,25 @@ class _ColorPair extends StatelessWidget {
 class _ColorBox extends StatelessWidget {
   const _ColorBox({
     required this.fillKey,
-    this.caption,
-    this.label,
+    required this.caption,
     required this.fill,
-    this.textColor,
-    required this.onTap,
+    this.onTap,
   });
 
   final Key fillKey;
-  final String? caption;
-  final String? label;
+  final String caption;
   final Color fill;
-  final Color? textColor;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final font = width < 600 ? width * 0.04 : (width * 0.018).clamp(14.0, 22.0);
+    final hex = paletteSwatchHex(fill);
     final box = Material(
       color: fill,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: Colors.black, width: 2),
+        side: const BorderSide(color: paletteBlack, width: 2),
       ),
       child: InkWell(
         onTap: onTap,
@@ -396,28 +444,29 @@ class _ColorBox extends StatelessWidget {
           child: ColoredBox(
             key: fillKey,
             color: fill,
-            child: label == null
-                ? null
-                : Center(
-                    child: Text(
-                      label!,
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: font,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  hex,
+                  style: TextStyle(
+                    color: paletteHexInk(fill),
+                    fontSize: font,
+                    fontWeight: FontWeight.w800,
                   ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
-    final captionText = caption;
-    if (captionText == null) return box;
     return Column(
       children: [
+        box,
+        SizedBox(height: width * 0.015 < 4 ? 4 : width * 0.015),
         Text(
-          captionText,
+          caption,
           textAlign: TextAlign.center,
           style: TextStyle(
             color: context.mending.ink,
@@ -425,8 +474,43 @@ class _ColorBox extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        SizedBox(height: width * 0.015),
-        box,
+      ],
+    );
+  }
+}
+
+class _ReadOnlySwatch extends StatelessWidget {
+  const _ReadOnlySwatch({required this.swatch, required this.dark});
+
+  final PaletteSwatch swatch;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final font = width < 600
+        ? width * 0.035
+        : (width * 0.016).clamp(13.0, 18.0);
+    final fill = swatch.color(darkMode: dark);
+    final lightHex = paletteSwatchHex(swatch.light);
+    final darkHex = swatch.dark == null ? null : paletteSwatchHex(swatch.dark!);
+    final caption = darkHex == null || darkHex == lightHex
+        ? swatch.name
+        : '${swatch.name}  $lightHex / $darkHex';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ColorBox(
+          fillKey: Key('palette-${swatch.name}'),
+          caption: caption,
+          fill: fill,
+        ),
+        SizedBox(height: width * 0.01 < 4 ? 4 : width * 0.01),
+        Text(
+          swatch.usage,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: context.mending.ink, fontSize: font),
+        ),
       ],
     );
   }
@@ -525,7 +609,7 @@ class _SpeedLineState extends State<_SpeedLine> {
         : (width * 0.018).clamp(14.0, 22.0);
     final ink = context.mending.ink;
     final blue = context.mending.blue;
-    final grey = ink.withValues(alpha: 0.35);
+    final grey = ink.withValues(alpha: paletteFaintLine);
     final active = _active;
     final selected = _index.round();
     return Column(
@@ -581,11 +665,13 @@ class _SpeedLineState extends State<_SpeedLine> {
                 data: SliderTheme.of(context).copyWith(
                   activeTrackColor: active ? blue : grey,
                   inactiveTrackColor: active
-                      ? blue.withValues(alpha: 0.28)
-                      : grey.withValues(alpha: 0.4),
+                      ? blue.withValues(alpha: paletteQuiet)
+                      : grey.withValues(alpha: paletteAlpha45),
                   thumbColor: active ? blue : grey,
                   disabledActiveTrackColor: grey,
-                  disabledInactiveTrackColor: grey.withValues(alpha: 0.4),
+                  disabledInactiveTrackColor: grey.withValues(
+                    alpha: paletteAlpha45,
+                  ),
                   disabledThumbColor: grey,
                   overlayShape: RoundSliderOverlayShape(overlayRadius: dot),
                   thumbShape: RoundSliderThumbShape(
@@ -624,8 +710,8 @@ class _SpeedLineState extends State<_SpeedLine> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: !active
-                                ? grey.withValues(alpha: 0.45)
-                                : (i == selected ? blue : Colors.white),
+                                ? grey.withValues(alpha: paletteAlpha45)
+                                : (i == selected ? blue : paletteWhite),
                             border: Border.all(
                               color: active ? blue : grey,
                               width: 2,
@@ -652,232 +738,4 @@ String _speedText(double value) {
   }
   if (text.endsWith('.')) text = text.substring(0, text.length - 1);
   return text;
-}
-
-class _ColorEditor extends StatefulWidget {
-  const _ColorEditor({
-    required this.title,
-    required this.color,
-    required this.fallback,
-    required this.textColor,
-    required this.grounds,
-    required this.textFollowsEdit,
-    required this.onApply,
-  });
-
-  final String title;
-  final Color color;
-  final Color fallback;
-  final Color textColor;
-  final List<Color> grounds;
-  final bool textFollowsEdit;
-  final ValueChanged<Color> onApply;
-
-  @override
-  State<_ColorEditor> createState() => _ColorEditorState();
-}
-
-class _ColorEditorState extends State<_ColorEditor> {
-  late int _red;
-  late int _green;
-  late int _blue;
-  late final TextEditingController _hex;
-  late final FocusNode _focus;
-
-  @override
-  void initState() {
-    super.initState();
-    _read(widget.color);
-    _hex = TextEditingController(text: colorHex(widget.color));
-    _focus = FocusNode();
-  }
-
-  @override
-  void dispose() {
-    _hex.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _read(Color color) {
-    final argb = color.toARGB32();
-    _red = (argb >> 16) & 0xFF;
-    _green = (argb >> 8) & 0xFF;
-    _blue = argb & 0xFF;
-  }
-
-  Color get _color => Color.fromARGB(255, _red, _green, _blue);
-
-  void _syncHex() {
-    _hex.text = colorHex(_color);
-  }
-
-  void _commitHex() {
-    final parsed = tryParseHex(_hex.text);
-    if (parsed == null) {
-      _hex.text = colorHex(_color);
-      return;
-    }
-    setState(() => _read(parsed));
-    _hex.text = colorHex(parsed);
-  }
-
-  void _revert() {
-    setState(() => _read(widget.fallback));
-    _hex.text = colorHex(widget.fallback);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final gap = width * 0.04;
-    final font = width < 600 ? width * 0.045 : (width * 0.02).clamp(16.0, 28.0);
-    final ink = context.mending.ink;
-    final sampleText = widget.textFollowsEdit ? _color : widget.textColor;
-    final grounds = widget.textFollowsEdit ? widget.grounds : [_color];
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
-      body: ListView(
-        padding: EdgeInsets.all(gap),
-        children: [
-          for (final ground in grounds)
-            Padding(
-              padding: EdgeInsets.only(bottom: gap * 0.4),
-              child: ColoredBox(
-                color: ground,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: gap * 0.6),
-                  child: Text(
-                    'text',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: sampleText,
-                      fontSize: font,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          TextField(
-            key: const Key('color-hex'),
-            controller: _hex,
-            focusNode: _focus,
-            textCapitalization: TextCapitalization.characters,
-            style: TextStyle(color: ink, fontSize: font * 0.7),
-            decoration: const InputDecoration(labelText: 'Hex'),
-            onTapOutside: (_) => _commitHex(),
-            onSubmitted: (_) => _commitHex(),
-          ),
-          _Channel(
-            name: 'Red',
-            value: _red,
-            onChanged: (value) => setState(() {
-              _red = value;
-              _syncHex();
-            }),
-          ),
-          _Channel(
-            name: 'Green',
-            value: _green,
-            onChanged: (value) => setState(() {
-              _green = value;
-              _syncHex();
-            }),
-          ),
-          _Channel(
-            name: 'Blue',
-            value: _blue,
-            onChanged: (value) => setState(() {
-              _blue = value;
-              _syncHex();
-            }),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(gap, gap * 0.3, gap, gap * 0.4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  key: const Key('color-revert'),
-                  onPressed: _revert,
-                  child: const Text('Revert'),
-                ),
-              ),
-              SizedBox(height: gap * 0.4),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('color-cancel'),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                  SizedBox(width: gap),
-                  Expanded(
-                    child: FilledButton(
-                      key: const Key('color-apply'),
-                      onPressed: () {
-                        widget.onApply(_color);
-                        Navigator.of(context).pop();
-                      },
-                      child: const Text('Apply'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Channel extends StatelessWidget {
-  const _Channel({
-    required this.name,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String name;
-  final int value;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final font = width < 600 ? width * 0.04 : (width * 0.018).clamp(14.0, 22.0);
-    return Row(
-      children: [
-        SizedBox(
-          width: width * 0.18,
-          child: Text(
-            name,
-            style: TextStyle(color: context.mending.ink, fontSize: font),
-          ),
-        ),
-        Expanded(
-          child: Slider(
-            key: Key('color-${name.toLowerCase()}'),
-            value: value.toDouble(),
-            max: 255,
-            label: '$value',
-            onChanged: (next) => onChanged(next.round()),
-          ),
-        ),
-        Text(
-          '$value',
-          style: TextStyle(color: context.mending.ink, fontSize: font),
-        ),
-      ],
-    );
-  }
 }

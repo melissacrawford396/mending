@@ -137,7 +137,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
     if (playable) {
       picture = _Clip(controller: controller);
     } else if (hasClip && !_failed) {
-      picture = const ColoredBox(color: Color(0xFFE7ECF5));
+      picture = const ColoredBox(color: paletteClipGround);
     } else if (visual.localThumbnail != null || visual.thumbnail != null) {
       picture = _Still(visual: visual);
     } else {
@@ -153,7 +153,7 @@ class _MovementVisualViewState extends State<MovementVisualView> {
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: const Color(0xFFE7ECF5),
+              color: paletteClipGround,
               borderRadius: BorderRadius.circular(16),
             ),
             foregroundDecoration: BoxDecoration(
@@ -279,8 +279,8 @@ class _Clip extends StatelessWidget {
                   child: Icon(
                     Icons.play_circle_fill_rounded,
                     size: 72,
-                    color: Colors.white,
-                    shadows: [Shadow(blurRadius: 12, color: Colors.black38)],
+                    color: paletteWhite,
+                    shadows: [Shadow(blurRadius: 12, color: paletteBlack38)],
                   ),
                 ),
         ),
@@ -329,8 +329,8 @@ class _Controls extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 14),
           colors: VideoProgressColors(
             playedColor: context.mending.blue,
-            bufferedColor: const Color(0xFFC9D3E6),
-            backgroundColor: const Color(0xFFE7ECF5),
+            bufferedColor: paletteBuffered,
+            backgroundColor: paletteClipGround,
           ),
         ),
       ),
@@ -346,7 +346,7 @@ class _Controls extends StatelessWidget {
     required Widget progress,
   }) {
     final ink = grey
-        ? context.mending.ink.withValues(alpha: 0.35)
+        ? context.mending.ink.withValues(alpha: paletteFaintLine)
         : context.mending.ink;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -400,10 +400,12 @@ class _Track extends StatelessWidget {
       child: LinearProgressIndicator(
         value: value,
         minHeight: 2,
-        color: grey ? ink.withValues(alpha: 0.35) : context.mending.blue,
+        color: grey
+            ? ink.withValues(alpha: paletteFaintLine)
+            : context.mending.blue,
         backgroundColor: grey
-            ? ink.withValues(alpha: 0.12)
-            : const Color(0xFFE7ECF5),
+            ? ink.withValues(alpha: paletteWash)
+            : paletteClipGround,
       ),
     );
   }
@@ -454,18 +456,15 @@ class MovementThumbnail extends StatelessWidget {
     final colors = context.mending;
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.isDark ? colors.surface : const Color(0xFFE7ECF5),
+        color: colors.isDark ? colors.surface : paletteClipGround,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: colors.ink.withValues(alpha: 0.45),
+          color: colors.ink.withValues(alpha: paletteAlpha45),
           strokeAlign: BorderSide.strokeAlignInside,
         ),
       ),
       child: Center(
-        child: Icon(
-          Icons.accessibility_new_rounded,
-          color: colors.ink,
-        ),
+        child: Icon(Icons.accessibility_new_rounded, color: colors.ink),
       ),
     );
     return SizedBox.square(

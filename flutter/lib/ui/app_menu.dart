@@ -145,7 +145,9 @@ class _AppMenuState extends State<_AppMenu> {
                                   textSizeLabels[model.textSize],
                                   key: const Key('text-size-label'),
                                   style: TextStyle(
-                                    color: ink.withValues(alpha: 0.72),
+                                    color: ink.withValues(
+                                      alpha: paletteMutedAlpha,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -198,13 +200,15 @@ class _AppMenuState extends State<_AppMenu> {
                       title: Text('Hold alert', style: TextStyle(color: ink)),
                       subtitle: Text(
                         model.alert.label,
-                        style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                        style: TextStyle(
+                          color: ink.withValues(alpha: paletteMutedAlpha),
+                        ),
                       ),
                       onTap: model.cycleAlert,
                     ),
                     ListTile(
                       key: const Key('menu-animations'),
-                      title: Text('Animations', style: TextStyle(color: ink)),
+                      title: Text('Colors', style: TextStyle(color: ink)),
                       trailing: Icon(Icons.chevron_right, color: ink),
                       onTap: () {
                         final navigator = Navigator.of(context);
@@ -215,6 +219,17 @@ class _AppMenuState extends State<_AppMenu> {
                           ),
                         );
                       },
+                    ),
+                    ListTile(
+                      key: const Key('weight-unit'),
+                      title: Text('Weight unit', style: TextStyle(color: ink)),
+                      subtitle: Text(
+                        model.weightUnit.suffix,
+                        style: TextStyle(
+                          color: ink.withValues(alpha: paletteMutedAlpha),
+                        ),
+                      ),
+                      onTap: model.cycleWeightUnit,
                     ),
                     SwitchListTile(
                       key: const Key('dark-mode'),
@@ -227,6 +242,12 @@ class _AppMenuState extends State<_AppMenu> {
                       title: Text('24-hour time', style: TextStyle(color: ink)),
                       value: model.use24Hour,
                       onChanged: model.setUse24Hour,
+                    ),
+                    SwitchListTile(
+                      key: const Key('idle-timeout'),
+                      title: Text('Idle timeout', style: TextStyle(color: ink)),
+                      value: model.idleTimeout,
+                      onChanged: model.setIdleTimeout,
                     ),
                     ListTile(
                       key: const Key('menu-advanced'),

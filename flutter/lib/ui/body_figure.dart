@@ -313,16 +313,16 @@ class FigurePainter extends CustomPainter {
       var strokeColor = colors.ink;
       if (isSelected) {
         fill = colors.blue;
-        label = Colors.white;
+        label = paletteWhite;
       } else if (dimmed) {
-        strokeColor = colors.ink.withValues(alpha: 0.35);
+        strokeColor = colors.ink.withValues(alpha: paletteFaintLine);
         if (isHovered) {
-          fill = colors.blue.withValues(alpha: 0.25);
+          fill = colors.blue.withValues(alpha: paletteQuiet);
           label = colors.ink;
         }
       } else if (target) {
         fill = isHovered ? colors.blue : colors.figureFill;
-        label = isHovered ? Colors.white : colors.ink;
+        label = isHovered ? paletteWhite : colors.ink;
       }
 
       final stroke = Paint()
@@ -433,7 +433,9 @@ class _AreaControlState extends State<AreaControl> {
   Widget build(BuildContext context) {
     final colors = context.mending;
     final hot = widget.selected || (!widget.dimmed && (hovered || pressed));
-    final ink = widget.dimmed ? colors.ink.withValues(alpha: 0.35) : colors.ink;
+    final ink = widget.dimmed
+        ? colors.ink.withValues(alpha: paletteFaintLine)
+        : colors.ink;
     return Tooltip(
       message: widget.label,
       excludeFromSemantics: true,
@@ -479,7 +481,7 @@ class _AreaControlState extends State<AreaControl> {
                   widget.label,
                   maxLines: 1,
                   style: TextStyle(
-                    color: hot ? Colors.white : ink,
+                    color: hot ? paletteWhite : ink,
                     fontWeight: FontWeight.w800,
                     fontSize: widget.fontSize,
                   ),

@@ -23,6 +23,7 @@ import '../domain/review_row.dart';
 import '../domain/routine.dart';
 import '../domain/tab_icon_size.dart';
 import '../domain/text_size.dart';
+import '../domain/weight_unit.dart';
 
 class AppModel extends ChangeNotifier {
   AppModel({
@@ -56,6 +57,8 @@ class AppModel extends ChangeNotifier {
   String? skippedReviewSession;
   var use24Hour = true;
   var darkMode = false;
+  var weightUnit = WeightUnit.lb;
+  var idleTimeout = true;
   var textSize = defaultTextSize;
   var tabIconSize = defaultTabIconSize;
   var alert = AlertMode.vibrate;
@@ -97,6 +100,8 @@ class AppModel extends ChangeNotifier {
     skippedReviewSession = data.skippedReviewSession;
     use24Hour = data.use24Hour;
     darkMode = data.darkMode;
+    weightUnit = data.weightUnit;
+    idleTimeout = data.idleTimeout;
     textSize = data.textSize;
     tabIconSize = data.tabIconSize;
     alert = data.alert;
@@ -246,6 +251,13 @@ class AppModel extends ChangeNotifier {
   Future<void> setUse24Hour(bool value) => _saveSettings(use24Hour: value);
 
   Future<void> setDarkMode(bool value) => _saveSettings(darkMode: value);
+
+  Future<void> setWeightUnit(WeightUnit value) =>
+      _saveSettings(weightUnit: value);
+
+  Future<void> cycleWeightUnit() => setWeightUnit(weightUnit.next);
+
+  Future<void> setIdleTimeout(bool value) => _saveSettings(idleTimeout: value);
 
   Future<void> setTextSize(int value) =>
       _saveSettings(textSize: clampTextSize(value));
@@ -420,6 +432,8 @@ class AppModel extends ChangeNotifier {
   Future<void> _saveSettings({
     bool? use24Hour,
     bool? darkMode,
+    WeightUnit? weightUnit,
+    bool? idleTimeout,
     int? textSize,
     int? tabIconSize,
     AlertMode? alert,
@@ -433,6 +447,8 @@ class AppModel extends ChangeNotifier {
   }) async {
     this.use24Hour = use24Hour ?? this.use24Hour;
     this.darkMode = darkMode ?? this.darkMode;
+    this.weightUnit = weightUnit ?? this.weightUnit;
+    this.idleTimeout = idleTimeout ?? this.idleTimeout;
     this.textSize = textSize ?? this.textSize;
     this.tabIconSize = tabIconSize ?? this.tabIconSize;
     this.alert = alert ?? this.alert;
@@ -446,6 +462,8 @@ class AppModel extends ChangeNotifier {
     await store.saveSettings(
       use24Hour: this.use24Hour,
       darkMode: this.darkMode,
+      weightUnit: this.weightUnit,
+      idleTimeout: this.idleTimeout,
       textSize: this.textSize,
       tabIconSize: this.tabIconSize,
       alert: this.alert,
@@ -542,6 +560,7 @@ class AppModel extends ChangeNotifier {
     required int reps,
     List<int>? setReps,
     SlotSide? side,
+    double? weight,
   }) async {
     final row = Completion(
       id: newCompletionId(),
@@ -552,6 +571,7 @@ class AppModel extends ChangeNotifier {
       reps: reps,
       setReps: setReps,
       side: side,
+      weight: keptWeight(weight),
     );
     await store.appendCompletion(row);
     completions = [...completions, row];
@@ -569,7 +589,10 @@ class AppModel extends ChangeNotifier {
     await _writeLog(
       completions: [
         for (final row in completions)
-          if (row.id == next.id) next else row,
+          if (row.id == next.id)
+            next.copyWith(weight: keptWeight(next.weight))
+          else
+            row,
       ],
       reviews: [
         for (final review in reviews)

@@ -146,7 +146,7 @@ class _CelebrationPageState extends State<CelebrationPage>
                             summary,
                             style: TextStyle(
                               color: context.mending.ink.withValues(
-                                alpha: 0.72,
+                                alpha: paletteMutedAlpha,
                               ),
                               fontSize: 16,
                             ),
@@ -173,7 +173,7 @@ class _CelebrationPageState extends State<CelebrationPage>
                       builder: (context, _) => CircularProgressIndicator(
                         value: 1 - _return.value,
                         strokeWidth: 3,
-                        backgroundColor: const Color(0xFFB7BEC9),
+                        backgroundColor: paletteCelebrationTrack,
                         color: context.mending.ink,
                       ),
                     ),
@@ -204,9 +204,7 @@ class _BurstPainter extends CustomPainter {
     for (var i = 0; i < count; i++) {
       final angle = i * 2 * math.pi / count;
       final distance = 60 + 45 * travel;
-      final color = (i.isEven ? blue : const Color(0xFFFFB020)).withValues(
-        alpha: fade,
-      );
+      final color = (i.isEven ? blue : paletteConfetti).withValues(alpha: fade);
       canvas.drawCircle(
         center + Offset(math.cos(angle), math.sin(angle)) * distance,
         6 * (1 - 0.5 * travel),

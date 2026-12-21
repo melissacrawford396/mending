@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../ui/palette.dart';
+
 /// Done-button blink speeds, slow to fast. The last mark is the fastest.
 const buttonSpeedStops = <double>[0.125, 0.25, 0.5, 1, 2];
 
@@ -113,19 +115,19 @@ class HoldLook {
     required this.textFlash,
   });
 
-  static const lightButton = Color(0xFF148F4A);
-  static const lightButtonFlash = Color(0xFFF4FFF8);
-  static const lightBackground = Color(0xFFA8E6C3);
-  static const lightBackgroundFlash = Color(0xFFF4F6FB);
-  static const lightText = Color(0xFFFFFFFF);
-  static const lightTextFlash = Color(0xFF0E3B24);
+  static const lightButton = paletteHoldLightButton;
+  static const lightButtonFlash = paletteHoldLightButtonFlash;
+  static const lightBackground = paletteHoldLightBackground;
+  static const lightBackgroundFlash = paletteHoldLightBackgroundFlash;
+  static const lightText = paletteHoldLightText;
+  static const lightTextFlash = paletteHoldLightTextFlash;
 
-  static const darkButton = Color(0xFF3DDC97);
-  static const darkButtonFlash = Color(0xFFF4FFF8);
-  static const darkBackground = Color(0xFF145C38);
-  static const darkBackgroundFlash = Color(0xFF141820);
-  static const darkText = Color(0xFF0E3B24);
-  static const darkTextFlash = Color(0xFF141820);
+  static const darkButton = paletteHoldDarkButton;
+  static const darkButtonFlash = paletteHoldDarkButtonFlash;
+  static const darkBackground = paletteHoldDarkBackground;
+  static const darkBackgroundFlash = paletteHoldDarkBackgroundFlash;
+  static const darkText = paletteHoldDarkText;
+  static const darkTextFlash = paletteHoldDarkTextFlash;
 
   final Color button;
   final Color buttonFlash;

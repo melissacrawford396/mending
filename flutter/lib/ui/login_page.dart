@@ -48,7 +48,9 @@ class LoginPage extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: ink,
                           minimumSize: const Size.fromHeight(52),
-                          side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                          side: BorderSide(
+                            color: ink.withValues(alpha: paletteAlpha45),
+                          ),
                           shape: const StadiumBorder(),
                           textStyle: const TextStyle(
                             fontSize: 17,

@@ -67,7 +67,9 @@ class _NotificationsPageState extends State<NotificationsPage>
                   title: Text('Alert sound', style: TextStyle(color: ink)),
                   subtitle: Text(
                     model.alertSoundTitle,
-                    style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                    style: TextStyle(
+                      color: ink.withValues(alpha: paletteMutedAlpha),
+                    ),
                   ),
                   trailing: Icon(Icons.chevron_right, color: ink),
                   onTap: () {
@@ -80,7 +82,9 @@ class _NotificationsPageState extends State<NotificationsPage>
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: _DottedRule(color: ink.withValues(alpha: 0.45)),
+                  child: _DottedRule(
+                    color: ink.withValues(alpha: paletteAlpha45),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -108,7 +112,9 @@ class _NotificationsPageState extends State<NotificationsPage>
                   ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: _DottedRule(color: ink.withValues(alpha: 0.45)),
+                  child: _DottedRule(
+                    color: ink.withValues(alpha: paletteAlpha45),
+                  ),
                 ),
                 const _RemindersSection(),
               ],
@@ -163,7 +169,7 @@ class _TimerControls extends StatelessWidget {
           title: Text('Show exercise timer', style: title),
           subtitle: Text(
             'Counts while Mending is in the background',
-            style: TextStyle(color: ink.withValues(alpha: 0.72)),
+            style: TextStyle(color: ink.withValues(alpha: paletteMutedAlpha)),
           ),
           value: model.exerciseTimer,
           onChanged: (value) async {
@@ -213,7 +219,7 @@ class _TimerControls extends StatelessWidget {
           title: Text('System settings', style: title),
           subtitle: Text(
             'Turn notification permission off for Mending',
-            style: TextStyle(color: ink.withValues(alpha: 0.72)),
+            style: TextStyle(color: ink.withValues(alpha: paletteMutedAlpha)),
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -305,7 +311,7 @@ class _RemindersSectionState extends State<_RemindersSection>
     final settings = model.reminders;
     final ink = context.mending.ink;
     final title = TextStyle(color: ink);
-    final muted = TextStyle(color: ink.withValues(alpha: 0.72));
+    final muted = TextStyle(color: ink.withValues(alpha: paletteMutedAlpha));
     final use24Hour = model.use24Hour;
     final custom = settings.cadence == ReminderCadence.chooseDays;
     final width = MediaQuery.sizeOf(context).width;
@@ -444,7 +450,7 @@ class _RemindersSectionState extends State<_RemindersSection>
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: _DottedRule(
                               key: Key('reminder-divider-$index'),
-                              color: ink.withValues(alpha: 0.45),
+                              color: ink.withValues(alpha: paletteAlpha45),
                             ),
                           ),
                         _ReminderBlock(
@@ -483,7 +489,7 @@ class _RemindersSectionState extends State<_RemindersSection>
                           style: OutlinedButton.styleFrom(
                             foregroundColor: ink,
                             side: BorderSide(
-                              color: ink.withValues(alpha: 0.45),
+                              color: ink.withValues(alpha: paletteAlpha45),
                             ),
                             shape: const StadiumBorder(),
                             padding: const EdgeInsets.symmetric(
@@ -536,7 +542,9 @@ class _ChoiceCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: selected ? colors.blue : ink.withValues(alpha: 0.45),
+            color: selected
+                ? colors.blue
+                : ink.withValues(alpha: paletteAlpha45),
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -653,7 +661,9 @@ class _ReminderBlock extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline),
                 style: IconButton.styleFrom(
                   foregroundColor: ink,
-                  side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                  side: BorderSide(
+                    color: ink.withValues(alpha: paletteAlpha45),
+                  ),
                   shape: const CircleBorder(),
                 ),
               ),
@@ -773,7 +783,7 @@ class _ClockChoice<T> extends StatelessWidget {
       decoration: ShapeDecoration(
         color: colors.paper,
         shape: StadiumBorder(
-          side: BorderSide(color: colors.ink.withValues(alpha: 0.25)),
+          side: BorderSide(color: colors.ink.withValues(alpha: paletteQuiet)),
         ),
       ),
       child: Padding(
@@ -814,13 +824,15 @@ class _DayBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.mending;
-    final color = selected ? colors.blue : colors.ink.withValues(alpha: 0.45);
+    final color = selected
+        ? colors.blue
+        : colors.ink.withValues(alpha: paletteAlpha45);
     return Tooltip(
       message: name,
       child: Material(
         color: selected
-            ? colors.blue.withValues(alpha: 0.16)
-            : Colors.transparent,
+            ? colors.blue.withValues(alpha: paletteWash)
+            : paletteTransparent,
         shape: CircleBorder(side: BorderSide(color: color)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

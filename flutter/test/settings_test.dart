@@ -6,6 +6,7 @@ import 'package:mending/domain/completion.dart';
 import 'package:mending/domain/data_export.dart';
 import 'package:mending/domain/tab_icon_size.dart';
 import 'package:mending/domain/text_size.dart';
+import 'package:mending/domain/weight_unit.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/profile.dart';
 import 'package:mending/domain/routine.dart';
@@ -20,6 +21,13 @@ import 'test_catalog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('switching units converts the shown weight', () {
+    final kg = kilogramsFrom(10, WeightUnit.lb);
+    expect(formatWeight(kg, WeightUnit.lb), '10 lb');
+    expect(formatWeight(kg, WeightUnit.kg), '4.5 kg');
+    expect(formatWeight(-kg, WeightUnit.lb), '10 lb');
+  });
 
   test('shortDate follows 24-hour and 12-hour clocks', () {
     final evening = DateTime(2026, 11, 2, 18, 30);
@@ -122,6 +130,8 @@ void main() {
       });
       expect(fresh.use24Hour, isTrue);
       expect(fresh.darkMode, isFalse);
+      expect(fresh.weightUnit, WeightUnit.lb);
+      expect(fresh.idleTimeout, isTrue);
       expect(fresh.textSize, defaultTextSize);
       expect(fresh.tabIconSize, defaultTabIconSize);
       expect(fresh.alert, AlertMode.vibrate);
@@ -150,6 +160,8 @@ void main() {
       await model.load();
       await model.setUse24Hour(false);
       await model.setDarkMode(true);
+      await model.setWeightUnit(WeightUnit.kg);
+      await model.setIdleTimeout(false);
       await model.setTextSize(textSizeScales.length - 1);
       await model.setTabIconSize(tabIconScales.length - 1);
       await model.setAlert(AlertMode.off);
@@ -166,6 +178,8 @@ void main() {
       await again.load();
       expect(again.use24Hour, isFalse);
       expect(again.darkMode, isTrue);
+      expect(again.weightUnit, WeightUnit.kg);
+      expect(again.idleTimeout, isFalse);
       expect(again.textSize, textSizeScales.length - 1);
       expect(again.tabIconSize, tabIconScales.length - 1);
       expect(again.alert, AlertMode.off);
@@ -234,12 +248,24 @@ void main() {
     await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
     await tester.pump();
 
+    final menu = tester.getRect(find.byKey(const Key('app-menu')));
+    final search = tester.getRect(find.byKey(const Key('home-search')));
+    expect(menu.right, closeTo(search.right, 1));
+
     await tester.tap(find.byKey(const Key('app-menu')));
     await tester.pumpAndSettle();
     expect(find.text('Melissa'), findsOneWidget);
     expect(find.text('24-hour time'), findsOneWidget);
+    expect(find.text('Idle timeout'), findsOneWidget);
     expect(find.text('Dark mode'), findsOneWidget);
+    expect(find.text('Weight unit'), findsOneWidget);
     expect(find.text('Hold alert'), findsOneWidget);
+    expect(find.text('Colors'), findsOneWidget);
+    final animations = tester.getRect(find.byKey(const Key('menu-animations')));
+    final unit = tester.getRect(find.byKey(const Key('weight-unit')));
+    final dark = tester.getRect(find.byKey(const Key('dark-mode')));
+    expect(animations.bottom, lessThanOrEqualTo(unit.top + 1));
+    expect(unit.bottom, lessThanOrEqualTo(dark.top + 1));
     expect(model.alert, AlertMode.vibrate);
     expect(find.byKey(const Key('menu-notifications')), findsOneWidget);
     expect(find.byKey(const Key('menu-alert-sound')), findsNothing);
@@ -250,6 +276,11 @@ void main() {
     expect(find.text('Vibrate and sound'), findsOneWidget);
     expect(find.byKey(const Key('vibrate')), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('weight-unit')));
+    await tester.pumpAndSettle();
+    expect(model.weightUnit, WeightUnit.kg);
+    expect(find.text('kg'), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('use-24-hour')));
     await tester.pumpAndSettle();
     expect(model.use24Hour, isFalse);
@@ -259,19 +290,29 @@ void main() {
     );
     expect(find.byKey(const Key('use-24-hour')), findsOneWidget);
 
+    expect(model.idleTimeout, isTrue);
+    await tester.ensureVisible(find.byKey(const Key('idle-timeout')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('idle-timeout')));
+    await tester.pumpAndSettle();
+    expect(model.idleTimeout, isFalse);
+    expect(find.byKey(const Key('idle-timeout')), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('dark-mode')));
     await tester.pumpAndSettle();
     final colors = MendingColors.of(tester.element(find.byType(HomePage)));
-    expect(colors.paper, const Color(0xFF141820));
-    expect(colors.ink, const Color(0xFFE6EAF3));
-    expect(colors.blue, const Color(0xFF7AA2FF));
-    expect(colors.nav, const Color(0xFF1C2230));
-    expect(colors.figureFill, Colors.white);
+    expect(colors.paper, paletteDarkPaper);
+    expect(colors.ink, paletteDarkInk);
+    expect(colors.blue, paletteDarkBlue);
+    expect(colors.nav, paletteDarkNav);
+    expect(colors.figureFill, paletteWhite);
     expect(find.byKey(const Key('dark-mode')), findsOneWidget);
     expect(find.text('Text size'), findsOneWidget);
     String sizeLabel() =>
         tester.widget<Text>(find.byKey(const Key('text-size-label'))).data!;
     expect(sizeLabel(), 'Default');
+    await tester.ensureVisible(find.byKey(const Key('text-size-larger')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('text-size-larger')));
     await tester.pumpAndSettle();
     expect(model.textSize, 2);
@@ -406,10 +447,13 @@ void main() {
     }
 
     await openAnimations();
+    expect(find.widgetWithText(AppBar, 'Colors'), findsOneWidget);
+    expect(find.text('Animations'), findsOneWidget);
     expect(find.text('color 1'), findsWidgets);
     expect(find.text('color 2'), findsWidgets);
     expect(find.text('text 1'), findsOneWidget);
     expect(find.text('text 2'), findsOneWidget);
+    expect(find.text('#148F4A'), findsWidgets);
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('button-speed')))
@@ -499,6 +543,20 @@ void main() {
     expect(model.hold.buttonPerSecond, 2);
     expect(model.hold.buttonColor, '#00FF00');
     expect(find.byKey(const Key('app-menu')), findsOneWidget);
+
+    await openAnimations();
+    await tester.dragUntilVisible(
+      find.text('Other colors'),
+      find.byKey(const Key('colors-list')),
+      const Offset(0, -300),
+    );
+    expect(find.text('Other colors'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('#163A7A'),
+      find.byKey(const Key('colors-list')),
+      const Offset(0, -300),
+    );
+    expect(find.text('#163A7A'), findsWidgets);
   });
 
   testWidgets('alert sound lists the phone default', (tester) async {
@@ -568,7 +626,11 @@ void main() {
           reviews: const [],
           skippedReviewSession: null,
           routines: const [
-            Routine(id: 'morning', name: 'Morning', profileId: melissaProfileId),
+            Routine(
+              id: 'morning',
+              name: 'Morning',
+              profileId: melissaProfileId,
+            ),
           ],
         ),
       ),

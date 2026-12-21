@@ -6,7 +6,7 @@ import 'theme.dart';
 ButtonStyle stadiumOutline(Color ink) {
   return OutlinedButton.styleFrom(
     foregroundColor: ink,
-    side: BorderSide(color: ink.withValues(alpha: 0.45)),
+    side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
     shape: const StadiumBorder(),
   );
 }
@@ -48,7 +48,7 @@ class CircleIconButton extends StatelessWidget {
         icon: Icon(icon),
         style: IconButton.styleFrom(
           foregroundColor: foreground,
-          side: BorderSide(color: ink.withValues(alpha: 0.45)),
+          side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
           shape: const CircleBorder(),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
@@ -62,10 +62,12 @@ class CircleIconButton extends StatelessWidget {
       onPressed: onPressed,
       style: IconButton.styleFrom(
         foregroundColor: foreground,
-        side: BorderSide(color: ink.withValues(alpha: 0.45)),
+        side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
         shape: const CircleBorder(),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: size == null ? EdgeInsets.all(compact ? 4 : 8) : EdgeInsets.zero,
+        padding: size == null
+            ? EdgeInsets.all(compact ? 4 : 8)
+            : EdgeInsets.zero,
         fixedSize: size == null ? null : Size.square(edge),
         minimumSize: Size.square(edge),
         maximumSize: size == null ? null : Size.square(edge),

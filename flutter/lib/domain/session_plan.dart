@@ -31,6 +31,7 @@ class SessionPlanStep {
     this.side,
     this.slotId,
     this.playedSide,
+    this.weight,
   }) : restSeconds = 0;
 
   const SessionPlanStep.rest(
@@ -44,7 +45,8 @@ class SessionPlanStep {
        setNumber = 1,
        setCount = 1,
        side = null,
-       playedSide = null;
+       playedSide = null,
+       weight = null;
 
   final MovementType? movement;
   final int count;
@@ -66,6 +68,9 @@ class SessionPlanStep {
   /// The slot side to save. Empty when the slot has no side.
   final SlotSide? playedSide;
 
+  /// Kilograms from the slot. Empty means none.
+  final double? weight;
+
   bool get isRest => movement == null;
 }
 
@@ -79,8 +84,8 @@ List<String?> slotPages(SlotSide? side) {
   };
 }
 
-/// Walks a routine. Each slot is one page. Left and right label a corner.
-/// Each page uses that slot's count.
+/// Walks a routine. Each slot is one page, or one page per set. Left and
+/// right label a corner. Each page uses that slot's count.
 List<SessionPlanStep> routinePlaySteps({
   required List<RoutineSlot> slots,
   required int rounds,
@@ -89,10 +94,22 @@ List<SessionPlanStep> routinePlaySteps({
 }) {
   final steps = <SessionPlanStep>[];
   final count = rounds < 1 ? 1 : rounds;
+  SessionPlanStep? pendingRest;
+
+  void add(SessionPlanStep step) {
+    final rest = pendingRest;
+    if (rest != null) {
+      steps.add(rest);
+      pendingRest = null;
+    }
+    steps.add(step);
+  }
+
   for (var round = 0; round < count; round++) {
     for (final slot in slots) {
       if (slot.isRest) {
-        steps.add(
+        pendingRest = null;
+        add(
           SessionPlanStep.rest(
             slot.restSeconds,
             round: round,
@@ -107,24 +124,38 @@ List<SessionPlanStep> routinePlaySteps({
       final exercise = exerciseFor(movement);
       final timed = slot.timed ?? effectiveTimed(movement, exercise);
       final raw = slot.count ?? effectiveReps(movement, exercise);
-      final reps = timed
-          ? raw.clamp(minHoldSeconds, maxHoldSeconds)
-          : raw.clamp(1, maxReps);
-      for (final side in slotPages(slot.side)) {
-        steps.add(
-          SessionPlanStep.exercise(
-            movement: movement,
-            count: reps,
-            timed: timed,
-            setNumber: 1,
-            setCount: 1,
-            round: round,
-            roundCount: count,
-            side: side,
-            playedSide: slot.side,
-            slotId: slot.id,
-          ),
+      final reps = timed ? keptRoutineSlotSeconds(raw) : raw.clamp(1, maxReps);
+      final sets = slot.setCount;
+      for (var set = 1; set <= sets; set++) {
+        for (final side in slotPages(slot.side)) {
+          add(
+            SessionPlanStep.exercise(
+              movement: movement,
+              count: reps,
+              timed: timed,
+              setNumber: set,
+              setCount: sets,
+              round: round,
+              roundCount: count,
+              side: side,
+              playedSide: slot.side,
+              slotId: slot.id,
+              weight: slot.weight,
+            ),
+          );
+        }
+        if (sets < 2) continue;
+        final rest = SessionPlanStep.rest(
+          slot.restSeconds,
+          round: round,
+          roundCount: count,
+          slotId: slot.id,
         );
+        if (set < sets) {
+          add(rest);
+        } else {
+          pendingRest = rest;
+        }
       }
     }
   }
@@ -132,7 +163,8 @@ List<SessionPlanStep> routinePlaySteps({
 }
 
 /// Seconds a full play takes. Rests and holds count. Reps do not.
-/// [rounds] multiplies the whole list.
+/// [rounds] multiplies the whole list. Rest after the last set of the run
+/// is left out.
 int routineDurationSeconds({
   required List<RoutineSlot> slots,
   required int rounds,
@@ -140,19 +172,17 @@ int routineDurationSeconds({
   required MyExercise? Function(MovementType movement) exerciseFor,
 }) {
   var seconds = 0;
-  for (final slot in slots) {
-    if (slot.isRest) {
-      seconds += slot.restSeconds;
+  for (final step in routinePlaySteps(
+    slots: slots,
+    rounds: rounds,
+    movementFor: movementFor,
+    exerciseFor: exerciseFor,
+  )) {
+    if (step.isRest) {
+      seconds += step.restSeconds;
       continue;
     }
-    final movement = movementFor(slot.movementId!);
-    if (movement == null) continue;
-    final exercise = exerciseFor(movement);
-    if (!(slot.timed ?? effectiveTimed(movement, exercise))) continue;
-    final raw = slot.count ?? effectiveReps(movement, exercise);
-    final hold = raw.clamp(minHoldSeconds, maxHoldSeconds);
-    seconds += hold;
+    if (step.timed) seconds += step.count;
   }
-  final count = rounds < 1 ? 1 : rounds;
-  return seconds * count;
+  return seconds;
 }

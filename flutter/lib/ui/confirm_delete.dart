@@ -10,6 +10,8 @@ Future<bool> confirmDelete(
   required String message,
   String? title,
   bool outlined = true,
+  bool centerActions = false,
+  bool highlightConfirm = false,
   Key? cancelKey,
   Key? confirmKey,
 }) async {
@@ -29,7 +31,18 @@ Future<bool> confirmDelete(
               onPressed: () => Navigator.of(context).pop(false),
               child: const Text('Cancel'),
             );
-      final confirm = outlined
+      final confirm = highlightConfirm
+          ? FilledButton(
+              key: confirmKey,
+              onPressed: () => Navigator.of(context).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: context.mending.blue,
+                foregroundColor: paletteWhite,
+                shape: const StadiumBorder(),
+              ),
+              child: const Text('Delete'),
+            )
+          : outlined
           ? OutlinedButton(
               key: confirmKey,
               onPressed: () => Navigator.of(context).pop(true),
@@ -44,6 +57,7 @@ Future<bool> confirmDelete(
       return AlertDialog(
         title: title == null ? null : Text(title),
         content: Text(message),
+        actionsAlignment: centerActions ? MainAxisAlignment.center : null,
         actions: [cancel, confirm],
       );
     },

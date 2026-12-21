@@ -27,8 +27,8 @@ class RoutineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = context.mending.ink;
     final done = context.mending.isDark
-        ? const Color(0xFF8EE0B0)
-        : const Color(0xFF1B7A45);
+        ? paletteDoneCheckDark
+        : paletteDoneCheck;
     final times = routine.playedAt.length;
     final rank = routineRank(times);
     return ListTile(
@@ -67,7 +67,7 @@ class RoutineRow extends StatelessWidget {
                   child: Text(
                     rank,
                     style: TextStyle(
-                      color: ink.withValues(alpha: 0.72),
+                      color: ink.withValues(alpha: paletteMutedAlpha),
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -88,7 +88,7 @@ class RoutineRow extends StatelessWidget {
               Icon(
                 Icons.chevron_right,
                 key: Key('routine-open-${routine.id}'),
-                color: ink.withValues(alpha: 0.45),
+                color: ink.withValues(alpha: paletteAlpha45),
               ),
             ],
           ),
@@ -100,7 +100,7 @@ class RoutineRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: ink.withValues(alpha: 0.72),
+                color: ink.withValues(alpha: paletteMutedAlpha),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),

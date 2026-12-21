@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/domain/movement_visual.dart';
 import 'package:mending/ui/movement_visual_view.dart';
+import 'package:mending/ui/palette.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'test_catalog.dart';
@@ -57,7 +58,7 @@ class FakeVideoPlatform extends VideoPlayerPlatform {
 
   @override
   Widget buildViewWithOptions(VideoViewOptions options) =>
-      const ColoredBox(color: Colors.black);
+      const ColoredBox(color: paletteBlack);
 
   @override
   Future<void> dispose(int playerId) async {}

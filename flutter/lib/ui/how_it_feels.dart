@@ -28,7 +28,7 @@ class BodyPartHeading extends StatelessWidget {
           height: 48,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: ink.withValues(alpha: 0.28)),
+            border: Border.all(color: ink.withValues(alpha: paletteQuiet)),
           ),
           clipBehavior: Clip.antiAlias,
           alignment: Alignment.center,
@@ -51,7 +51,9 @@ class BodyPartHeading extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   when!,
-                  style: TextStyle(color: ink.withValues(alpha: 0.7)),
+                  style: TextStyle(
+                    color: ink.withValues(alpha: paletteMutedAlpha),
+                  ),
                 ),
               ],
             ],
@@ -96,9 +98,7 @@ class HowItFeels extends StatelessWidget {
 
   Widget _chip(Sensation sensation) {
     final tint = switch (sensation) {
-      Sensation.tingling ||
-      Sensation.dull ||
-      Sensation.sharp => const Color(0xFFF28B82),
+      Sensation.tingling || Sensation.dull || Sensation.sharp => paletteHurt,
       _ => null,
     };
     return ChoiceChip(
@@ -109,7 +109,9 @@ class HowItFeels extends StatelessWidget {
           ? null
           : WidgetStateProperty.resolveWith((states) {
               final chosen = states.contains(WidgetState.selected);
-              return tint.withValues(alpha: chosen ? 0.42 : 0.28);
+              return tint.withValues(
+                alpha: chosen ? paletteAlpha45 : paletteQuiet,
+              );
             }),
     );
   }

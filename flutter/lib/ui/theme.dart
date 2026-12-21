@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
-const mendingInk = Color(0xFF1E2A4A);
-const mendingBlue = Color(0xFF2F6FED);
-const mendingPaper = Color(0xFFF4F6FB);
+import 'palette.dart';
+
+export 'palette.dart';
+
+const mendingInk = paletteInk;
+const mendingBlue = paletteBlue;
+const mendingPaper = palettePaper;
 
 /// App colors. Light values stay available as [mendingInk], [mendingBlue],
 /// and [mendingPaper] for defaults that have no [BuildContext].
@@ -21,19 +25,19 @@ class MendingColors extends ThemeExtension<MendingColors> {
     ink: mendingInk,
     paper: mendingPaper,
     blue: mendingBlue,
-    nav: Colors.white,
-    surface: Colors.white,
-    figureFill: Colors.white,
+    nav: paletteWhite,
+    surface: paletteWhite,
+    figureFill: paletteWhite,
     isDark: false,
   );
 
   static const dark = MendingColors(
-    ink: Color(0xFFE6EAF3),
-    paper: Color(0xFF141820),
-    blue: Color(0xFF7AA2FF),
-    nav: Color(0xFF1C2230),
-    surface: Color(0xFF1C2230),
-    figureFill: Colors.white,
+    ink: paletteDarkInk,
+    paper: paletteDarkPaper,
+    blue: paletteDarkBlue,
+    nav: paletteDarkNav,
+    surface: paletteDarkNav,
+    figureFill: paletteWhite,
     isDark: true,
   );
 
@@ -110,7 +114,7 @@ ThemeData mendingTheme(MendingColors colors) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: colors.nav,
-      indicatorColor: colors.blue.withValues(alpha: 0.16),
+      indicatorColor: colors.blue.withValues(alpha: paletteWash),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
@@ -160,11 +164,11 @@ class FloatingPill extends StatelessWidget {
         maxWidth: MediaQuery.sizeOf(context).width * 0.86,
       ),
       child: Material(
-        color: colors.paper.withValues(alpha: 0.94),
+        color: colors.paper.withValues(alpha: paletteAlpha94),
         clipBehavior: Clip.antiAlias,
         shape: StadiumBorder(
           side: outline
-              ? BorderSide(color: colors.ink.withValues(alpha: 0.45))
+              ? BorderSide(color: colors.ink.withValues(alpha: paletteAlpha45))
               : BorderSide.none,
         ),
         child: child,

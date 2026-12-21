@@ -198,7 +198,9 @@ class MovementPage extends StatelessWidget {
                     tooltip: exercise.starred ? 'Unstar' : 'Star',
                     style: IconButton.styleFrom(
                       backgroundColor: context.mending.paper,
-                      side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                      side: BorderSide(
+                        color: ink.withValues(alpha: paletteAlpha45),
+                      ),
                       shape: const CircleBorder(),
                     ),
                     onPressed: () {
@@ -285,7 +287,9 @@ class MovementPage extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: ink.withValues(alpha: 0.35)),
+                      border: Border.all(
+                        color: ink.withValues(alpha: paletteFaintLine),
+                      ),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
@@ -305,7 +309,7 @@ class MovementPage extends StatelessWidget {
                             Text(
                               'Not in a routine yet.',
                               style: TextStyle(
-                                color: ink.withValues(alpha: 0.72),
+                                color: ink.withValues(alpha: paletteMutedAlpha),
                               ),
                             )
                           else
@@ -425,7 +429,9 @@ class _BodyPartDialogState extends State<_BodyPartDialog> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: ink,
                     minimumSize: const Size.fromHeight(48),
-                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                    side: BorderSide(
+                      color: ink.withValues(alpha: paletteAlpha45),
+                    ),
                     shape: const StadiumBorder(),
                   ),
                   child: const Text('Cancel'),
@@ -489,7 +495,7 @@ class _ExerciseMenu extends StatelessWidget {
         minimumSize: Size(_menuSlot, line),
         padding: EdgeInsets.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        side: BorderSide(color: ink.withValues(alpha: 0.45)),
+        side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
         shape: const CircleBorder(),
       ),
       onSelected: onSelected,

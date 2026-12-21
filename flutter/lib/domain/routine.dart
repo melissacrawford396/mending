@@ -4,12 +4,13 @@ import 'effective.dart';
 import 'movement_type.dart';
 import 'my_exercise.dart';
 import 'profile.dart';
+import 'weight_unit.dart';
 
 /// Seconds a new rest slot starts at.
 const defaultRestSeconds = 30;
 
 /// Shortest rest the editor will keep.
-const minRestSeconds = 15;
+const minRestSeconds = 0;
 
 /// How far add and remove move a rest.
 const restStepSeconds = 15;
@@ -56,6 +57,9 @@ enum SlotSide {
   }
 }
 
+/// Most sets one exercise row will keep.
+const maxSlotSets = 99;
+
 /// One step in a routine. An exercise names a movement. A rest only has a time.
 class RoutineSlot {
   const RoutineSlot.exercise({
@@ -64,13 +68,18 @@ class RoutineSlot {
     this.count,
     this.side,
     this.timed,
-  }) : seconds = null;
+    this.weight,
+    this.sets = 1,
+    this.seconds,
+  });
 
   const RoutineSlot.rest({required this.id, this.seconds = defaultRestSeconds})
     : movementId = null,
       count = null,
       side = null,
-      timed = null;
+      timed = null,
+      weight = null,
+      sets = 1;
 
   final String id;
   final String? movementId;
@@ -85,19 +94,35 @@ class RoutineSlot {
   /// Hold for time, or count reps. Empty uses the exercise's own choice.
   final bool? timed;
 
+  /// Kilograms. Empty means none, and is not stored.
+  final double? weight;
+
+  /// How many times Play repeats this exercise. A rest stays 1.
+  final int sets;
+
   bool get isRest => movementId == null;
+
+  /// Sets Play walks. Below 1 stays 1.
+  int get setCount {
+    if (isRest) return 1;
+    if (sets < 1) return 1;
+    if (sets > maxSlotSets) return maxSlotSets;
+    return sets;
+  }
 
   int get restSeconds {
     final value = seconds ?? defaultRestSeconds;
     return value < minRestSeconds ? minRestSeconds : value;
   }
 
-  /// Pass null for [side] to clear it. Leave [side] out to keep the current one.
+  /// Pass null for [side] or [weight] to clear it. Leave either out to keep it.
   RoutineSlot copyWith({
     int? count,
     int? seconds,
     Object? side = _keep,
     bool? timed,
+    Object? weight = _keep,
+    int? sets,
   }) {
     if (isRest) {
       return RoutineSlot.rest(id: id, seconds: seconds ?? restSeconds);
@@ -108,6 +133,9 @@ class RoutineSlot {
       count: count ?? this.count,
       side: identical(side, _keep) ? this.side : side as SlotSide?,
       timed: timed ?? this.timed,
+      weight: identical(weight, _keep) ? this.weight : weight as double?,
+      sets: sets ?? this.sets,
+      seconds: seconds ?? this.seconds,
     );
   }
 
@@ -117,6 +145,9 @@ class RoutineSlot {
     if (!isRest && count != null) 'count': count,
     if (!isRest && side != null) 'side': side!.name,
     if (!isRest && timed != null) 'timed': timed,
+    if (!isRest && weight != null) 'weight': keptWeight(weight),
+    if (!isRest && setCount > 1) 'sets': setCount,
+    if (!isRest && setCount > 1) 'restSeconds': restSeconds,
     if (isRest) 'seconds': restSeconds,
   };
 
@@ -125,12 +156,28 @@ class RoutineSlot {
     final movementId = json['movementId'] as String?;
     if (movementId != null && movementId.isNotEmpty) {
       final count = json['count'] as int?;
+      final rawSets = json['sets'] as int? ?? 1;
+      final sets = rawSets < 1
+          ? 1
+          : rawSets > maxSlotSets
+          ? maxSlotSets
+          : rawSets;
+      final rest = json['restSeconds'] as int?;
       return RoutineSlot.exercise(
         id: id,
         movementId: movementId,
-        count: count != null && count > 0 ? count : null,
+        count: count != null && count >= 0 ? count : null,
         side: SlotSide.parse(json['side']),
         timed: json['timed'] as bool?,
+        weight: weightFromJson(json['weight']),
+        sets: sets,
+        seconds: sets < 2
+            ? null
+            : rest == null
+            ? defaultRestSeconds
+            : rest < minRestSeconds
+            ? minRestSeconds
+            : rest,
       );
     }
     final seconds = json['seconds'] as int? ?? defaultRestSeconds;
@@ -434,6 +481,9 @@ RoutineSlot copiedSlot(RoutineSlot slot) {
     count: slot.count,
     side: slot.side,
     timed: slot.timed,
+    weight: slot.weight,
+    sets: slot.setCount,
+    seconds: slot.setCount > 1 ? slot.restSeconds : slot.seconds,
   );
 }
 

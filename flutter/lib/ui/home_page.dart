@@ -170,7 +170,7 @@ class _HomePageState extends State<HomePage> {
                 child: _tab(tab, switch (tab) {
                   0 => const HomeList(),
                   1 => PickExercisePage(
-                    picking: false,
+                    config: exercisesTabConfig,
                     rewind: _exerciseRewind,
                   ),
                   _ => HistoryPage(visit: _historyVisit),
@@ -247,6 +247,7 @@ class _TabPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mending'),
+        actionsPadding: const EdgeInsets.only(right: 16),
         actions: const [AppMenuButton()],
       ),
       body: body,
@@ -575,10 +576,7 @@ class _HomeListState extends State<HomeList> {
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
     final ink = context.mending.ink;
-    final listed = homeListPlan(
-      routines: model.ownRoutines,
-      now: model.now(),
-    );
+    final listed = homeListPlan(routines: model.ownRoutines, now: model.now());
     final ready = [for (final row in listed.ready) _spot(row)];
     final waiting = [for (final row in listed.waiting) _spot(row)];
     final warmups = [for (final row in listed.warmups) _spot(row)];
@@ -733,7 +731,9 @@ class _HomeListState extends State<HomeList> {
                   tooltip: 'Search',
                   onPressed: _toggleSearch,
                   style: IconButton.styleFrom(
-                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                    side: BorderSide(
+                      color: ink.withValues(alpha: paletteAlpha45),
+                    ),
                     shape: const CircleBorder(),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     padding: const EdgeInsets.all(8),
@@ -750,7 +750,9 @@ class _HomeListState extends State<HomeList> {
                   decoration: BoxDecoration(
                     color: context.mending.paper,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: ink.withValues(alpha: 0.35)),
+                    border: Border.all(
+                      color: ink.withValues(alpha: paletteFaintLine),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -786,7 +788,7 @@ class _HomeListState extends State<HomeList> {
                   'No routines yet.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: ink.withValues(alpha: 0.7),
+                    color: ink.withValues(alpha: paletteMutedAlpha),
                     fontSize: 16,
                   ),
                 ),
@@ -1138,7 +1140,7 @@ class _RoutineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final wash = Color.lerp(
       context.mending.surface,
-      context.mending.blue.withValues(alpha: 0.28),
+      context.mending.blue.withValues(alpha: paletteQuiet),
       highlight.clamp(0.0, 1.0),
     );
     return Padding(
@@ -1168,9 +1170,9 @@ class _FadedHold extends StatelessWidget {
       alignment: Alignment.center,
       children: [
         Opacity(
-          opacity: 0.45,
+          opacity: paletteWaitingOpacity,
           child: ColorFiltered(
-            colorFilter: const ColorFilter.mode(Colors.grey, BlendMode.color),
+            colorFilter: const ColorFilter.mode(paletteGrey, BlendMode.color),
             child: child,
           ),
         ),
@@ -1303,7 +1305,7 @@ class _GreyFold extends StatelessWidget {
                   width: double.infinity,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: ink.withValues(alpha: 0.14),
+                      color: ink.withValues(alpha: paletteWash),
                       borderRadius: const BorderRadius.only(
                         bottomLeft: Radius.circular(12),
                         bottomRight: Radius.circular(12),
@@ -1328,7 +1330,9 @@ class _GreyFold extends StatelessWidget {
                         minimumSize: Size(0, buttonHeight),
                         maximumSize: Size(1000, buttonHeight),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                        side: BorderSide(
+                          color: ink.withValues(alpha: paletteAlpha45),
+                        ),
                         shape: const StadiumBorder(),
                         textStyle: const TextStyle(
                           fontSize: 14,
@@ -1400,9 +1404,9 @@ class _SeeLessTriangle extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           customBorder: shape,
-          hoverColor: ink.withValues(alpha: 0.08),
-          highlightColor: ink.withValues(alpha: 0.12),
-          splashColor: ink.withValues(alpha: 0.16),
+          hoverColor: ink.withValues(alpha: paletteWash),
+          highlightColor: ink.withValues(alpha: paletteWash),
+          splashColor: ink.withValues(alpha: paletteWash),
           child: SizedBox(
             width: width,
             height: height,
@@ -1593,7 +1597,9 @@ class _BatchMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: _DashPainter(context.mending.ink.withValues(alpha: 0.28)),
+      painter: _DashPainter(
+        context.mending.ink.withValues(alpha: paletteQuiet),
+      ),
     );
   }
 }
@@ -1658,7 +1664,7 @@ class _SectionRule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.mending.ink.withValues(alpha: 0.28);
+    final color = context.mending.ink.withValues(alpha: paletteQuiet);
     return Padding(
       key: ruleKey,
       padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
@@ -1730,7 +1736,7 @@ class _MakeRoutineButton extends StatelessWidget {
                     child: Icon(
                       Icons.add,
                       size: disc * 0.55,
-                      color: context.mending.isDark ? mendingInk : Colors.white,
+                      color: context.mending.isDark ? mendingInk : paletteWhite,
                     ),
                   ),
                 ),
@@ -1769,7 +1775,9 @@ class _HomeOutline extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: context.mending.ink.withValues(alpha: 0.35)),
+        side: BorderSide(
+          color: context.mending.ink.withValues(alpha: paletteFaintLine),
+        ),
       ),
       child: child,
     );

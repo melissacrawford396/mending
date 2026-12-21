@@ -1,0 +1,26 @@
+---
+description: How to draw a Mending screen mockup. Use when the user asks for a mockup, preview, sketch, or what a screen or proposed change will look like. Ask first and wait for a yes before drawing one.
+alwaysApply: false
+---
+
+# UI mockup
+
+Ask first. Wait for a yes. Do not draw a mockup until the user says they want one.
+
+Draw the proposed screen as an interactive canvas the user can open beside the chat. Read the canvas skill before writing the `.canvas.tsx` file.
+
+Show one phone-width frame of the real Mending screen, using labels, colors, and controls from the app (`flutter/lib/ui/theme.dart` and the page being changed). Use enough sample rows to show density. Grey what the design greys. Keep the focused controls sharp and tappable.
+
+Make the mockup do the proposed taps: highlight, insert, cancel, and the like. Start on the most informative state.
+
+Match the real widgets. A body icon is a circle or the area mark. A square on the left of a row reads as a checkbox.
+
+When the plan or the request changes, update the same canvas so the picture stays current.
+
+```text
+❌ Draw a mockup because a plan would look nicer with a picture
+✅ Ask "Want a mockup of this screen?" and wait for a yes
+
+❌ A text list of buttons, or a generic wireframe
+✅ A phone frame of the routine editor in placement mode, with tappable insert boxes
+```

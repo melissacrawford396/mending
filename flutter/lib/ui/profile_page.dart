@@ -31,7 +31,10 @@ class ProfilePage extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'Days logged',
-            style: TextStyle(color: ink.withValues(alpha: 0.72), fontSize: 16),
+            style: TextStyle(
+              color: ink.withValues(alpha: paletteMutedAlpha),
+              fontSize: 16,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -47,7 +50,10 @@ class ProfilePage extends StatelessWidget {
           Text(
             'Profiles are only saved on this phone for now.',
             key: const Key('profile-local-note'),
-            style: TextStyle(color: ink.withValues(alpha: 0.72), fontSize: 16),
+            style: TextStyle(
+              color: ink.withValues(alpha: paletteMutedAlpha),
+              fontSize: 16,
+            ),
           ),
           const SizedBox(height: 8),
           for (final profile in model.profiles)
@@ -71,7 +77,7 @@ class ProfilePage extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               foregroundColor: ink,
               minimumSize: const Size.fromHeight(48),
-              side: BorderSide(color: ink.withValues(alpha: 0.45)),
+              side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
               shape: const StadiumBorder(),
               textStyle: const TextStyle(
                 fontSize: 17,

@@ -8,6 +8,7 @@ import 'package:mending/domain/movement_type.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/rank.dart';
 import 'package:mending/domain/routine.dart';
+import 'package:mending/domain/effective.dart';
 import 'package:mending/domain/session_plan.dart';
 
 void main() {
@@ -186,6 +187,51 @@ void main() {
     expect(cleared.toJson().containsKey('side'), isFalse);
     final timed = saved.slots.first.copyWith(timed: true);
     expect(RoutineSlot.fromJson(timed.toJson()).timed, isTrue);
+    final weighed = timed.copyWith(weight: 9.07);
+    expect(RoutineSlot.fromJson(weighed.toJson()).weight, 9.07);
+    expect(
+      weighed.copyWith(weight: null).toJson().containsKey('weight'),
+      isFalse,
+    );
+    expect(copiedSlot(weighed).weight, 9.07);
+    expect(
+      RoutineSlot.fromJson({...weighed.toJson(), 'weight': -9.07}).weight,
+      9.07,
+    );
+    expect(again.slots.first.setCount, 1);
+    expect(again.slots.first.toJson().containsKey('sets'), isFalse);
+    expect(again.slots.first.toJson().containsKey('restSeconds'), isFalse);
+    final repeated = weighed.copyWith(sets: 3, seconds: 20);
+    expect(repeated.toJson()['sets'], 3);
+    expect(repeated.toJson()['restSeconds'], 20);
+    expect(RoutineSlot.fromJson(repeated.toJson()).setCount, 3);
+    expect(RoutineSlot.fromJson(repeated.toJson()).restSeconds, 20);
+    expect(copiedSlot(repeated).setCount, 3);
+    expect(copiedSlot(repeated).restSeconds, 20);
+    expect(
+      RoutineSlot.fromJson({
+        'id': 'slot-old',
+        'movementId': 'toe-flex',
+      }).setCount,
+      1,
+    );
+    expect(
+      RoutineSlot.fromJson(
+        const RoutineSlot.exercise(
+          id: 'slot-0',
+          movementId: 'toe-flex',
+          count: 0,
+        ).toJson(),
+      ).count,
+      0,
+    );
+    expect(const RoutineSlot.rest(id: 'rest-0', seconds: 0).restSeconds, 0);
+    expect(
+      RoutineSlot.fromJson(
+        const RoutineSlot.rest(id: 'rest-0', seconds: 0).toJson(),
+      ).restSeconds,
+      0,
+    );
   });
 
   test('a slot keeps its side and plays one page', () {
@@ -236,18 +282,8 @@ void main() {
       movementFor: find,
       exerciseFor: (_) => null,
     );
-    expect(steps.map((step) => step.isRest), [
-      false,
-      true,
-      false,
-      false,
-    ]);
-    expect(steps.map((step) => step.side), [
-      null,
-      null,
-      'Right side',
-      null,
-    ]);
+    expect(steps.map((step) => step.isRest), [false, true, false, false]);
+    expect(steps.map((step) => step.side), [null, null, 'Right side', null]);
     expect(steps.map((step) => step.playedSide), [
       SlotSide.both,
       null,
@@ -278,6 +314,182 @@ void main() {
       (45 + 30) * 2,
     );
   });
+
+  test('play keeps a hold longer than the catalog default', () {
+    final toe = movement('toe-flex', 'Toe flex', BodyArea.feet);
+    final steps = routinePlaySteps(
+      slots: const [
+        RoutineSlot.exercise(
+          id: 'a',
+          movementId: 'toe-flex',
+          count: 12 * 60,
+          timed: true,
+        ),
+        RoutineSlot.rest(id: 'b', seconds: 0),
+      ],
+      rounds: 1,
+      movementFor: (_) => toe,
+      exerciseFor: (_) => null,
+    );
+    expect(steps[0].count, 12 * 60);
+    expect(steps[1].restSeconds, 0);
+    expect(
+      routineDurationSeconds(
+        slots: const [
+          RoutineSlot.exercise(
+            id: 'a',
+            movementId: 'toe-flex',
+            count: 12 * 60,
+            timed: true,
+          ),
+        ],
+        rounds: 1,
+        movementFor: (_) => toe,
+        exerciseFor: (_) => null,
+      ),
+      12 * 60,
+    );
+    expect(keptRoutineSlotSeconds(-3), 0);
+  });
+
+  test('play repeats an exercise and rests until the last step', () {
+    final toe = movement('toe-flex', 'Toe flex', BodyArea.feet);
+    final knee = movement('knee-circle', 'Knee circle', BodyArea.knees);
+    MovementType? find(String id) => switch (id) {
+      'toe-flex' => toe,
+      'knee-circle' => knee,
+      _ => null,
+    };
+    final steps = routinePlaySteps(
+      slots: const [
+        RoutineSlot.exercise(
+          id: 'a',
+          movementId: 'toe-flex',
+          sets: 3,
+          seconds: 20,
+        ),
+        RoutineSlot.exercise(
+          id: 'b',
+          movementId: 'knee-circle',
+          sets: 2,
+          seconds: 10,
+        ),
+      ],
+      rounds: 1,
+      movementFor: find,
+      exerciseFor: (_) => null,
+    );
+    expect(steps.map((step) => step.isRest), [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+    ]);
+    expect(steps.map((step) => step.slotId), [
+      'a',
+      'a',
+      'a',
+      'a',
+      'a',
+      'a',
+      'b',
+      'b',
+      'b',
+    ]);
+    expect(
+      [
+        for (final step in steps)
+          if (!step.isRest) step.setNumber,
+      ],
+      [1, 2, 3, 1, 2],
+    );
+    expect(steps[1].restSeconds, 20);
+    expect(steps[5].restSeconds, 20);
+    expect(steps[7].restSeconds, 10);
+    expect(
+      routineDurationSeconds(
+        slots: const [
+          RoutineSlot.exercise(
+            id: 'a',
+            movementId: 'toe-flex',
+            count: 10,
+            timed: true,
+            sets: 3,
+            seconds: 20,
+          ),
+        ],
+        rounds: 1,
+        movementFor: find,
+        exerciseFor: (_) => null,
+      ),
+      10 + 20 + 10 + 20 + 10,
+    );
+    expect(
+      routinePlaySteps(
+        slots: const [
+          RoutineSlot.exercise(
+            id: 'a',
+            movementId: 'toe-flex',
+            sets: 2,
+            seconds: 15,
+          ),
+        ],
+        rounds: 2,
+        movementFor: find,
+        exerciseFor: (_) => null,
+      ).map((step) => step.isRest),
+      [false, true, false, true, false, true, false],
+    );
+  });
+
+  test(
+    'a custom rest replaces the trailing rest of the exercise before it',
+    () {
+      final toe = movement('toe-flex', 'Toe flex', BodyArea.feet);
+      final steps = routinePlaySteps(
+        slots: const [
+          RoutineSlot.exercise(
+            id: 'a',
+            movementId: 'toe-flex',
+            sets: 2,
+            seconds: 30,
+          ),
+          RoutineSlot.rest(id: 'rest', seconds: 40),
+        ],
+        rounds: 1,
+        movementFor: (_) => toe,
+        exerciseFor: (_) => null,
+      );
+      expect(steps.map((step) => step.isRest), [false, true, false, true]);
+      expect(steps[1].restSeconds, 30);
+      expect(steps[3].restSeconds, 40);
+      expect(steps.map((step) => step.slotId), ['a', 'a', 'a', 'rest']);
+      expect(
+        routineDurationSeconds(
+          slots: const [
+            RoutineSlot.exercise(
+              id: 'a',
+              movementId: 'toe-flex',
+              count: 10,
+              timed: true,
+              sets: 2,
+              seconds: 30,
+            ),
+            RoutineSlot.rest(id: 'rest', seconds: 40),
+          ],
+          rounds: 1,
+          movementFor: (_) => toe,
+          exerciseFor: (_) => null,
+        ),
+        10 + 30 + 10 + 40,
+      );
+    },
+  );
 
   test('old cooldown keys load as frequency and a missing kind stays main', () {
     final routine = Routine.fromJson({

@@ -5,6 +5,7 @@ import '../domain/routine.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'body_area_icon.dart';
+import 'palette.dart';
 
 /// One circle plus the gap before the next.
 const _markSpan = 38.0;
@@ -98,7 +99,9 @@ class _Circle extends StatelessWidget {
         shape: BoxShape.circle,
         color: Theme.of(context).colorScheme.surface,
         border: Border.all(
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2),
+          color: Theme.of(
+            context,
+          ).colorScheme.onSurface.withValues(alpha: paletteQuiet),
         ),
       ),
       child: child,
