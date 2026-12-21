@@ -132,6 +132,7 @@ class _SlotSheet extends StatefulWidget {
     required this.boundsFor,
     required this.onApply,
     required this.onDelete,
+    required this.onCopy,
     required this.onInfo,
   });
 
@@ -140,6 +141,7 @@ class _SlotSheet extends StatefulWidget {
   final _SlotBounds? Function(RoutineSlot slot) boundsFor;
   final ValueChanged<RoutineSlot> onApply;
   final VoidCallback onDelete;
+  final ValueChanged<RoutineSlot> onCopy;
   final ValueChanged<MovementType> onInfo;
 
   @override
@@ -581,7 +583,9 @@ class _SlotSheetState extends State<_SlotSheet> {
                         child: Text(
                           '${slot.setCount}',
                           key: const Key('slot-sets'),
-                          style: fieldStyle.copyWith(fontWeight: FontWeight.w800),
+                          style: fieldStyle.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ),
@@ -637,6 +641,7 @@ class _SlotSheetState extends State<_SlotSheet> {
   }
 
   Widget _slotActions({required Color ink}) {
+    final canCopy = _draft != null && !_draft!.isRest;
     return Row(
       children: [
         IconButton(
@@ -651,6 +656,20 @@ class _SlotSheetState extends State<_SlotSheet> {
           ),
           icon: const Icon(Icons.delete_outline, size: 24),
         ),
+        if (canCopy) ...[
+          const SizedBox(width: 8),
+          CircleIconButton(
+            buttonKey: const Key('slot-copy'),
+            tooltip: 'Copy',
+            icon: Icons.copy_outlined,
+            compact: true,
+            onPressed: () {
+              final current = _draft;
+              if (current == null || current.isRest) return;
+              widget.onCopy(current);
+            },
+          ),
+        ],
         const SizedBox(width: 8),
         Expanded(
           child: OutlinedButton(

@@ -1834,6 +1834,70 @@ void main() {
     expect(madeRoutines(model).single.slots.single.restSeconds, 30);
   });
 
+  testWidgets('copy on the exercise sheet inserts the copy below that row', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Toe flex'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('slot-copy')), findsOneWidget);
+    final copyButton = tester.widget<IconButton>(
+      find.byKey(const Key('slot-copy')),
+    );
+    expect(copyButton.style?.shape?.resolve({}), isA<CircleBorder>());
+    await tester.tap(find.byKey(const Key('slot-sets-add')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-apply')));
+    await tester.pumpAndSettle();
+    expect(madeRoutines(model).single.slots.first.setCount, 2);
+
+    await tester.tap(find.text('Toe flex').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('slot-copy')));
+    await tester.pumpAndSettle();
+    expect(find.text('Do you want to copy this exercise?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('copy-cancel')));
+    await tester.pumpAndSettle();
+    expect(madeRoutines(model).single.slots, hasLength(2));
+    expect(find.byKey(const Key('slot-copy')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('slot-copy')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('copy-confirm')));
+    await tester.pumpAndSettle();
+    final slots = madeRoutines(model).single.slots;
+    expect(slots, hasLength(3));
+    expect(slots[0].movementId, 'toe-flex');
+    expect(slots[1].movementId, 'toe-flex');
+    expect(slots[2].movementId, 'ankle-stretch');
+    expect(slots[1].id, isNot(slots[0].id));
+    expect(slots[1].setCount, 2);
+    expect(slots[1].count, slots[0].count);
+    expect(find.byKey(const Key('slot-copy')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('add-routine-rest')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('30s'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('slot-copy')), findsNothing);
+  });
+
   testWidgets('home opens a routine with play and a set count', (tester) async {
     final model = await start(tester);
     await tester.tap(find.byKey(const Key('make-routine')));

@@ -467,6 +467,13 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                   if (item.id != slotId) item,
               ]);
             },
+            onCopy: (draft) async {
+              if (draft.isRest) return;
+              if (!await _askCopy()) return;
+              if (!sheetContext.mounted || !mounted) return;
+              Navigator.of(sheetContext).pop();
+              await _copySlotBelow(slotId, draft);
+            },
           ),
         );
       },
@@ -480,6 +487,51 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       cancelKey: const Key('delete-cancel'),
       confirmKey: const Key('delete-confirm'),
     );
+  }
+
+  Future<bool> _askCopy() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final ink = context.mending.ink;
+        return AlertDialog(
+          content: const Text('Do you want to copy this exercise?'),
+          actions: [
+            OutlinedButton(
+              key: const Key('copy-cancel'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              style: stadiumOutline(ink),
+              child: const Text('Cancel'),
+            ),
+            OutlinedButton(
+              key: const Key('copy-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: stadiumOutline(ink),
+              child: const Text('Copy'),
+            ),
+          ],
+        );
+      },
+    );
+    return yes == true;
+  }
+
+  Future<void> _copySlotBelow(String slotId, RoutineSlot draft) async {
+    final routine = MendingScope.of(context).findRoutine(widget.routineId);
+    if (routine == null) return;
+    final copy = _duplicate(draft);
+    final next = <RoutineSlot>[];
+    var inserted = false;
+    for (final item in routine.slots) {
+      next.add(item);
+      if (item.id == slotId) {
+        next.add(copy);
+        inserted = true;
+      }
+    }
+    if (!inserted) return;
+    await _commit(next);
+    if (mounted) _flash([copy.id]);
   }
 
   Future<void> _deleteSelected() async {
