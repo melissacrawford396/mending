@@ -3380,6 +3380,68 @@ void main() {
     expect(tester.getTopLeft(find.byKey(const Key('set-elapsed'))).dy, closed);
   });
 
+  testWidgets('opening a long session name keeps sizes and scrolls the body', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(320, 568));
+    const name = 'Arch roll held along the whole foot until the line wraps';
+    await model.addExercise(
+      MovementType(
+        id: 'long-roll',
+        name: name,
+        area: BodyArea.feet,
+        defaultSets: 1,
+        defaultReps: 10,
+        defaultFrequency: 1,
+        description: 'A long name.',
+      ),
+    );
+    await tester.pump();
+    await startExercise(tester, name, celebrate: false);
+
+    Finder verticalBodyScroll() => find.descendant(
+      of: find.byType(SessionPage),
+      matching: find.byWidgetPredicate((widget) {
+        return widget is Scrollable &&
+            (widget.axisDirection == AxisDirection.down ||
+                widget.axisDirection == AxisDirection.up);
+      }),
+    );
+
+    expect(verticalBodyScroll(), findsNothing);
+    final ring = tester.getSize(find.byType(CircularProgressIndicator));
+    final minus = tester.getSize(find.byKey(const Key('session-reps-remove')));
+    final plus = tester.getSize(find.byKey(const Key('session-reps-add')));
+    final clip = tester.getSize(find.byType(MovementVisualView));
+    final next = tester.getRect(find.byKey(const Key('session-next')));
+
+    await tester.tap(find.byKey(const Key('session-title')));
+    await tester.pump();
+
+    final openRing = tester.getSize(find.byType(CircularProgressIndicator));
+    expect(openRing.width, closeTo(ring.width, 0.5));
+    expect(openRing.height, closeTo(ring.height, 0.5));
+    final openMinus = tester.getSize(
+      find.byKey(const Key('session-reps-remove')),
+    );
+    expect(openMinus.width, closeTo(minus.width, 0.5));
+    expect(openMinus.height, closeTo(minus.height, 0.5));
+    final openPlus = tester.getSize(find.byKey(const Key('session-reps-add')));
+    expect(openPlus.width, closeTo(plus.width, 0.5));
+    expect(openPlus.height, closeTo(plus.height, 0.5));
+    final openClip = tester.getSize(find.byType(MovementVisualView));
+    expect(openClip.width, closeTo(clip.width, 0.5));
+    expect(openClip.height, closeTo(clip.height, 0.5));
+    expect(tester.getRect(find.byKey(const Key('session-next'))), next);
+    expect(verticalBodyScroll(), findsOneWidget);
+    final scroll = tester.state<ScrollableState>(verticalBodyScroll());
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    await tester.drag(verticalBodyScroll(), const Offset(0, -80));
+    await tester.pump();
+    expect(scroll.position.pixels, greaterThan(0));
+    expect(tester.getRect(find.byKey(const Key('session-next'))), next);
+  });
+
   testWidgets('the exercise screen fits on a small phone', (tester) async {
     await start(tester, size: const Size(320, 568));
     await startExercise(tester, 'Ankle stretch');

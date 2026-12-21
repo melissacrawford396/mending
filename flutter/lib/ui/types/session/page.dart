@@ -809,14 +809,77 @@ class _SessionPageState extends State<SessionPage>
     final progress = !step.timed || step.target <= 0
         ? (step.timed && step.target <= 0 ? 1.0 : 0.0)
         : elapsed.inMilliseconds / (step.target * 1000);
+    final clip = _visualLarge ? null : _sessionVisual(step, movement);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (_titleOpen) {
+            return _openSetBody(
+              step: step,
+              elapsed: elapsed,
+              progress: progress,
+              clip: clip,
+              body: constraints,
+            );
+          }
+          return _closedSetBody(
+            step: step,
+            elapsed: elapsed,
+            progress: progress,
+            clip: clip,
+          );
+        },
+      ),
+    );
+  }
+
+  /// Fitted column. The timer and clip share leftover height, and the page
+  /// does not scroll.
+  Widget _closedSetBody({
+    required _LiveStep step,
+    required Duration elapsed,
+    required double progress,
+    required Widget? clip,
+  }) {
+    return Column(
+      children: [
+        _setHeading(step),
+        const SizedBox(height: 20),
+        Flexible(
+          flex: 4,
+          child: _timerWithNudges(
+            elapsed: elapsed,
+            progress: progress,
+            canRemove: step.reps > 0,
+            canAdd: step.reps < _countMax,
+          ),
+        ),
+        const SizedBox(height: 12),
+        _targetLabel(step),
+        const SizedBox(height: 16),
+        _clipSlot(clip),
+      ],
+    );
+  }
+
+  /// Same timer and clip sizes as the closed page, with the body scrolling.
+  Widget _openSetBody({
+    required _LiveStep step,
+    required Duration elapsed,
+    required double progress,
+    required Widget? clip,
+    required BoxConstraints body,
+  }) {
+    final slots = _closedSlotHeights(step, body);
+    return SingleChildScrollView(
+      key: const Key('session-body-scroll'),
       child: Column(
         children: [
           _setHeading(step),
           const SizedBox(height: 20),
-          Flexible(
-            flex: 4,
+          SizedBox(
+            height: slots.timer,
             child: _timerWithNudges(
               elapsed: elapsed,
               progress: progress,
@@ -827,36 +890,129 @@ class _SessionPageState extends State<SessionPage>
           const SizedBox(height: 12),
           _targetLabel(step),
           const SizedBox(height: 16),
-          _clipSlot(_visualLarge ? null : _sessionVisual(step, movement)),
+          _clipSlot(clip, height: slots.clip),
         ],
       ),
     );
   }
 
-  /// The clip rectangle, sized from the space under the target.
-  Widget _clipSlot(Widget? child) {
-    return Expanded(
-      flex: 5,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const aspect = 3 / 2;
-          final span = constraints.maxWidth;
-          final cap = span < 600
-              ? span * 0.9
-              : (span * 0.36).clamp(240.0, 420.0);
-          var width = cap;
-          var height = width / aspect;
-          if (constraints.maxHeight < height) {
-            height = constraints.maxHeight;
-            width = height * aspect;
-          }
-          return Align(
-            alignment: Alignment.topCenter,
-            child: SizedBox(width: width, height: height, child: child),
-          );
-        },
+  /// Timer and clip heights from a one-line title and the 4:5 flex split.
+  ({double timer, double clip}) _closedSlotHeights(
+    _LiveStep step,
+    BoxConstraints body,
+  ) {
+    final heading = _closedHeadingHeight(step, body.maxWidth);
+    final aim = step.timed ? _clock(step.reps) : '${step.reps}';
+    final target = _textHeight(
+      'Target $aim',
+      TextStyle(
+        color: context.mending.ink,
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
+      body.maxWidth,
     );
+    final remain = body.maxHeight - heading - 20 - 12 - target - 16;
+    final room = remain < 0 ? 0.0 : remain;
+    return (timer: room * 4 / 9, clip: room * 5 / 9);
+  }
+
+  /// Height of the heading while the title stays one line.
+  double _closedHeadingHeight(_LiveStep step, double maxWidth) {
+    const vibrate = 48.0;
+    final textWidth = maxWidth - 4 - vibrate;
+    final movement = step.movement!;
+    final set = step.setNumber;
+    final circuit = movement.stepForSet(set);
+    var left = _textHeight(
+      movement.name,
+      TextStyle(
+        color: context.mending.ink,
+        fontSize: 28,
+        fontWeight: FontWeight.w800,
+      ),
+      textWidth,
+      maxLines: 1,
+    );
+    left += 4;
+    left += _textHeight(
+      circuit == null && step.setCount > 1
+          ? 'Set $set of ${step.setCount}'
+          : 'Set',
+      TextStyle(
+        color: context.mending.ink,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+      ),
+      textWidth,
+    );
+    if (circuit != null) {
+      left += 4;
+      left += _textHeight(
+        circuit.name,
+        TextStyle(
+          color: context.mending.ink,
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+        ),
+        textWidth,
+      );
+      if (circuit.cue.isNotEmpty) {
+        left += 8;
+        left += _textHeight(
+          circuit.cue,
+          TextStyle(color: context.mending.ink, height: 1.4, fontSize: 16),
+          textWidth,
+        );
+      }
+    }
+    return left > vibrate ? left : vibrate;
+  }
+
+  double _textHeight(
+    String text,
+    TextStyle style,
+    double maxWidth, {
+    int? maxLines,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      maxLines: maxLines,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: maxWidth);
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
+
+  /// The clip rectangle, sized from the space under the target.
+  Widget _clipSlot(Widget? child, {double? height}) {
+    final clip = LayoutBuilder(
+      builder: (context, constraints) {
+        const aspect = 3 / 2;
+        final span = constraints.maxWidth;
+        final cap = span < 600 ? span * 0.9 : (span * 0.36).clamp(240.0, 420.0);
+        var width = cap;
+        var clipHeight = width / aspect;
+        if (constraints.maxHeight < clipHeight) {
+          clipHeight = constraints.maxHeight;
+          width = clipHeight * aspect;
+        }
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: width, height: clipHeight, child: child),
+        );
+      },
+    );
+    if (height != null) {
+      return SizedBox(height: height, width: double.infinity, child: clip);
+    }
+    return Expanded(flex: 5, child: clip);
   }
 
   /// The same clip, either in the page or enlarged over it.
