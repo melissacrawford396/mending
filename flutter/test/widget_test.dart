@@ -39,6 +39,12 @@ List<Routine> madeRoutines(AppModel model) => [
     if (routine.id != hipCircuitRoutineId) routine,
 ];
 
+/// After Add, the editor asks where the new rows go. Most tests append.
+Future<void> placeAtBottom(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('place-at-bottom')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   Future<AppModel> start(
     WidgetTester tester, {
@@ -491,6 +497,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-type-reps')));
@@ -535,6 +542,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.text('Ankle stretch'));
     await tester.pumpAndSettle();
 
@@ -799,6 +807,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('add-picked')));
       await tester.pumpAndSettle();
+      await placeAtBottom(tester);
       await tester.tap(find.byKey(const Key('add-routine-rest')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('routine-play')));
@@ -1179,6 +1188,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('add-picked')));
       await tester.pumpAndSettle();
+      await placeAtBottom(tester);
       expect(madeRoutines(model).single.slots.single.movementId, 'toe-flex');
 
       await tester.tap(find.byKey(const Key('add-routine-rest')));
@@ -1232,12 +1242,14 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.byKey(const Key('add-routine-slot')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ankle stretch'));
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     await tester.tap(find.byKey(const Key('edit-multiple')));
     await tester.pump();
@@ -1318,6 +1330,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slot-type-reps')));
@@ -1338,6 +1351,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     await tester.tap(find.byKey(const Key('edit-multiple')));
     await tester.pump();
@@ -1391,6 +1405,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     expect(find.text('30 s'), findsOneWidget);
     expect(madeRoutines(model).single.slots.single.count, isNull);
 
@@ -1449,6 +1464,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.text('Ankle stretch'));
     await tester.pumpAndSettle();
 
@@ -1656,6 +1672,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     final name = madeRoutines(model).single.name;
     await tester.tap(find.byKey(const Key('routine-play')));
@@ -1733,6 +1750,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     final name = madeRoutines(model).single.name;
     await tester.tap(find.byKey(const Key('routine-play')));
@@ -1857,12 +1875,14 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.byKey(const Key('add-routine-slot')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ankle stretch'));
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
@@ -1986,6 +2006,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     final play = tester.getSize(find.byKey(const Key('routine-play')));
     final list = tester.getSize(find.byKey(const Key('routine-edit-list')));
     expect(play.width, greaterThan(list.width * 0.8));
@@ -2422,6 +2443,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.byKey(const Key('add-routine-rest')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-routine-slot')));
@@ -2430,6 +2452,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     await tester.tap(find.byKey(const Key('edit-multiple')));
     await tester.pump();
@@ -2583,6 +2606,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     expect(madeRoutines(model).single.slots.last.side, isNull);
     expect(find.text('Both'), findsNothing);
@@ -2645,6 +2669,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     expect(madeRoutines(model).single.slots.last.side, isNull);
     await tester.tap(find.text('Toe flex'));
@@ -2692,6 +2717,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.byKey(const Key('add-routine-rest')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-routine-slot')));
@@ -2700,6 +2726,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.byKey(const Key('routine-sets-add')));
     await tester.pump();
 
@@ -2838,6 +2865,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     expect(
       madeRoutines(model).single.name,
       'Morning feet and a much longer name',
@@ -2856,12 +2884,14 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.byKey(const Key('add-routine-slot')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ankle stretch'));
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     await tester.tap(find.byKey(const Key('edit-multiple')));
     await tester.pump();
@@ -2987,6 +3017,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
 
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
@@ -3021,6 +3052,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.byKey(const Key('add-routine-rest')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -3216,6 +3248,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.byKey(const Key('routine-sets-add')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('routine-play')));
@@ -3446,6 +3479,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
 
@@ -3501,6 +3535,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
 
@@ -3607,6 +3642,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.byKey(const Key('add-picked')));
         await tester.pumpAndSettle();
+        await placeAtBottom(tester);
       }
 
       Future<void> setSlotSets(String name, int sets) async {
@@ -3747,6 +3783,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('add-picked')));
     await tester.pumpAndSettle();
+    await placeAtBottom(tester);
     await tester.tap(find.text('Toe flex'));
     await tester.pumpAndSettle();
     for (var n = 1; n < 10; n++) {
@@ -3938,6 +3975,152 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Leave Mending?'), findsNothing);
     expect(find.byType(MovementPage), findsNothing);
+  });
+
+  testWidgets('placing an exercise inserts it at the highlighted gap', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await placeAtBottom(tester);
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await placeAtBottom(tester);
+
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Arch roll'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('place-gap-1')), findsOneWidget);
+    expect(find.byIcon(Icons.check_box_outline_blank), findsNothing);
+    await tester.tap(find.byKey(const Key('place-gap-1')));
+    await tester.pump(kDoubleTapTimeout);
+    await tester.tap(find.byKey(const Key('place-apply')));
+    await tester.pumpAndSettle();
+
+    expect(
+      [for (final slot in madeRoutines(model).single.slots) slot.movementId],
+      ['toe-flex', 'arch-roll', 'ankle-stretch'],
+    );
+  });
+
+  testWidgets('a double tap on a gap inserts the pending exercise', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await placeAtBottom(tester);
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('place-gap-0')));
+    await tester.pump(kDoubleTapMinTime);
+    await tester.tap(find.byKey(const Key('place-gap-0')));
+    await tester.pumpAndSettle();
+
+    expect(
+      [for (final slot in madeRoutines(model).single.slots) slot.movementId],
+      ['ankle-stretch', 'toe-flex'],
+    );
+  });
+
+  testWidgets('placing several exercises keeps them together in pick order', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await placeAtBottom(tester);
+
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.text('Arch roll'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('place-gap-0')));
+    await tester.pump(kDoubleTapTimeout);
+    await tester.tap(find.byKey(const Key('place-apply')));
+    await tester.pumpAndSettle();
+
+    expect(
+      [for (final slot in madeRoutines(model).single.slots) slot.movementId],
+      ['ankle-stretch', 'arch-roll', 'toe-flex'],
+    );
+  });
+
+  testWidgets('cancel leaves a pending exercise off the routine', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('place-cancel')));
+    await tester.pumpAndSettle();
+
+    expect(madeRoutines(model).single.slots, isEmpty);
+    expect(find.byKey(const Key('place-at-bottom')), findsNothing);
+    expect(find.byKey(const Key('add-routine-slot')), findsOneWidget);
+  });
+
+  testWidgets('at the bottom appends the pending exercise', (tester) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('place-at-bottom')), findsOneWidget);
+    await placeAtBottom(tester);
+
+    expect(madeRoutines(model).single.slots.single.movementId, 'toe-flex');
+    expect(find.byKey(const Key('place-at-bottom')), findsNothing);
   });
 }
 

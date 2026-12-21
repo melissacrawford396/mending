@@ -49,12 +49,16 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   var _playing = false;
   var _picking = false;
   var _editing = false;
+  List<String>? _pendingAdds;
+  int? _insertAt;
   final _playPick = <String>{};
   final _selected = <String>{};
   var _dragging = <String>{};
   var _flashed = <String>{};
   Timer? _flashTimer;
   int? _overIndex;
+
+  bool get _placing => _pendingAdds != null;
 
   @override
   void didChangeDependencies() {
@@ -246,14 +250,45 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       MaterialPageRoute<List<String>>(builder: (_) => const PickExercisePage()),
     );
     if (!mounted || movementIds == null || movementIds.isEmpty) return;
-    final model = MendingScope.of(context);
-    final routine = model.findRoutine(widget.routineId);
+    setState(() {
+      _pendingAdds = List<String>.of(movementIds);
+      _insertAt = null;
+    });
+  }
+
+  void _cancelPlacement() {
+    setState(() {
+      _pendingAdds = null;
+      _insertAt = null;
+    });
+  }
+
+  void _highlightGap(int index) {
+    setState(() => _insertAt = index);
+  }
+
+  Future<void> _placePending(int index) async {
+    final ids = _pendingAdds;
+    if (ids == null || ids.isEmpty) return;
+    final routine = MendingScope.of(context).findRoutine(widget.routineId);
     if (routine == null) return;
-    await _commit([
-      ...routine.slots,
-      for (final movementId in movementIds)
+    final added = [
+      for (final movementId in ids)
         RoutineSlot.exercise(id: newRoutineSlotId(), movementId: movementId),
-    ]);
+    ];
+    final next = List<RoutineSlot>.of(routine.slots)..insertAll(index, added);
+    setState(() {
+      _pendingAdds = null;
+      _insertAt = null;
+    });
+    await _commit(next);
+    if (mounted) _flash([for (final slot in added) slot.id]);
+  }
+
+  Future<void> _applyPlacement() async {
+    final index = _insertAt;
+    if (index == null) return;
+    await _placePending(index);
   }
 
   Future<void> _addRest() async {
@@ -911,18 +946,23 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     final canUp = picked.isNotEmpty && picked.first > 0;
     final canDown = picked.isNotEmpty && picked.last < routine.slots.length - 1;
     final hasSelection = picked.isNotEmpty;
-    final floatingChip = !_editing && !_picking;
-    final listBottom = _editing
+    final floatingChip = !_editing && !_picking && !_placing;
+    final listBottom = _editing || _placing
         ? MediaQuery.paddingOf(context).bottom + 160
         : floatingChip
         ? MediaQuery.paddingOf(context).bottom + 80
         : 24.0;
     return PopScope(
+      canPop: !_placing,
       onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _placing) {
+          _cancelPlacement();
+          return;
+        }
         if (didPop) unawaited(_rename());
       },
       child: Scaffold(
-        extendBody: floatingChip || _editing,
+        extendBody: floatingChip || _editing || _placing,
         body: NotificationListener<ScrollNotification>(
           onNotification: (_) {
             _RenderEditBarrier.markDirty();
@@ -955,8 +995,8 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           ),
                         ),
                       ),
-                      trailingBuilder: (line) => _ClearCard(
-                        child: PopupMenuButton<String>(
+                      trailingBuilder: (line) {
+                        final menu = PopupMenuButton<String>(
                           key: const Key('routine-menu'),
                           tooltip: 'More',
                           icon: Icon(
@@ -997,8 +1037,10 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                               child: Text('Copy routine'),
                             ),
                           ],
-                        ),
-                      ),
+                        );
+                        if (_placing) return menu;
+                        return _ClearCard(child: menu);
+                      },
                     ),
                   ),
                   SliverPadding(
@@ -1093,7 +1135,15 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                         ),
                       ),
                     ),
-                  if (!_picking)
+                  if (_placing)
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _PinnedAddRow(
+                        height: _addRowHeight(context) + 16,
+                        child: _placeBottomButton(ink),
+                      ),
+                    )
+                  else if (!_picking)
                     SliverPersistentHeader(
                       pinned: true,
                       delegate: _PinnedAddRow(
@@ -1107,24 +1157,43 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                       delegate: SliverChildListDelegate([
                         if (_picking) const Divider(height: 16, thickness: 1),
                         _timeLine(ink: ink, total: total, routine: routine),
+                        if (_placing) _placeGap(0),
                         for (
                           var index = 0;
                           index < routine.slots.length;
                           index++
-                        )
+                        ) ...[
                           _dragRow(routine, index),
-                        _endTarget(routine),
+                          if (_placing) _placeGap(index + 1),
+                        ],
+                        if (!_placing) _endTarget(routine),
                       ]),
                     ),
                   ),
                 ],
               ),
-              if (_editing)
-                Positioned.fill(child: _EditBarrier(onTap: _closeEditing)),
+              if (_editing || _placing)
+                Positioned.fill(
+                  child: _EditBarrier(
+                    onTap: _placing ? _cancelPlacement : _closeEditing,
+                  ),
+                ),
             ],
           ),
         ),
-        bottomNavigationBar: _editing
+        bottomNavigationBar: _placing
+            ? Material(
+                color: context.mending.surface,
+                elevation: 0,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                    child: _placeActions(ink),
+                  ),
+                ),
+              )
+            : _editing
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1348,7 +1417,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               const SizedBox(height: 8, child: _InsertBar()),
             LongPressDraggable<String>(
               key: ValueKey('drag-${slot.id}'),
-              maxSimultaneousDrags: _picking ? 0 : 1,
+              maxSimultaneousDrags: _picking || _placing ? 0 : 1,
               delay: const Duration(milliseconds: 150),
               data: slot.id,
               dragAnchorStrategy: pointerDragAnchorStrategy,
@@ -1427,146 +1496,245 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
           ),
           routine.frequency,
         );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: _ClearCard(
-        child: AnimatedContainer(
-          key: Key('routine-slot-$index'),
-          duration: const Duration(milliseconds: 350),
-          curve: Curves.easeOut,
-          decoration: BoxDecoration(
-            color: picked
-                ? context.mending.blue.withValues(alpha: 0.45)
-                : flashed
-                ? context.mending.blue.withValues(alpha: 0.35)
-                : context.mending.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: _picking ? Border.all(color: _pickRing, width: 2.5) : null,
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            borderRadius: BorderRadius.circular(16),
-            child: Builder(
-              builder: (rowContext) {
-                return InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () {
-                    if (_picking) {
-                      _togglePlayPick(slot.id);
-                      return;
-                    }
-                    if (_editing) {
-                      _toggleSelected(slot.id);
-                      return;
-                    }
-                    final rowBox = rowContext.findRenderObject() as RenderBox;
-                    final navBox =
-                        Navigator.of(rowContext).context.findRenderObject()
-                            as RenderBox;
-                    final origin = navBox.globalToLocal(
-                      rowBox.localToGlobal(Offset.zero),
-                    );
-                    _openRow(slot.id, origin & rowBox.size);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 10, 20, 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        if (waiting)
-                          Padding(
-                            key: Key('slot-done-$index'),
-                            padding: const EdgeInsets.only(left: 2, right: 6),
-                            child: const Text(
-                              '⏱️',
-                              style: TextStyle(fontSize: 20),
-                            ),
-                          )
-                        else if (!showSelect)
-                          const _DragGrip(),
-                        if (showSelect)
-                          IconButton(
-                            key: Key('slot-select-$index'),
-                            tooltip: 'Select',
-                            onPressed: () => _picking
-                                ? _togglePlayPick(slot.id)
-                                : _toggleSelected(slot.id),
-                            style: IconButton.styleFrom(
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(28, 28),
-                              maximumSize: const Size(28, 28),
-                              iconSize: 24,
-                            ),
-                            icon: Icon(
-                              (_picking ? _playPick : _selected).contains(
-                                    slot.id,
-                                  )
-                                  ? Icons.check_box
-                                  : Icons.check_box_outline_blank,
-                              size: 24,
-                              color: ink,
-                            ),
-                          ),
-                        const SizedBox(width: 8),
-                        if (slot.isRest)
-                          Icon(
-                            Icons.bedtime_rounded,
-                            color: context.mending.blue,
-                            size: 32,
-                          )
-                        else if (movement != null)
-                          _SlotThumb(
-                            index: index,
-                            sets: slot.setCount,
-                            child: BodyAreaIcon(
-                              area: effectiveArea(
-                                movement,
-                                model.findExercise(movement.id),
-                              ),
-                              size: 40,
-                            ),
-                          )
-                        else
-                          Icon(Icons.accessibility_new, color: ink),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: ink,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+    final compact = _placing;
+    final iconSize = compact ? 28.0 : 40.0;
+    final titleSize = compact ? 14.0 : 16.0;
+    final card = AnimatedContainer(
+      key: Key('routine-slot-$index'),
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: picked
+            ? context.mending.blue.withValues(alpha: 0.45)
+            : flashed
+            ? context.mending.blue.withValues(alpha: 0.35)
+            : context.mending.surface,
+        borderRadius: BorderRadius.circular(compact ? 12 : 16),
+        border: _picking ? Border.all(color: _pickRing, width: 2.5) : null,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(compact ? 12 : 16),
+        child: Builder(
+          builder: (rowContext) {
+            return InkWell(
+              borderRadius: BorderRadius.circular(compact ? 12 : 16),
+              onTap: compact
+                  ? null
+                  : () {
+                      if (_picking) {
+                        _togglePlayPick(slot.id);
+                        return;
+                      }
+                      if (_editing) {
+                        _toggleSelected(slot.id);
+                        return;
+                      }
+                      final rowBox = rowContext.findRenderObject() as RenderBox;
+                      final navBox =
+                          Navigator.of(rowContext).context.findRenderObject()
+                              as RenderBox;
+                      final origin = navBox.globalToLocal(
+                        rowBox.localToGlobal(Offset.zero),
+                      );
+                      _openRow(slot.id, origin & rowBox.size);
+                    },
+              child: Padding(
+                padding: compact
+                    ? const EdgeInsets.fromLTRB(8, 4, 12, 4)
+                    : const EdgeInsets.fromLTRB(8, 10, 20, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (waiting)
+                      Padding(
+                        key: Key('slot-done-$index'),
+                        padding: const EdgeInsets.only(left: 2, right: 6),
+                        child: Text(
+                          '⏱️',
+                          style: TextStyle(fontSize: compact ? 16 : 20),
                         ),
-                        const SizedBox(width: 8),
-                        if (slot.side == SlotSide.left ||
-                            slot.side == SlotSide.right) ...[
-                          _SideBadge(_listSide(slot.side!)),
-                          const SizedBox(width: 8),
-                        ],
-                        Text(
-                          length,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: ink,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      )
+                    else if (!showSelect && !compact)
+                      const _DragGrip(),
+                    if (showSelect)
+                      IconButton(
+                        key: Key('slot-select-$index'),
+                        tooltip: 'Select',
+                        onPressed: () => _picking
+                            ? _togglePlayPick(slot.id)
+                            : _toggleSelected(slot.id),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(28, 28),
+                          maximumSize: const Size(28, 28),
+                          iconSize: 24,
                         ),
-                      ],
+                        icon: Icon(
+                          (_picking ? _playPick : _selected).contains(slot.id)
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                          size: 24,
+                          color: ink,
+                        ),
+                      ),
+                    SizedBox(width: compact ? 4 : 8),
+                    if (slot.isRest)
+                      Icon(
+                        Icons.bedtime_rounded,
+                        color: context.mending.blue,
+                        size: compact ? 22 : 32,
+                      )
+                    else if (movement != null)
+                      _SlotThumb(
+                        index: index,
+                        sets: slot.setCount,
+                        size: iconSize,
+                        child: BodyAreaIcon(
+                          area: effectiveArea(
+                            movement,
+                            model.findExercise(movement.id),
+                          ),
+                          size: iconSize,
+                        ),
+                      )
+                    else
+                      Icon(Icons.accessibility_new, color: ink),
+                    SizedBox(width: compact ? 8 : 12),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: titleSize,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: 8),
+                    if (slot.side == SlotSide.left ||
+                        slot.side == SlotSide.right) ...[
+                      _SideBadge(_listSide(slot.side!)),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(
+                      length,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: titleSize,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: compact ? 4 : 8),
+      child: compact ? card : _ClearCard(child: card),
+    );
+  }
+
+  Widget _placeBottomButton(Color ink) {
+    return _ClearCard(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: OutlinedButton(
+          key: const Key('place-at-bottom'),
+          onPressed: () {
+            final routine = MendingScope.of(
+              context,
+            ).findRoutine(widget.routineId);
+            if (routine == null) return;
+            unawaited(_placePending(routine.slots.length));
+          },
+          style: stadiumOutline(ink).copyWith(
+            minimumSize: WidgetStatePropertyAll(
+              Size(double.infinity, _addRowHeight(context)),
+            ),
+            backgroundColor: WidgetStatePropertyAll(context.mending.paper),
+            textStyle: const WidgetStatePropertyAll(
+              TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          ),
+          child: const Text('At the bottom'),
+        ),
+      ),
+    );
+  }
+
+  Widget _placeGap(int index) {
+    final ink = context.mending.ink;
+    final selected = _insertAt == index;
+    final height = _placeGapHeight(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: _ClearCard(
+        child: Material(
+          color: selected
+              ? context.mending.blue.withValues(alpha: 0.28)
+              : context.mending.paper,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: selected
+                  ? context.mending.blue
+                  : ink.withValues(alpha: 0.45),
+              width: selected ? 2.5 : 1,
+            ),
+          ),
+          child: InkWell(
+            key: Key('place-gap-$index'),
+            customBorder: const StadiumBorder(),
+            onTap: () => _highlightGap(index),
+            onDoubleTap: () => unawaited(_placePending(index)),
+            child: SizedBox(
+              height: height,
+              child: Center(
+                child: Text(
+                  'Add exercise here',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
-                );
-              },
+                ),
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _placeActions(Color ink) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        OutlinedButton(
+          key: const Key('place-cancel'),
+          onPressed: _cancelPlacement,
+          style: stadiumOutline(ink),
+          child: const Text('Cancel'),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          key: const Key('place-apply'),
+          onPressed: _insertAt == null
+              ? null
+              : () => unawaited(_applyPlacement()),
+          style: stadiumOutline(ink),
+          child: const Text('Apply'),
+        ),
+      ],
     );
   }
 }
@@ -1577,18 +1745,20 @@ class _SlotThumb extends StatelessWidget {
     required this.index,
     required this.sets,
     required this.child,
+    this.size = 40,
   });
 
   final int index;
   final int sets;
   final Widget child;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     if (sets < 2) return child;
     return SizedBox(
-      width: 40,
-      height: 40,
+      width: size,
+      height: size,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -1658,6 +1828,17 @@ double _addRowHeight(BuildContext context) {
     wideShare: 0.03,
     min: 44,
     max: 64,
+  );
+}
+
+/// Height of an insert box while placing a new exercise.
+double _placeGapHeight(BuildContext context) {
+  return heightShare(
+    context,
+    phoneShare: 0.045,
+    wideShare: 0.025,
+    min: 32,
+    max: 44,
   );
 }
 
