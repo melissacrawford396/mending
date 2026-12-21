@@ -6,7 +6,7 @@ The Home, Exercises, and History bar stays on every signed-in screen. It hides o
 
 Login lists each profile on this phone. Choosing one calls `signInAs` and opens Home. The menu opens that profile's page, which switches profiles or pushes New profile. Log out only sets `signedIn` to false and returns to the list.
 
-Routines, exercises, history, reviews, and days logged follow the open profile. Theme, text size, the 24-hour clock, reminders, and hold colors stay on the phone and do not change when the profile changes. A new profile starts with only the starter routines that were checked. An old row with no user belongs to Melissa, `melissaProfileId` (`me`).
+Routines, exercises, history, reviews, and days logged follow the open profile. Theme, text size, the 24-hour clock, the weight unit, the idle timeout, reminders, and hold colors stay on the phone and do not change when the profile changes. A new profile starts with only the starter routines that were checked. An old row with no user belongs to Melissa, `melissaProfileId` (`me`).
 
 The exercise list is Pick exercise. `AreaMovementsPanel` is gone. The photo library opened from Add exercise is the system picker, not an app screen.
 
@@ -54,7 +54,7 @@ flowchart TD
 
 Home can open Review when a feeling is still pending. Skip or Save returns to Home.
 
-Play walks a routine. Home or Exercises opens the routine editor. Play walks that routine's slots, including rest. Previous and Next move between those steps, and each step's clock pauses when you leave it. The first step shows only Next. Next on the last step finishes the run and opens celebration. Celebration's Back to list returns to the routine editor. The tab bar stays hidden for the whole run. The Session Back arrow asks whether to keep the steps already reached. Duration stays on the routine editor. There is no separate slot-length screen, and the movement page does not start a session.
+Play walks a routine. Home or Exercises opens the routine editor. Add exercise opens Pick exercise. Add returns to the editor in placement mode: the page and the exercise rows grey out, insert boxes sit in every gap, and At the bottom appends at once. A gap highlights on one tap, then Apply writes the pending rows there. A double tap writes them at once. Cancel leaves the routine as it was. Play walks that routine's slots, including rest. The session title stays one line unless a tap opens a long name. The set line's space stays on every step. Rest shows zzz in the clip space. Previous and Next move between those steps, and each step's clock pauses when you leave it. The icon bar at the bottom stays put while the current set icon is on screen, and centers that icon only when it is not. The first step shows only Next. Next on the last step finishes the run and opens celebration. Celebration's Back to list returns to the routine editor. The tab bar stays hidden for the whole run. The Session Back arrow asks whether to keep the steps already reached. A step that runs too long asks if you are still exercising, counts down from 60, then ends and saves the steps already reached. The menu switch turns that check off. Duration stays on the routine editor. Duration, Reps, Weight, and Rest sit on the same line as the label. A hold or a rest uses minutes and seconds dropdowns in one pill, with a line between them, and a pencil types a custom length. Reps shows the count centered in a pill, and a tap on the pill or the pencil types a new count. Weight sits under Side. The weight pill is half the row, like reps, with the same pencil and no dropdown. Sets sits under Weight and starts at 1. Sets is a pill with minus on the left, the count in the center, and plus on the right. Two or more sets opens Rest, which uses the same minutes and seconds pill. Play repeats that exercise, with that rest after a set when another step still follows. A custom rest slot replaces the trailing rest of the exercise before it. The last set of the run has no extra rest. There is no separate slot-length screen, and the movement page does not start a session.
 
 ```mermaid
 flowchart TD
@@ -63,6 +63,7 @@ flowchart TD
   review[Review]
   routine[Routine edit]
   pick[Pick exercise]
+  place[Place exercise]
   filterSheet[Filter sheet]
   bodyFold[Body fold]
   session[Session]
@@ -72,8 +73,10 @@ flowchart TD
   review -->|Skip or Save| home
   home -->|Tap a routine| routine
   exercises -->|Tap a routine or Make new routine| routine
-  routine -->|Add then Exercise| pick
-  pick -->|Tap a row| routine
+  routine -->|Add exercise| pick
+  pick -->|Add| place
+  place -->|Gap, Apply, double tap, or At the bottom| routine
+  place -->|Cancel| routine
   pick -->|Filter| filterSheet
   filterSheet -->|Body fold| bodyFold
   bodyFold -->|Done| pick
@@ -97,4 +100,4 @@ flowchart TD
   day -->|Tap a time| editor
 ```
 
-The editor closes onto the day page. History, the history editor, and Trash print the time with the menu's 24-hour switch. The history editor date keeps the year. History groups by calendar day. Readiness still starts a day at 4 AM.
+The editor closes onto the day page. History, the history editor, and Trash print the time with the menu's 24-hour switch. History shows a logged weight in the menu's lb or kg unit. The history editor can change that weight. The history editor date keeps the year. History groups by calendar day. Readiness still starts a day at 4 AM.

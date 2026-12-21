@@ -52,7 +52,7 @@ Not drawn as anatomy. Shown as their own controls under the figure:
 
 ## Data types
 
-Five separate types. The catalog, your list, the pictures, the completion log, and the review log do not share one object. A profile is a name and an id on this phone. Routines, exercises, the log, and reviews follow the open profile. Theme, text size, the clock, and reminders stay on the phone.
+Five separate types. The catalog, your list, the pictures, the completion log, and the review log do not share one object. A profile is a name and an id on this phone. Routines, exercises, the log, and reviews follow the open profile. Theme, text size, the clock, the weight unit, the idle timeout, and reminders stay on the phone.
 
 ### Movement type
 
@@ -101,7 +101,7 @@ No log row means ready. The routine editor's frequency control runs from 3x a da
 
 ### Logging
 
-One row each time a routine step is finished. The history editor can change a row's time, sets, and count. User and movement id are both columns. User is the profile id.
+One row each time a routine step is finished. The history editor can change a row's time, sets, count, and weight. User and movement id are both columns. User is the profile id.
 
 | Column | Meaning |
 | --- | --- |
@@ -111,6 +111,11 @@ One row each time a routine step is finished. The history editor can change a ro
 | Sets | Sets you did |
 | Reps | Kept for older rows |
 | Set reps | Reps in each finished set. An older row without this repeats Reps once per set |
+| Weight | Kilograms from the slot. Empty means none |
+
+A routine slot can also store that weight. The editor types it in the current unit. The menu swaps lb and kg, and the shown numbers convert.
+
+A routine slot can store sets. One set is the default and is not written. Two or more sets store `sets` and `restSeconds`. Play repeats that exercise and rests after a set when another step still follows. A custom rest slot replaces the trailing rest of the exercise before it. The last set of the run has no extra rest.
 
 A review of these rows, grouped by area, shows which parts you actually practice and which you skip. Whole-body and other are included. Area comes from the movement type.
 

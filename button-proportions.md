@@ -34,5 +34,7 @@ Add exercise and Add rest split the routine editor row in half. Each button is f
 | Make new routine | Exercises tab, after a row is checked | 6% | 3%, kept between 44 and 64 |
 | Add | Exercise picker, after a row is checked | 6% | 3%, kept between 44 and 64 |
 | Add exercise and Add rest | Routine editor, the pinned row | 6% | 3%, kept between 44 and 64 |
+| At the bottom | Routine editor, while placing | 6% | 3%, kept between 44 and 64 |
+| Add exercise here | Routine editor, each gap while placing | 4.5% | 2.5%, kept between 32 and 44 |
 
-Add exercise and Add rest share that one band. Another 16 pixels of space stays pinned around the pill and is not part of the 6%.
+Add exercise and Add rest share that one band. Another 16 pixels of space stays pinned around the pill and is not part of the 6%. At the bottom uses that same band while a picked exercise waits for a place.
