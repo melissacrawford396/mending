@@ -260,6 +260,7 @@ void main() {
     expect(find.text('Dark mode'), findsOneWidget);
     expect(find.text('Weight unit'), findsOneWidget);
     expect(find.text('Hold alert'), findsOneWidget);
+    expect(find.text('Colors'), findsOneWidget);
     final animations = tester.getRect(find.byKey(const Key('menu-animations')));
     final unit = tester.getRect(find.byKey(const Key('weight-unit')));
     final dark = tester.getRect(find.byKey(const Key('dark-mode')));
@@ -300,11 +301,11 @@ void main() {
     await tester.tap(find.byKey(const Key('dark-mode')));
     await tester.pumpAndSettle();
     final colors = MendingColors.of(tester.element(find.byType(HomePage)));
-    expect(colors.paper, const Color(0xFF141820));
-    expect(colors.ink, const Color(0xFFE6EAF3));
-    expect(colors.blue, const Color(0xFF7AA2FF));
-    expect(colors.nav, const Color(0xFF1C2230));
-    expect(colors.figureFill, Colors.white);
+    expect(colors.paper, paletteDarkPaper);
+    expect(colors.ink, paletteDarkInk);
+    expect(colors.blue, paletteDarkBlue);
+    expect(colors.nav, paletteDarkNav);
+    expect(colors.figureFill, paletteWhite);
     expect(find.byKey(const Key('dark-mode')), findsOneWidget);
     expect(find.text('Text size'), findsOneWidget);
     String sizeLabel() =>
@@ -446,10 +447,13 @@ void main() {
     }
 
     await openAnimations();
+    expect(find.widgetWithText(AppBar, 'Colors'), findsOneWidget);
+    expect(find.text('Animations'), findsOneWidget);
     expect(find.text('color 1'), findsWidgets);
     expect(find.text('color 2'), findsWidgets);
     expect(find.text('text 1'), findsOneWidget);
     expect(find.text('text 2'), findsOneWidget);
+    expect(find.text('#148F4A'), findsWidgets);
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('button-speed')))
@@ -539,6 +543,20 @@ void main() {
     expect(model.hold.buttonPerSecond, 2);
     expect(model.hold.buttonColor, '#00FF00');
     expect(find.byKey(const Key('app-menu')), findsOneWidget);
+
+    await openAnimations();
+    await tester.dragUntilVisible(
+      find.text('Other colors'),
+      find.byKey(const Key('colors-list')),
+      const Offset(0, -300),
+    );
+    expect(find.text('Other colors'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('#163A7A'),
+      find.byKey(const Key('colors-list')),
+      const Offset(0, -300),
+    );
+    expect(find.text('#163A7A'), findsWidgets);
   });
 
   testWidgets('alert sound lists the phone default', (tester) async {

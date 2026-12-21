@@ -145,7 +145,9 @@ class _AppMenuState extends State<_AppMenu> {
                                   textSizeLabels[model.textSize],
                                   key: const Key('text-size-label'),
                                   style: TextStyle(
-                                    color: ink.withValues(alpha: 0.72),
+                                    color: ink.withValues(
+                                      alpha: paletteAlpha72,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -198,13 +200,15 @@ class _AppMenuState extends State<_AppMenu> {
                       title: Text('Hold alert', style: TextStyle(color: ink)),
                       subtitle: Text(
                         model.alert.label,
-                        style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                        style: TextStyle(
+                          color: ink.withValues(alpha: paletteAlpha72),
+                        ),
                       ),
                       onTap: model.cycleAlert,
                     ),
                     ListTile(
                       key: const Key('menu-animations'),
-                      title: Text('Animations', style: TextStyle(color: ink)),
+                      title: Text('Colors', style: TextStyle(color: ink)),
                       trailing: Icon(Icons.chevron_right, color: ink),
                       onTap: () {
                         final navigator = Navigator.of(context);
@@ -221,7 +225,9 @@ class _AppMenuState extends State<_AppMenu> {
                       title: Text('Weight unit', style: TextStyle(color: ink)),
                       subtitle: Text(
                         model.weightUnit.suffix,
-                        style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                        style: TextStyle(
+                          color: ink.withValues(alpha: paletteAlpha72),
+                        ),
                       ),
                       onTap: model.cycleWeightUnit,
                     ),

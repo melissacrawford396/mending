@@ -453,7 +453,7 @@ class _MonthGrid extends StatelessWidget {
                         child: Text(
                           label,
                           style: TextStyle(
-                            color: ink.withValues(alpha: 0.55),
+                            color: ink.withValues(alpha: paletteAlpha55),
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
@@ -540,7 +540,7 @@ class _DayBand extends StatelessWidget {
                   key: ValueKey('history-week-break-${sessionKeyFor(day)}'),
                   height: gapAfter < _weekRule ? gapAfter : _weekRule,
                   width: double.infinity,
-                  color: context.mending.ink.withValues(alpha: 0.45),
+                  color: context.mending.ink.withValues(alpha: paletteAlpha45),
                 ),
               ),
             ),
@@ -579,17 +579,21 @@ class _RoundedDay extends StatelessWidget {
     final current = _sameDay(day, today);
     return SizedBox.expand(
       child: Material(
-        color: Colors.transparent,
+        color: paletteTransparent,
         child: InkWell(
           key: ValueKey('history-day-${sessionKeyFor(day)}'),
           borderRadius: BorderRadius.circular(16),
           onTap: logged.isEmpty ? null : () => onDay(day, logged),
           child: Ink(
             decoration: BoxDecoration(
-              color: current ? mendingBlue.withValues(alpha: 0.12) : null,
+              color: current
+                  ? mendingBlue.withValues(alpha: paletteAlpha12)
+                  : null,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: current ? mendingBlue : ink.withValues(alpha: 0.22),
+                color: current
+                    ? mendingBlue
+                    : ink.withValues(alpha: paletteAlpha22),
                 width: current ? 2 : 1,
               ),
             ),
@@ -676,7 +680,7 @@ class _DayCell extends StatelessWidget {
                   ? mendingBlue
                   : inSpan
                   ? ink
-                  : ink.withValues(alpha: 0.28),
+                  : ink.withValues(alpha: paletteAlpha28),
               fontSize: 18,
               fontWeight: current ? FontWeight.w800 : FontWeight.w600,
             ),
@@ -699,9 +703,9 @@ class _DayCell extends StatelessWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: current ? mendingBlue.withValues(alpha: 0.12) : null,
+        color: current ? mendingBlue.withValues(alpha: paletteAlpha12) : null,
         border: Border.all(
-          color: current ? mendingBlue : ink.withValues(alpha: 0.08),
+          color: current ? mendingBlue : ink.withValues(alpha: paletteAlpha08),
           width: current ? 1.5 : 1,
         ),
       ),
@@ -826,7 +830,7 @@ class HistoryMark extends StatelessWidget {
           border: Border.all(
             color: Theme.of(
               context,
-            ).colorScheme.onSurface.withValues(alpha: 0.2),
+            ).colorScheme.onSurface.withValues(alpha: paletteAlpha20),
           ),
         ),
         child: _still(icon) ?? icon,

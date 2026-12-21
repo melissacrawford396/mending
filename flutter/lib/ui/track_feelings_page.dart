@@ -130,7 +130,7 @@ class _PartTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: ink.withValues(alpha: 0.12)),
+        side: BorderSide(color: ink.withValues(alpha: paletteAlpha12)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -150,7 +150,9 @@ class _PartTile extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       sensation!.label,
-                      style: TextStyle(color: ink.withValues(alpha: 0.7)),
+                      style: TextStyle(
+                        color: ink.withValues(alpha: paletteAlpha70),
+                      ),
                     ),
                   ],
                 ],

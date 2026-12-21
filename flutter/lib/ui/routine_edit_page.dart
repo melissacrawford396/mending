@@ -31,7 +31,7 @@ part 'routine_edit_barrier.dart';
 const slotMenuRouteName = 'slot-menu';
 
 /// Ring around every row while choosing a subset to play.
-const _pickRing = Color(0xFF163A7A);
+const _pickRing = palettePickRing;
 
 class RoutineEditPage extends StatefulWidget {
   const RoutineEditPage({super.key, required this.routineId});
@@ -456,7 +456,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       useRootNavigator: false,
       barrierDismissible: true,
       barrierLabel: 'Close',
-      barrierColor: const Color(0x42000000),
+      barrierColor: paletteBarrier,
       routeSettings: const RouteSettings(name: slotMenuRouteName),
       pageBuilder: (sheetContext, _, _) {
         return _AnchoredSlotEditor(
@@ -556,7 +556,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
               onPressed: () => Navigator.of(dialogContext).pop(true),
               style: FilledButton.styleFrom(
                 backgroundColor: context.mending.blue,
-                foregroundColor: Colors.white,
+                foregroundColor: paletteWhite,
                 shape: const StadiumBorder(),
               ),
               child: const Text('Copy'),
@@ -1009,7 +1009,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                             padding: EdgeInsets.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             side: BorderSide(
-                              color: ink.withValues(alpha: 0.45),
+                              color: ink.withValues(alpha: paletteAlpha45),
                             ),
                             shape: const CircleBorder(),
                           ),
@@ -1231,7 +1231,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                     : MaterialType.canvas,
                 elevation: 0,
                 color: floatingChip
-                    ? Colors.transparent
+                    ? paletteTransparent
                     : context.mending.surface,
                 child: SafeArea(
                   child: Padding(
@@ -1505,9 +1505,9 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       curve: Curves.easeOut,
       decoration: BoxDecoration(
         color: picked
-            ? context.mending.blue.withValues(alpha: 0.45)
+            ? context.mending.blue.withValues(alpha: paletteAlpha45)
             : flashed
-            ? context.mending.blue.withValues(alpha: 0.35)
+            ? context.mending.blue.withValues(alpha: paletteAlpha35)
             : context.mending.surface,
         borderRadius: BorderRadius.circular(compact ? 12 : 16),
         border: _picking ? Border.all(color: _pickRing, width: 2.5) : null,
@@ -1681,13 +1681,13 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       child: _ClearCard(
         child: Material(
           color: selected
-              ? context.mending.blue.withValues(alpha: 0.28)
+              ? context.mending.blue.withValues(alpha: paletteAlpha28)
               : context.mending.paper,
           shape: StadiumBorder(
             side: BorderSide(
               color: selected
                   ? context.mending.blue
-                  : ink.withValues(alpha: 0.45),
+                  : ink.withValues(alpha: paletteAlpha45),
               width: selected ? 2.5 : 1,
             ),
           ),
@@ -1799,7 +1799,7 @@ class _SetsBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.mending.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: ink.withValues(alpha: 0.45)),
+        border: Border.all(color: ink.withValues(alpha: paletteAlpha45)),
       ),
       child: Text('$sets', key: Key('slot-sets-badge-$index'), style: style),
     );
@@ -1998,7 +1998,7 @@ class _SideBadge extends StatelessWidget {
       label,
       maxLines: 1,
       style: const TextStyle(
-        color: Colors.white,
+        color: paletteWhite,
         fontSize: 16,
         fontWeight: FontWeight.w700,
         height: 1,
@@ -2095,7 +2095,7 @@ class _DurationTypeButton extends StatelessWidget {
           BorderSide(
             color: selected
                 ? context.mending.blue
-                : ink.withValues(alpha: 0.45),
+                : ink.withValues(alpha: paletteAlpha45),
             width: selected ? 4 : 1,
           ),
         ),
@@ -2182,13 +2182,15 @@ class _HoldStepState extends State<_HoldStep> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: ink.withValues(alpha: enabled ? 0.45 : 0.2),
+              color: ink.withValues(
+                alpha: enabled ? paletteAlpha45 : paletteAlpha20,
+              ),
             ),
           ),
           child: Icon(
             widget.icon,
             size: 24,
-            color: enabled ? ink : ink.withValues(alpha: 0.3),
+            color: enabled ? ink : ink.withValues(alpha: paletteAlpha30),
           ),
         ),
       ),
@@ -2233,7 +2235,7 @@ class _ChoiceChip<T> extends StatelessWidget {
       child: DecoratedBox(
         decoration: ShapeDecoration(
           shape: StadiumBorder(
-            side: BorderSide(color: ink.withValues(alpha: 0.45)),
+            side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
           ),
         ),
         child: Padding(
@@ -2306,7 +2308,7 @@ class _DragGrip extends StatelessWidget {
       child: Icon(
         Icons.drag_indicator,
         size: 22,
-        color: context.mending.ink.withValues(alpha: 0.45),
+        color: context.mending.ink.withValues(alpha: paletteAlpha45),
       ),
     );
   }
@@ -2333,7 +2335,7 @@ class _DragBadge extends StatelessWidget {
           child: Text(
             '$count',
             style: const TextStyle(
-              color: Colors.white,
+              color: paletteWhite,
               fontSize: 20,
               fontWeight: FontWeight.w800,
             ),

@@ -120,7 +120,9 @@ class _LiabilityWaiverState extends State<LiabilityWaiver> {
                   onPressed: _busy ? null : _decline,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: ink,
-                    side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                    side: BorderSide(
+                      color: ink.withValues(alpha: paletteAlpha45),
+                    ),
                     shape: const StadiumBorder(),
                     textStyle: const TextStyle(
                       fontSize: 17,

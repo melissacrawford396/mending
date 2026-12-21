@@ -6,8 +6,8 @@ const _slotPillHeight = 40.0;
 /// Light blue-grey for the Sets pill outline and the minus and plus ends.
 Color _slotSetsFill(BuildContext context) {
   final colors = context.mending;
-  final mutedBlue = Color.lerp(colors.blue, Colors.grey, 0.55)!;
-  return Color.lerp(colors.paper, mutedBlue, 0.38)!;
+  final mutedBlue = Color.lerp(colors.blue, paletteGrey, paletteMutedBlueMix)!;
+  return Color.lerp(colors.paper, mutedBlue, paletteSetsFillMix)!;
 }
 
 /// Corner radius of the Type and Side segmented rectangles.
@@ -287,7 +287,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             titleStyle: titleStyle,
           ),
           const SizedBox(height: 8),
-          _DottedRule(color: ink.withValues(alpha: 0.35)),
+          _DottedRule(color: ink.withValues(alpha: paletteAlpha35)),
           if (movement != null) ...[
             const SizedBox(height: 20),
             _slotType(
@@ -395,7 +395,7 @@ class _SlotSheetState extends State<_SlotSheet> {
           onPressed: () => Navigator.of(context).pop(),
           style: IconButton.styleFrom(
             foregroundColor: ink,
-            side: BorderSide(color: ink.withValues(alpha: 0.45)),
+            side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
             shape: const CircleBorder(),
             fixedSize: const Size.square(36),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -702,7 +702,7 @@ class _SlotSheetState extends State<_SlotSheet> {
             },
             style: FilledButton.styleFrom(
               backgroundColor: context.mending.blue,
-              foregroundColor: Colors.white,
+              foregroundColor: paletteWhite,
               shape: const StadiumBorder(),
               minimumSize: const Size(0, 40),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -886,7 +886,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
                       side: BorderSide(
                         color: _typing
                             ? context.mending.blue
-                            : widget.ink.withValues(alpha: 0.45),
+                            : widget.ink.withValues(alpha: paletteAlpha45),
                         width: _typing ? 2 : 1,
                       ),
                     ),
@@ -924,7 +924,7 @@ class _SlotDurationEditorState extends State<_SlotDurationEditor> {
                           width: 1,
                           color: _typing
                               ? context.mending.blue
-                              : widget.ink.withValues(alpha: 0.45),
+                              : widget.ink.withValues(alpha: paletteAlpha45),
                         ),
                         Expanded(
                           child: _typing
@@ -1233,13 +1233,17 @@ class _SlotRepsEditorState extends State<_SlotRepsEditor> {
                           border: OutlineInputBorder(
                             borderRadius: pillRadius,
                             borderSide: BorderSide(
-                              color: widget.ink.withValues(alpha: 0.45),
+                              color: widget.ink.withValues(
+                                alpha: paletteAlpha45,
+                              ),
                             ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: pillRadius,
                             borderSide: BorderSide(
-                              color: widget.ink.withValues(alpha: 0.45),
+                              color: widget.ink.withValues(
+                                alpha: paletteAlpha45,
+                              ),
                             ),
                           ),
                         ),
@@ -1251,7 +1255,9 @@ class _SlotRepsEditorState extends State<_SlotRepsEditor> {
                         decoration: ShapeDecoration(
                           shape: StadiumBorder(
                             side: BorderSide(
-                              color: widget.ink.withValues(alpha: 0.45),
+                              color: widget.ink.withValues(
+                                alpha: paletteAlpha45,
+                              ),
                             ),
                           ),
                         ),
@@ -1490,7 +1496,9 @@ class _SlotWeightEditorState extends State<_SlotWeightEditor> {
                         decoration: ShapeDecoration(
                           shape: StadiumBorder(
                             side: BorderSide(
-                              color: widget.ink.withValues(alpha: 0.45),
+                              color: widget.ink.withValues(
+                                alpha: paletteAlpha45,
+                              ),
                             ),
                           ),
                         ),
@@ -1551,7 +1559,7 @@ class _SlotSegmented extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final outline = ink.withValues(alpha: 0.45);
+    final outline = ink.withValues(alpha: paletteAlpha45);
     return SizedBox(
       height: _slotPillHeight,
       child: DecoratedBox(
@@ -1666,8 +1674,8 @@ class _SlotTubeIcon extends StatelessWidget {
         style: IconButton.styleFrom(
           backgroundColor: fill,
           foregroundColor: colors.ink,
-          disabledBackgroundColor: fill.withValues(alpha: 0.55),
-          disabledForegroundColor: colors.ink.withValues(alpha: 0.35),
+          disabledBackgroundColor: fill.withValues(alpha: paletteAlpha55),
+          disabledForegroundColor: colors.ink.withValues(alpha: paletteAlpha35),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: EdgeInsets.zero,
           minimumSize: const Size(48, _slotPillHeight),

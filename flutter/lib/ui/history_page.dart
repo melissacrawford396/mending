@@ -18,8 +18,8 @@ import 'outline_controls.dart';
 import 'theme.dart';
 import 'track_feelings_page.dart';
 
-
 part 'history_calendar.dart';
+
 const _pastMonths = 18;
 const _futureMonths = 7;
 const _monthPage = 12;
@@ -333,10 +333,15 @@ class _HistoryDayPageState extends State<HistoryDayPage> {
     if (direction < 0 && picked.first == 0) return;
     if (direction > 0 && picked.last >= rows.length - 1) return;
     final overIndex = direction < 0 ? picked.first - 1 : picked.last + 2;
-    final moved = placeBlock(rows, [
-      for (final row in rows)
-        if (_selected.contains(row.id)) row.id,
-    ], overIndex, (row) => row.id);
+    final moved = placeBlock(
+      rows,
+      [
+        for (final row in rows)
+          if (_selected.contains(row.id)) row.id,
+      ],
+      overIndex,
+      (row) => row.id,
+    );
     final times = [for (final row in rows) row.completedAt]..sort();
     await _commit([
       for (var i = 0; i < moved.length; i++)
@@ -390,81 +395,77 @@ class _HistoryDayPageState extends State<HistoryDayPage> {
     required bool canDown,
   }) {
     return Material(
-        color: context.mending.surface,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CircleIconButton(
-                  buttonKey: const Key('selection-undo'),
-                  tooltip: 'Undo',
-                  icon: Icons.undo,
-                  onPressed: _edits.canUndo ? _undoEdit : null,
-                ),
-                const SizedBox(width: 6),
-                CircleIconButton(
-                  buttonKey: const Key('selection-redo'),
-                  tooltip: 'Redo',
-                  icon: Icons.redo,
-                  onPressed: _edits.canRedo ? _redoEdit : null,
-                ),
-                const SizedBox(width: 16),
-                CircleIconButton(
-                  buttonKey: const Key('selection-up'),
-                  tooltip: hasSelection
-                      ? 'Move up'
-                      : 'Tap the box on a row first.',
-                  icon: Icons.arrow_upward,
-                  tapShowsTooltip: !hasSelection,
-                  onPressed: !hasSelection
-                      ? () {}
-                      : canUp
-                      ? () => _nudge(rows, -1)
-                      : null,
-                ),
-                const SizedBox(width: 6),
-                CircleIconButton(
-                  buttonKey: const Key('selection-down'),
-                  tooltip: hasSelection
-                      ? 'Move down'
-                      : 'Tap the box on a row first.',
-                  icon: Icons.arrow_downward,
-                  tapShowsTooltip: !hasSelection,
-                  onPressed: !hasSelection
-                      ? () {}
-                      : canDown
-                      ? () => _nudge(rows, 1)
-                      : null,
-                ),
-                const SizedBox(width: 16),
-                CircleIconButton(
-                  buttonKey: const Key('selection-delete'),
-                  tooltip: hasSelection
-                      ? 'Delete'
-                      : 'Tap the box on a row first.',
-                  icon: Icons.delete_outline,
-                  tapShowsTooltip: !hasSelection,
-                  onPressed: !hasSelection
-                      ? () {}
-                      : () => _deleteSelected(rows),
-                ),
-                const SizedBox(width: 20),
-                CircleIconButton(
-                  buttonKey: const Key('selection-copy'),
-                  tooltip: hasSelection
-                      ? 'Copy'
-                      : 'Tap the box on a row first.',
-                  icon: Icons.copy_outlined,
-                  tapShowsTooltip: !hasSelection,
-                  onPressed: !hasSelection ? () {} : () => _copySelected(rows),
-                ),
-              ],
-            ),
+      color: context.mending.surface,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircleIconButton(
+                buttonKey: const Key('selection-undo'),
+                tooltip: 'Undo',
+                icon: Icons.undo,
+                onPressed: _edits.canUndo ? _undoEdit : null,
+              ),
+              const SizedBox(width: 6),
+              CircleIconButton(
+                buttonKey: const Key('selection-redo'),
+                tooltip: 'Redo',
+                icon: Icons.redo,
+                onPressed: _edits.canRedo ? _redoEdit : null,
+              ),
+              const SizedBox(width: 16),
+              CircleIconButton(
+                buttonKey: const Key('selection-up'),
+                tooltip: hasSelection
+                    ? 'Move up'
+                    : 'Tap the box on a row first.',
+                icon: Icons.arrow_upward,
+                tapShowsTooltip: !hasSelection,
+                onPressed: !hasSelection
+                    ? () {}
+                    : canUp
+                    ? () => _nudge(rows, -1)
+                    : null,
+              ),
+              const SizedBox(width: 6),
+              CircleIconButton(
+                buttonKey: const Key('selection-down'),
+                tooltip: hasSelection
+                    ? 'Move down'
+                    : 'Tap the box on a row first.',
+                icon: Icons.arrow_downward,
+                tapShowsTooltip: !hasSelection,
+                onPressed: !hasSelection
+                    ? () {}
+                    : canDown
+                    ? () => _nudge(rows, 1)
+                    : null,
+              ),
+              const SizedBox(width: 16),
+              CircleIconButton(
+                buttonKey: const Key('selection-delete'),
+                tooltip: hasSelection
+                    ? 'Delete'
+                    : 'Tap the box on a row first.',
+                icon: Icons.delete_outline,
+                tapShowsTooltip: !hasSelection,
+                onPressed: !hasSelection ? () {} : () => _deleteSelected(rows),
+              ),
+              const SizedBox(width: 20),
+              CircleIconButton(
+                buttonKey: const Key('selection-copy'),
+                tooltip: hasSelection ? 'Copy' : 'Tap the box on a row first.',
+                icon: Icons.copy_outlined,
+                tapShowsTooltip: !hasSelection,
+                onPressed: !hasSelection ? () {} : () => _copySelected(rows),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
   }
 
   Widget _dayList(
@@ -474,76 +475,76 @@ class _HistoryDayPageState extends State<HistoryDayPage> {
     bool allSelected,
   ) {
     return ListView(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-        children: [
-          Row(
-            children: [
-              OutlinedButton(
-                key: const Key('history-select-all'),
-                onPressed: rows.isEmpty
-                    ? null
-                    : () => setState(() {
-                        if (allSelected) {
-                          _selected.clear();
-                        } else {
-                          _selected
-                            ..clear()
-                            ..addAll(rows.map((row) => row.id));
-                        }
-                      }),
-                style: stadiumOutline(ink),
-                child: Text(allSelected ? 'Clear' : 'Select all'),
-              ),
-              const Spacer(),
-              OutlinedButton(
-                key: const Key('history-track'),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => TrackFeelingsPage(day: widget.day),
-                    ),
-                  );
-                },
-                style: stadiumOutline(ink),
-                child: const Text('Track'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            child: Text(
-              _daySummary(model, rows),
-              key: const Key('history-day-summary'),
-              style: TextStyle(
-                color: ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+      children: [
+        Row(
+          children: [
+            OutlinedButton(
+              key: const Key('history-select-all'),
+              onPressed: rows.isEmpty
+                  ? null
+                  : () => setState(() {
+                      if (allSelected) {
+                        _selected.clear();
+                      } else {
+                        _selected
+                          ..clear()
+                          ..addAll(rows.map((row) => row.id));
+                      }
+                    }),
+              style: stadiumOutline(ink),
+              child: Text(allSelected ? 'Clear' : 'Select all'),
+            ),
+            const Spacer(),
+            OutlinedButton(
+              key: const Key('history-track'),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TrackFeelingsPage(day: widget.day),
+                  ),
+                );
+              },
+              style: stadiumOutline(ink),
+              child: const Text('Track'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          child: Text(
+            _daySummary(model, rows),
+            key: const Key('history-day-summary'),
+            style: TextStyle(
+              color: ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          if (rows.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-              child: Text(
-                'No exercises this day.',
-                style: TextStyle(color: ink, fontSize: 16),
-              ),
-            )
-          else
-            for (final group in _exerciseGroups(rows)) ...[
-              _ExerciseGroupTile(
-                rows: group,
-                open: _open.contains(group.first.movementId),
-                checked: group.every((row) => _selected.contains(row.id)),
-                onChecked: () => _toggleGroup(group),
-                onToggle: () => _toggleOpen(group.first.movementId),
-                onChangeSet: _changeSet,
-                onOpen: (row) => showHistoryEditor(context, row),
-              ),
-              const SizedBox(height: 8),
-            ],
-        ],
+        ),
+        if (rows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+            child: Text(
+              'No exercises this day.',
+              style: TextStyle(color: ink, fontSize: 16),
+            ),
+          )
+        else
+          for (final group in _exerciseGroups(rows)) ...[
+            _ExerciseGroupTile(
+              rows: group,
+              open: _open.contains(group.first.movementId),
+              checked: group.every((row) => _selected.contains(row.id)),
+              onChecked: () => _toggleGroup(group),
+              onToggle: () => _toggleOpen(group.first.movementId),
+              onChangeSet: _changeSet,
+              onOpen: (row) => showHistoryEditor(context, row),
+            ),
+            const SizedBox(height: 8),
+          ],
+      ],
     );
   }
 }
@@ -582,7 +583,7 @@ class _ExerciseGroupTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: ink.withValues(alpha: 0.35)),
+        side: BorderSide(color: ink.withValues(alpha: paletteAlpha35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -610,7 +611,9 @@ class _ExerciseGroupTile extends StatelessWidget {
                     ),
                     Text(
                       setsRepsLabel(counts, seconds: timed),
-                      style: TextStyle(color: ink.withValues(alpha: 0.72)),
+                      style: TextStyle(
+                        color: ink.withValues(alpha: paletteAlpha72),
+                      ),
                     ),
                   ],
                 ),
@@ -620,7 +623,9 @@ class _ExerciseGroupTile extends StatelessWidget {
                 tooltip: open ? 'Hide sets' : 'Show sets',
                 onPressed: onToggle,
                 style: IconButton.styleFrom(
-                  side: BorderSide(color: ink.withValues(alpha: 0.45)),
+                  side: BorderSide(
+                    color: ink.withValues(alpha: paletteAlpha45),
+                  ),
                   shape: const CircleBorder(),
                 ),
                 icon: Icon(open ? Icons.expand_less : Icons.expand_more),
@@ -723,7 +728,7 @@ class _SetLine extends StatelessWidget {
             tooltip: 'Less',
             onPressed: () => onChange(-1),
             style: IconButton.styleFrom(
-              side: BorderSide(color: ink.withValues(alpha: 0.45)),
+              side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
               shape: const CircleBorder(),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -746,7 +751,7 @@ class _SetLine extends StatelessWidget {
             tooltip: 'More',
             onPressed: () => onChange(1),
             style: IconButton.styleFrom(
-              side: BorderSide(color: ink.withValues(alpha: 0.45)),
+              side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
               shape: const CircleBorder(),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),

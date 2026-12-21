@@ -172,7 +172,9 @@ class _ReviewCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: context.mending.ink.withValues(alpha: 0.12)),
+        side: BorderSide(
+          color: context.mending.ink.withValues(alpha: paletteAlpha12),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),

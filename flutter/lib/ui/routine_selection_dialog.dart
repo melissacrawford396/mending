@@ -233,7 +233,7 @@ class _SelectionEditDialogState extends State<_SelectionEditDialog> {
                             BorderSide(
                               color: _applySide && _side == choice
                                   ? context.mending.blue
-                                  : ink.withValues(alpha: 0.45),
+                                  : ink.withValues(alpha: paletteAlpha45),
                               width: _applySide && _side == choice ? 4 : 1,
                             ),
                           ),
@@ -270,7 +270,7 @@ class _SelectionEditDialogState extends State<_SelectionEditDialog> {
                     onPressed: _apply,
                     style: FilledButton.styleFrom(
                       backgroundColor: context.mending.blue,
-                      foregroundColor: Colors.white,
+                      foregroundColor: paletteWhite,
                       shape: const StadiumBorder(),
                       minimumSize: const Size(0, 40),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -298,4 +298,3 @@ String _minutesAndSeconds(int seconds) {
   final rest = seconds % 60;
   return '$minutes m, $rest s';
 }
-

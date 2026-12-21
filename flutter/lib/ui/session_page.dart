@@ -879,7 +879,9 @@ class _SessionPageState extends State<SessionPage>
         duration: const Duration(milliseconds: 180),
         builder: (context, t, child) {
           return ColoredBox(
-            color: Colors.black.withValues(alpha: 0.5 * t),
+            color: paletteSkipWash.withValues(
+              alpha: paletteSkipWashMaxAlpha * t,
+            ),
             child: GestureDetector(
               key: const Key('session-visual-cover'),
               behavior: HitTestBehavior.opaque,
@@ -1130,7 +1132,9 @@ class _SessionPageState extends State<SessionPage>
                   value: progress.clamp(0.0, 1.0),
                   strokeWidth: stroke,
                   color: context.mending.blue,
-                  backgroundColor: context.mending.blue.withValues(alpha: 0.15),
+                  backgroundColor: context.mending.blue.withValues(
+                    alpha: paletteAlpha15,
+                  ),
                 ),
                 Padding(
                   padding: EdgeInsets.all(inner),
@@ -1456,7 +1460,7 @@ class _StepMark extends StatelessWidget {
       final color = switch (place) {
         _Mark.done => ink,
         _Mark.current => context.mending.blue,
-        _Mark.ahead => const Color(0xFFB0B6C2),
+        _Mark.ahead => paletteAhead,
       };
       return SizedBox(
         width: edge,
@@ -1473,13 +1477,13 @@ class _StepMark extends StatelessWidget {
     final picture = switch (place) {
       _Mark.done => ColorFiltered(
         colorFilter: ColorFilter.mode(
-          context.mending.isDark ? ink : Colors.black,
+          context.mending.isDark ? ink : paletteBlack,
           BlendMode.srcIn,
         ),
         child: icon,
       ),
       _Mark.ahead => ColorFiltered(
-        colorFilter: const ColorFilter.mode(Color(0xFFB0B6C2), BlendMode.srcIn),
+        colorFilter: const ColorFilter.mode(paletteAhead, BlendMode.srcIn),
         child: icon,
       ),
       _Mark.current => icon,
@@ -1509,7 +1513,7 @@ class _RestMark extends StatelessWidget {
       key: const Key('session-rest-mark'),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: const Color(0xFFE7ECF5),
+        color: paletteClipGround,
         borderRadius: BorderRadius.circular(16),
       ),
       foregroundDecoration: BoxDecoration(
@@ -1723,7 +1727,7 @@ class _EndExerciseDialog extends StatelessWidget {
               key: const Key('session-discard'),
               onPressed: () => Navigator.of(context).pop(_Leave.end),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFFC43B3B),
+                foregroundColor: paletteDiscard,
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
               icon: const Icon(Icons.delete_outline_rounded),
@@ -1773,7 +1777,9 @@ class _RoundIcon extends StatelessWidget {
       onPressed: onPressed,
       style: IconButton.styleFrom(
         foregroundColor: context.mending.ink,
-        side: BorderSide(color: context.mending.ink.withValues(alpha: 0.45)),
+        side: BorderSide(
+          color: context.mending.ink.withValues(alpha: paletteAlpha45),
+        ),
         shape: const CircleBorder(),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: EdgeInsets.zero,
@@ -1828,8 +1834,8 @@ class _EdgeChecks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = context.mending.isDark
-        ? const Color(0xFF8EE0B0)
-        : const Color(0xFF1B7A45);
+        ? paletteDoneCheckDark
+        : paletteDoneCheck;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;

@@ -195,7 +195,9 @@ class _PickExercisePageState extends State<PickExercisePage> {
                   decoration: BoxDecoration(
                     color: context.mending.paper,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: ink.withValues(alpha: 0.35)),
+                    border: Border.all(
+                      color: ink.withValues(alpha: paletteAlpha35),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -441,7 +443,7 @@ class _AddCustomExerciseButton extends StatelessWidget {
                     child: Icon(
                       Icons.add,
                       size: disc * 0.55,
-                      color: context.mending.isDark ? mendingInk : Colors.white,
+                      color: context.mending.isDark ? mendingInk : paletteWhite,
                     ),
                   ),
                 ),
@@ -484,7 +486,7 @@ class _ExerciseCard extends StatelessWidget {
         side: BorderSide(
           color: checked
               ? context.mending.blue
-              : context.mending.ink.withValues(alpha: 0.35),
+              : context.mending.ink.withValues(alpha: paletteAlpha35),
           width: checked ? 2 : 1,
         ),
       ),

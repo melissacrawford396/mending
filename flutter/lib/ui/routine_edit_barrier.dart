@@ -108,7 +108,6 @@ class _RenderEditBarrier extends RenderBox {
       path.addRRect(RRect.fromRectAndRadius(rect.shift(offset), _cardRadius));
     }
     path.fillType = PathFillType.evenOdd;
-    context.canvas.drawPath(path, Paint()..color = const Color(0x42000000));
+    context.canvas.drawPath(path, Paint()..color = paletteBarrier);
   }
 }
-

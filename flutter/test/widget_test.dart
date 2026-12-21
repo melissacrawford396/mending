@@ -607,7 +607,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('set-ready')), findsOneWidget);
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
-    expect(scaffold.backgroundColor, const Color(0xFFA8E6C3));
+    expect(scaffold.backgroundColor, paletteHoldLightBackground);
 
     Color? doneColor() {
       final button = tester.widget<FilledButton>(
@@ -625,7 +625,7 @@ void main() {
     expect(buzzes, 1);
     expect(
       tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
-      const Color(0xFFA8E6C3),
+      paletteHoldLightBackground,
     );
   });
 
@@ -2629,10 +2629,10 @@ void main() {
     expect(madeRoutines(model).single.slots.last.side, SlotSide.left);
     expect(find.text('L'), findsOneWidget);
     final side = tester.widget<Text>(find.text('L'));
-    expect(side.style?.color, Colors.white);
+    expect(side.style?.color, paletteWhite);
     expect(side.style?.fontSize, 16);
     final badge = find.byKey(const Key('side-badge-L'));
-    expect(tester.widget<ColoredBox>(badge).color, const Color(0xFF163A7A));
+    expect(tester.widget<ColoredBox>(badge).color, palettePickRing);
     final box = tester.getSize(badge);
     expect(box.width, box.height);
 
@@ -2752,7 +2752,7 @@ void main() {
                   .decoration!
               as BoxDecoration;
       final border = decoration.border! as Border;
-      expect(border.top.color, const Color(0xFF163A7A));
+      expect(border.top.color, palettePickRing);
     }
 
     expect(madeRoutines(model).single.sets, 2);
@@ -2781,7 +2781,7 @@ void main() {
                 )
                 .decoration!
             as BoxDecoration;
-    expect(checked.color, const Color(0xFF2F6FED).withValues(alpha: 0.45));
+    expect(checked.color, paletteBlue.withValues(alpha: paletteAlpha45));
 
     await tester.tap(find.byKey(const Key('routine-play')));
     await tester.pump();
@@ -2914,7 +2914,7 @@ void main() {
                 )
                 .decoration!
             as BoxDecoration;
-    expect(checked.color, const Color(0xFF2F6FED).withValues(alpha: 0.45));
+    expect(checked.color, paletteBlue.withValues(alpha: paletteAlpha45));
     final other =
         tester
                 .widget<AnimatedContainer>(
@@ -3668,8 +3668,8 @@ void main() {
     );
     final setsFill = Color.lerp(
       mendingPaper,
-      Color.lerp(mendingBlue, Colors.grey, 0.55)!,
-      0.38,
+      Color.lerp(mendingBlue, paletteGrey, paletteMutedBlueMix)!,
+      paletteSetsFillMix,
     );
     expect(
       tester
@@ -3734,11 +3734,11 @@ void main() {
       find.byKey(const Key('slot-sets-circle-0')),
     );
     final badgeDecoration = badgeCircle.decoration as BoxDecoration;
-    expect(badgeDecoration.color, Colors.white);
+    expect(badgeDecoration.color, paletteWhite);
     expect(badgeDecoration.shape, BoxShape.circle);
     expect(
       badgeDecoration.border!.top.color,
-      mendingInk.withValues(alpha: 0.45),
+      mendingInk.withValues(alpha: paletteAlpha45),
     );
   });
 
@@ -3816,7 +3816,7 @@ void main() {
         return tester.widget<ColorFiltered>(filters).colorFilter;
       }
 
-      const aheadGrey = ColorFilter.mode(Color(0xFFB0B6C2), BlendMode.srcIn);
+      const aheadGrey = ColorFilter.mode(paletteAhead, BlendMode.srcIn);
 
       expect(setMark(a, 1), findsOneWidget);
       expect(setMark(b, 1), findsOneWidget);

@@ -16,7 +16,7 @@ Color? movementMarkColor(
 }) {
   final dark = context.mending.isDark;
   if (hidden || passed) {
-    return dark ? const Color(0xFF3A3E46) : const Color(0xFFE6E8EE);
+    return dark ? palettePassedRowDark : palettePassedRow;
   }
   return null;
 }
@@ -58,7 +58,7 @@ class MovementTile extends StatelessWidget {
     final muted = passed || hidden;
     final area = effectiveArea(movement, exercise);
     final ink = muted
-        ? context.mending.ink.withValues(alpha: 0.45)
+        ? context.mending.ink.withValues(alpha: paletteAlpha45)
         : context.mending.ink;
     final starIcon = Icon(
       starred ? Icons.star_rounded : Icons.star_border_rounded,
@@ -76,7 +76,7 @@ class MovementTile extends StatelessWidget {
       ),
       subtitle: Text(
         area.label,
-        style: TextStyle(color: ink.withValues(alpha: 0.72)),
+        style: TextStyle(color: ink.withValues(alpha: paletteAlpha72)),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
