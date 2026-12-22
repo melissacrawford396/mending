@@ -72,6 +72,9 @@ class AppModel extends ChangeNotifier {
   var reminders = ReminderSettings.standard;
   var reminderPrompted = false;
 
+  /// `snooze` or `open` from an expanded MiMi alert. Empty when none is waiting.
+  String? reminderLaunch;
+
   /// Set after a guided session, once its celebration closes, so the starred
   /// list can show the movement moving to Waiting. Cleared by
   /// [clearJustCompleted].
@@ -309,6 +312,7 @@ class AppModel extends ChangeNotifier {
       await store.saveProfiles(profiles: profiles, activeProfileId: id);
     }
     await _saveSettings(signedIn: true);
+    await refreshReminders();
   }
 
   Profile get activeProfile {
@@ -330,6 +334,7 @@ class AppModel extends ChangeNotifier {
     activeProfileId = id;
     await store.saveProfiles(profiles: profiles, activeProfileId: id);
     notifyListeners();
+    await refreshReminders();
   }
 
   /// Adds a person, starts them on the chosen routines, and opens that profile.
@@ -354,6 +359,7 @@ class AppModel extends ChangeNotifier {
     }
     await store.saveProfiles(profiles: profiles, activeProfileId: profile.id);
     notifyListeners();
+    await refreshReminders();
   }
 
   Future<void> agreeToLiability() async {
@@ -379,15 +385,55 @@ class AppModel extends ChangeNotifier {
   }
 
   /// Replaces the phone's upcoming reminder notifications.
-  Future<void> refreshReminders() {
-    return replaceReminders(
+  Future<void> refreshReminders() async {
+    await _dropStaleSnooze();
+    await replaceReminders(
       upcomingReminders(
         settings: reminders,
         completions: completions,
+        user: activeProfileId,
         now: now(),
       ),
       reminders.message,
     );
+  }
+
+  /// Saves one extra alert later today, then arms it.
+  Future<void> setReminderSnooze(DateTime at) async {
+    reminders = reminders.copyWith(snoozeAt: at);
+    await _saveSettings();
+    await refreshReminders();
+  }
+
+  /// Reads Snooze or Open from the alert that opened the app.
+  Future<void> readReminderLaunch() async {
+    final action = await takeReminderAction();
+    if (action == reminderLaunchSnooze || action == reminderLaunchOpen) {
+      setReminderLaunch(action);
+    }
+  }
+
+  void setReminderLaunch(String? action) {
+    reminderLaunch = action;
+    notifyListeners();
+  }
+
+  void clearReminderLaunch() {
+    if (reminderLaunch == null) return;
+    reminderLaunch = null;
+    notifyListeners();
+  }
+
+  Future<void> _dropStaleSnooze() async {
+    final kept = keptSnooze(
+      snoozeAt: reminders.snoozeAt,
+      completions: completions,
+      user: activeProfileId,
+      now: now(),
+    );
+    if (kept == reminders.snoozeAt) return;
+    reminders = reminders.copyWith(snoozeAt: kept);
+    await _saveSettings();
   }
 
   Future<bool> remindersAllowed() => reminderNotificationsAllowed();
@@ -575,6 +621,7 @@ class AppModel extends ChangeNotifier {
     await store.appendCompletion(row);
     completions = [...completions, row];
     notifyListeners();
+    await _dropStaleSnooze();
     await refreshReminders();
   }
 
@@ -719,6 +766,7 @@ class AppModel extends ChangeNotifier {
     this.deleted = nextDeleted;
     this.reviews = nextReviews;
     notifyListeners();
+    await _dropStaleSnooze();
     await refreshReminders();
   }
 

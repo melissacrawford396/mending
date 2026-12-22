@@ -7,13 +7,17 @@ import 'package:path_provider/path_provider.dart';
 import 'data/catalog_source.dart';
 import 'data/custom_catalog.dart';
 import 'data/store.dart';
+import 'domain/reminders.dart';
 import 'domain/text_size.dart';
 import 'state/app_model.dart';
 import 'state/mending_scope.dart';
 import 'ui/disclaimer_page.dart';
 import 'ui/home_page.dart';
 import 'ui/login_page.dart';
+import 'ui/snooze_page.dart';
 import 'ui/theme.dart';
+
+final mendingNavigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +54,7 @@ class MendingApp extends StatelessWidget {
         listenable: model,
         builder: (context, _) {
           return MaterialApp(
+            navigatorKey: mendingNavigatorKey,
             title: 'Mending',
             debugShowCheckedModeBanner: false,
             theme: mendingTheme(
@@ -100,6 +105,9 @@ class _ReminderRefreshState extends State<_ReminderRefresh>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.model.readReminderLaunch();
+    });
   }
 
   @override
@@ -112,11 +120,31 @@ class _ReminderRefreshState extends State<_ReminderRefresh>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       widget.model.refreshReminders();
+      widget.model.readReminderLaunch();
     }
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    final model = widget.model;
+    if (model.liabilityAgreed &&
+        model.signedIn &&
+        model.reminderLaunch == reminderLaunchSnooze) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (model.reminderLaunch != reminderLaunchSnooze) return;
+        model.clearReminderLaunch();
+        mendingNavigatorKey.currentState?.push(
+          MaterialPageRoute<void>(builder: (_) => const SnoozePage()),
+        );
+      });
+    }
+    if (model.reminderLaunch == reminderLaunchOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        mendingNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+      });
+    }
+    return widget.child;
+  }
 }
 
 /// Slides past the end, then stops. The slack is a tenth of the screen.

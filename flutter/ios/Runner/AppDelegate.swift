@@ -10,6 +10,7 @@ import UserNotifications
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     UNUserNotificationCenter.current().delegate = self
+    registerReminderCategory()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -26,6 +27,25 @@ import UserNotifications
     super.userNotificationCenter(
       center,
       willPresent: notification,
+      withCompletionHandler: completionHandler
+    )
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if response.notification.request.identifier.hasPrefix("reminder-") {
+      if response.actionIdentifier == reminderSnoozeAction {
+        pendingReminderAction = reminderSnoozeAction
+      } else if response.actionIdentifier == reminderOpenAction {
+        pendingReminderAction = reminderOpenAction
+      }
+    }
+    super.userNotificationCenter(
+      center,
+      didReceive: response,
       withCompletionHandler: completionHandler
     )
   }
@@ -57,6 +77,12 @@ import UserNotifications
       }
       if call.method == "schedule" {
         scheduleReminders(call: call, result: result)
+        return
+      }
+      if call.method == "takeAction" {
+        let action = pendingReminderAction
+        pendingReminderAction = nil
+        result(action)
         return
       }
       result(FlutterMethodNotImplemented)
@@ -126,6 +152,31 @@ private func scheduleHoldAlert(call: FlutterMethodCall, result: @escaping Flutte
   }
 }
 
+private let reminderCategoryId = "mending-reminder"
+private let reminderSnoozeAction = "snooze"
+private let reminderOpenAction = "open"
+private var pendingReminderAction: String?
+
+private func registerReminderCategory() {
+  let snooze = UNNotificationAction(
+    identifier: reminderSnoozeAction,
+    title: "Snooze",
+    options: [.foreground]
+  )
+  let open = UNNotificationAction(
+    identifier: reminderOpenAction,
+    title: "Open",
+    options: [.foreground]
+  )
+  let category = UNNotificationCategory(
+    identifier: reminderCategoryId,
+    actions: [snooze, open],
+    intentIdentifiers: [],
+    options: []
+  )
+  UNUserNotificationCenter.current().setNotificationCategories([category])
+}
+
 private func reminderPermission(result: @escaping FlutterResult) {
   UNUserNotificationCenter.current().getNotificationSettings { settings in
     let allowed = settings.authorizationStatus == .authorized
@@ -169,6 +220,7 @@ private func scheduleReminders(call: FlutterMethodCall, result: @escaping Flutte
       let content = UNMutableNotificationContent()
       content.title = message
       content.sound = .default
+      content.categoryIdentifier = reminderCategoryId
       let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
       let request = UNNotificationRequest(
         identifier: "reminder-\(id)",

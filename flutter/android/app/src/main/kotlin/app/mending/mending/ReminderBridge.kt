@@ -28,16 +28,31 @@ private const val reminderMessageKey = "message"
 private const val defaultReminderMessage = "Train your MiMi?"
 private const val reminderRequestBase = 8200
 private const val reminderPermissionRequest = 4818
+internal const val extraReminderAction = "reminderAction"
+internal const val reminderActionSnooze = "snooze"
+internal const val reminderActionOpen = "open"
+private const val reminderSnoozeRequest = 8197
+private const val reminderOpenRequest = 8198
+private const val reminderContentRequest = 8199
 
 /// Schedules "Train your MiMi?" and puts it back after a reboot.
 object ReminderBridge {
     private var activity: Activity? = null
     private var pendingPermission: MethodChannel.Result? = null
+    private var pendingAction: String? = null
 
     fun attach(activity: Activity, messenger: BinaryMessenger) {
         this.activity = activity
+        rememberAction(activity.intent)
         MethodChannel(messenger, reminderChannelName).setMethodCallHandler { call, result ->
             handle(call, result)
+        }
+    }
+
+    fun rememberAction(intent: Intent?) {
+        val action = intent?.getStringExtra(extraReminderAction) ?: return
+        if (action == reminderActionSnooze || action == reminderActionOpen) {
+            pendingAction = action
         }
     }
 
@@ -82,6 +97,11 @@ object ReminderBridge {
                         call.argument<String>("message").messageOrDefault(),
                     )
                     result.success(null)
+                }
+                "takeAction" -> {
+                    val action = pendingAction
+                    pendingAction = null
+                    result.success(action)
                 }
                 else -> result.notImplemented()
             }
@@ -212,11 +232,12 @@ class ReminderReceiver : BroadcastReceiver() {
                 ),
             )
         }
+        val message = intent.getStringExtra("message").messageOrDefault()
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val content = launch?.let {
             PendingIntent.getActivity(
                 context,
-                reminderRequestBase,
+                reminderContentRequest,
                 it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -229,12 +250,40 @@ class ReminderReceiver : BroadcastReceiver() {
         }
         builder
             .setSmallIcon(R.drawable.ic_stat_timer)
-            .setContentTitle(intent.getStringExtra("message").messageOrDefault())
+            .setContentTitle(message)
+            .setStyle(Notification.BigTextStyle().bigText(message))
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)
         if (content != null) builder.setContentIntent(content)
+        builder.addAction(reminderAction(context, reminderActionSnooze, "Snooze", reminderSnoozeRequest))
+        builder.addAction(reminderAction(context, reminderActionOpen, "Open", reminderOpenRequest))
         val id = intent.getStringExtra("reminderId")?.hashCode() ?: (reminderRequestBase + 1)
         manager.notify(if (id == 0) reminderRequestBase + 1 else id, builder.build())
+    }
+}
+
+private fun reminderAction(
+    context: Context,
+    action: String,
+    title: String,
+    request: Int,
+): Notification.Action {
+    val launch = Intent(context, MainActivity::class.java).apply {
+        this.action = "app.mending.reminder.$action"
+        putExtra(extraReminderAction, action)
+        addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    }
+    val pending = PendingIntent.getActivity(
+        context,
+        request,
+        launch,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    return if (Build.VERSION.SDK_INT >= 23) {
+        Notification.Action.Builder(null as android.graphics.drawable.Icon?, title, pending).build()
+    } else {
+        @Suppress("DEPRECATION")
+        Notification.Action.Builder(R.drawable.ic_stat_timer, title, pending).build()
     }
 }
 

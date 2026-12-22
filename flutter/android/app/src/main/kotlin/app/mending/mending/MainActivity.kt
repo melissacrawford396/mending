@@ -16,11 +16,13 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showOverLockScreenIfNeeded(intent)
+        ReminderBridge.rememberAction(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         showOverLockScreenIfNeeded(intent)
+        ReminderBridge.rememberAction(intent)
     }
 
     override fun onResume() {
