@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../../domain/alert_mode.dart';
 import '../../../domain/effective.dart';
 import '../../../domain/exercise_timer.dart';
 import '../../../domain/hold_look.dart';
@@ -102,6 +103,7 @@ class _SessionPageState extends State<SessionPage>
   var _askingIdle = false;
   var _leaveOpen = false;
   var _lifecycle = AppLifecycleState.resumed;
+  AlertMode? _alertMode;
   late final AnimationController _skipX;
   late AppModel _devices;
 
@@ -111,6 +113,9 @@ class _SessionPageState extends State<SessionPage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _devices = MendingScope.of(context);
+    final mode = _devices.alert;
+    if (_alertMode != null && _alertMode != mode) unawaited(_armAlert());
+    _alertMode = mode;
   }
 
   SessionStepConfig get _stepConfig =>
@@ -163,11 +168,6 @@ class _SessionPageState extends State<SessionPage>
     _lifecycle = state;
     if (state == AppLifecycleState.resumed) {
       unawaited(_onForeground());
-      return;
-    }
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      unawaited(_armAlert());
     }
   }
 
@@ -195,6 +195,7 @@ class _SessionPageState extends State<SessionPage>
         if (denied && mounted) model.setExerciseTimer(false);
       }),
     );
+    unawaited(_armAlert());
   }
 
   DateTime _now() => MendingScope.of(context).now();
@@ -250,7 +251,6 @@ class _SessionPageState extends State<SessionPage>
 
   Future<void> _onNext() async {
     if (_finishing || _skipping || _steps.isEmpty) return;
-    unawaited(_devices.clearHoldAlert());
     _pause(_index);
     final step = _step;
     final last = _index >= _steps.length - 1;
@@ -270,7 +270,6 @@ class _SessionPageState extends State<SessionPage>
 
   void _onPrevious() {
     if (_finishing || _skipping || _index == 0) return;
-    unawaited(_devices.clearHoldAlert());
     _pause(_index);
     setState(() {
       _visualLarge = false;
@@ -409,34 +408,35 @@ class _SessionPageState extends State<SessionPage>
     if (!finished || step.buzzed) return;
     if (_lifecycle != AppLifecycleState.resumed) return;
     step.buzzed = true;
+    unawaited(_devices.clearHoldAlert());
     final alert = MendingScope.of(context);
     if (!alert.alert.buzzes) return;
     unawaited(_devices.buzz());
     if (alert.alert.playsSound) unawaited(_devices.playSound(alert.alertSound));
-    unawaited(_devices.clearHoldAlert());
   }
 
   Future<void> _armAlert() async {
     if (!mounted) return;
     final step = _step;
     final model = MendingScope.of(context);
-    if (!model.alert.buzzes ||
-        step.isRest ||
+    if (step.isRest ||
         !step.timed ||
         step.runningSince == null ||
         step.buzzed) {
       _alertArmed = false;
+      unawaited(_devices.clearHoldAlert());
       return;
     }
     final left = Duration(seconds: step.target) - _elapsedOf(step);
     if (left <= Duration.zero) {
       _alertArmed = false;
+      unawaited(_devices.clearHoldAlert());
       return;
     }
     final armed = await _devices.armHoldAlert(
       endsAt: _now().add(left),
       name: _workName(step),
-      vibrate: true,
+      vibrate: model.alert.buzzes,
       sound: model.alert.playsSound,
       soundUri: model.alertSound,
     );
@@ -445,15 +445,18 @@ class _SessionPageState extends State<SessionPage>
   }
 
   Future<void> _onForeground() async {
-    await _devices.clearHoldAlert();
     if (!mounted) return;
     final step = _step;
     final finished =
         !step.isRest &&
         step.timed &&
         _elapsedOf(step) >= Duration(seconds: step.target);
-    if (finished && !step.buzzed && _alertArmed) step.buzzed = true;
-    _alertArmed = false;
+    if (finished && !step.buzzed && _alertArmed) {
+      step.buzzed = true;
+      _alertArmed = false;
+    } else if (!finished) {
+      unawaited(_armAlert());
+    }
     _watchIdle();
   }
 

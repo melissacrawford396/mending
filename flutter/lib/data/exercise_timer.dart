@@ -109,7 +109,7 @@ Future<void> applyExerciseTimerSurfaces({
   }
 }
 
-/// Asks the phone to chime and vibrate at [endsAt], even if Mending is away.
+/// Asks the phone to alert at [endsAt], even if Mending is not fully open.
 ///
 /// Returns false when the phone will not deliver it, so the app can buzz
 /// again when it comes back.

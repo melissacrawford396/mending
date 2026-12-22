@@ -9,7 +9,25 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if notification.request.identifier == "hold-done",
+       UIApplication.shared.applicationState == .active {
+      completionHandler([])
+      return
+    }
+    super.userNotificationCenter(
+      center,
+      willPresent: notification,
+      withCompletionHandler: completionHandler
+    )
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -92,10 +110,13 @@ private func scheduleHoldAlert(call: FlutterMethodCall, result: @escaping Flutte
       return
     }
     let content = UNMutableNotificationContent()
-    content.title = name
-    content.body = "Done"
+    content.title = "Exercise complete"
+    content.body = name
     if sound {
       content.sound = .default
+    }
+    if #available(iOS 15.0, *) {
+      content.interruptionLevel = .timeSensitive
     }
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
     let request = UNNotificationRequest(identifier: "hold-done", content: content, trigger: trigger)
