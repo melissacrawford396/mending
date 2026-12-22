@@ -406,8 +406,8 @@ void main() {
     expect(find.byKey(const Key('history-expand-toe-flex')), findsOneWidget);
     await tester.tap(find.byKey(const Key('history-expand-toe-flex')));
     await tester.pump();
-    expect(find.text('l'), findsOneWidget);
-    expect(find.text('r'), findsOneWidget);
+    expect(find.text('L'), findsOneWidget);
+    expect(find.text('R'), findsOneWidget);
     expect(find.text('08:00'), findsOneWidget);
     expect(find.text('09:00'), findsOneWidget);
     expect(find.text('10:00'), findsOneWidget);
