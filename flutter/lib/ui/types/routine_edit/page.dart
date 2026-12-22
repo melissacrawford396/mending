@@ -14,6 +14,7 @@ import '../../../domain/weight_unit.dart';
 import '../../../state/mending_scope.dart';
 import '../../confirm_delete.dart';
 import '../../outline_controls.dart';
+import '../../exercise_length_controls.dart';
 import '../../body_area_icon.dart';
 import '../../celebration_page.dart';
 import '../../collapsing_title_bar.dart';

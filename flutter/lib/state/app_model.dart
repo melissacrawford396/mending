@@ -10,7 +10,6 @@ import '../domain/alert_mode.dart';
 import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
-import '../domain/media_kind.dart';
 import '../domain/effective.dart';
 import '../domain/exercise_timer.dart';
 import '../domain/exercise_bundle.dart';
@@ -178,17 +177,17 @@ class AppModel extends ChangeNotifier {
     return bundled.find(id) == null && catalog.find(id) != null;
   }
 
-  /// Saves [movement] on this device and stars it. A photo or video at
-  /// [mediaPath] is copied into app storage.
+  /// Saves [movement] on this device and stars it. A thumbnail or video is
+  /// copied into app storage.
   Future<void> addExercise(
     MovementType movement, {
-    String? mediaPath,
-    MediaKind? mediaKind,
+    String? thumbnailPath,
+    String? videoPath,
   }) async {
     await customCatalog.save(
       movement,
-      mediaPath: mediaPath,
-      mediaKind: mediaKind,
+      thumbnailPath: thumbnailPath,
+      videoPath: videoPath,
     );
     await _reloadCatalog();
     await setStarred(movement, true);

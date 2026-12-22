@@ -91,11 +91,7 @@ void main() {
     await photo.writeAsBytes(_png);
     final directory = Directory('${root.path}/store');
     final store = FileCustomCatalogStore(directory);
-    await store.save(
-      _hinge(),
-      mediaPath: photo.path,
-      mediaKind: MediaKind.image,
-    );
+    await store.save(_hinge(), thumbnailPath: photo.path);
 
     final loaded = await FileCustomCatalogStore(directory).load();
     expect(loaded.movements.single.name, 'Hip hinge');
@@ -126,6 +122,57 @@ void main() {
     expect(archive.findFile('media/hip-hinge.png')!.content, _png);
   });
 
+  test('an old one-file catalog row still loads', () async {
+    final root = await Directory.systemTemp.createTemp('mending-old-visual');
+    addTearDown(() => root.delete(recursive: true));
+    final directory = Directory('${root.path}/store');
+    await Directory('${directory.path}/media').create(recursive: true);
+    await File('${directory.path}/media/hip-hinge.png').writeAsBytes(_png);
+    await File('${directory.path}/catalog.json').writeAsString(
+      jsonEncode({
+        'schemaVersion': 1,
+        'movements': [_hinge().toJson()],
+        'visuals': [
+          {'movementId': 'hip-hinge', 'file': 'hip-hinge.png', 'kind': 'image'},
+        ],
+      }),
+    );
+
+    final loaded = await FileCustomCatalogStore(directory).load();
+    expect(loaded.visuals.single.localThumbnail, endsWith('hip-hinge.png'));
+    expect(loaded.visuals.single.localRepresentation, isNull);
+  });
+
+  test('a thumbnail and a video both reload and export', () async {
+    final root = await Directory.systemTemp.createTemp('mending-both');
+    addTearDown(() => root.delete(recursive: true));
+    final photo = File('${root.path}/shot.png');
+    final clip = File('${root.path}/clip.mp4');
+    await photo.writeAsBytes(_png);
+    await clip.writeAsBytes(const [0, 1, 2, 3]);
+    final store = FileCustomCatalogStore(Directory('${root.path}/store'));
+    await store.save(_hinge(), thumbnailPath: photo.path, videoPath: clip.path);
+
+    final loaded = await store.load();
+    expect(loaded.visuals.single.localThumbnail, endsWith('hip-hinge.png'));
+    expect(
+      loaded.visuals.single.localRepresentation,
+      endsWith('hip-hinge.mp4'),
+    );
+    expect(
+      await File(loaded.visuals.single.localThumbnail!).readAsBytes(),
+      _png,
+    );
+    expect(
+      await File(loaded.visuals.single.localRepresentation!).readAsBytes(),
+      [0, 1, 2, 3],
+    );
+
+    final media = await store.exportMedia();
+    expect(media, hasLength(2));
+    expect(media.map((item) => item.kind), ['image', 'video']);
+  });
+
   test(
     'trash keeps an exercise and its photo until restore or 7 days',
     () async {
@@ -134,11 +181,7 @@ void main() {
       final photo = File('${root.path}/shot.png');
       await photo.writeAsBytes(_png);
       final store = FileCustomCatalogStore(Directory('${root.path}/store'));
-      await store.save(
-        _hinge(),
-        mediaPath: photo.path,
-        mediaKind: MediaKind.image,
-      );
+      await store.save(_hinge(), thumbnailPath: photo.path);
       final thumb = (await store.load()).visuals.single.localThumbnail!;
       final row = MyExercise.from(_hinge(), starred: true);
       await store.moveToTrash(_hinge(), row, DateTime(2026, 11, 1));
@@ -228,11 +271,7 @@ void main() {
       '${(await Directory.systemTemp.createTemp('mending-photo')).path}/shot.png',
     );
     await photo.writeAsBytes(_png);
-    await model.addExercise(
-      _hinge(),
-      mediaPath: photo.path,
-      mediaKind: MediaKind.image,
-    );
+    await model.addExercise(_hinge(), thumbnailPath: photo.path);
     expect(model.catalog.byId('hip-hinge').area, BodyArea.hips);
     expect(model.findExercise('hip-hinge')!.starred, isTrue);
     expect(model.catalog.visualFor('hip-hinge').localThumbnail, photo.path);
@@ -298,13 +337,20 @@ void main() {
       find.byKey(const Key('add-exercise-description')),
       'Hinge at the hips.',
     );
-    await tester.tap(find.byKey(const Key('new-sets-add')));
-    await tester.pump();
+    expect(find.text('Frequency'), findsNothing);
+    expect(find.text('Rest'), findsNothing);
+    expect(find.text('Sets'), findsNothing);
+    expect(find.text('Thumbnail'), findsOneWidget);
+    expect(find.text('Video'), findsOneWidget);
+    expect(find.text('Type'), findsOneWidget);
+    expect(find.text('Duration'), findsOneWidget);
     await tester.tap(find.byKey(const Key('save-exercise')));
     await tester.pumpAndSettle();
 
     final added = model.catalog.byId('hip-hinge');
-    expect(added.defaultSets, 2);
+    expect(added.defaultSets, 1);
+    expect(added.timed, isTrue);
+    expect(added.defaultReps, 30);
     expect(added.area, BodyArea.feet);
     expect(added.description, 'Hinge at the hips.');
     expect(model.findExercise('hip-hinge')!.starred, isTrue);
@@ -342,8 +388,8 @@ void main() {
       find.byKey(const Key('add-exercise-description')),
       'Hinge at the hips.',
     );
-    await tester.ensureVisible(find.byKey(const Key('add-exercise-photo')));
-    await tester.tap(find.byKey(const Key('add-exercise-photo')));
+    await tester.ensureVisible(find.byKey(const Key('add-exercise-thumbnail')));
+    await tester.tap(find.byKey(const Key('add-exercise-thumbnail')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('save-exercise')));
     await tester.tap(find.byKey(const Key('save-exercise')));
@@ -370,6 +416,51 @@ void main() {
     );
     expect(find.text(photoPath), findsWidgets);
     expect(model.catalog.visualFor('hip-hinge').localThumbnail, photoPath);
+  });
+
+  testWidgets('a video with no thumbnail uses its first frame in the list', (
+    tester,
+  ) async {
+    const clipPath = '/tmp/mending-hip-hinge.mp4';
+    final previousPick = pickExerciseMedia;
+    final previousFrame = buildVideoFirstFrame;
+    pickExerciseMedia = (kind) async => PickedMedia(path: clipPath, kind: kind);
+    buildVideoFirstFrame = (path, fallback) =>
+        Text(path, key: const Key('video-frame'));
+    addTearDown(() {
+      pickExerciseMedia = previousPick;
+      buildVideoFirstFrame = previousFrame;
+    });
+
+    final model = await start(tester);
+    await openAddExercise(tester);
+    await tester.enterText(
+      find.byKey(const Key('add-exercise-name')),
+      'Hip hinge',
+    );
+    await tester.enterText(
+      find.byKey(const Key('add-exercise-description')),
+      'Hinge at the hips.',
+    );
+    await tester.ensureVisible(find.byKey(const Key('add-exercise-video')));
+    await tester.tap(find.byKey(const Key('add-exercise-video')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('video-frame')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('save-exercise')));
+    await tester.tap(find.byKey(const Key('save-exercise')));
+    await tester.pumpAndSettle();
+
+    expect(model.catalog.visualFor('hip-hinge').localRepresentation, clipPath);
+    expect(model.catalog.visualFor('hip-hinge').localThumbnail, isNull);
+    await tester.scrollUntilVisible(
+      find.text('Hip hinge'),
+      400,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('exercise-list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.byKey(const Key('video-frame')), findsWidgets);
   });
 
   testWidgets('export added exercises shares the zip', (tester) async {
