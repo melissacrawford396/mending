@@ -8,6 +8,8 @@ Login lists each profile on this phone. Choosing one calls `signInAs` and opens 
 
 Routines, exercises, history, reviews, and days logged follow the open profile. Theme, text size, the 24-hour clock, the weight unit, the idle timeout, reminders, and hold colors stay on the phone and do not change when the profile changes. A new profile starts with only the starter routines that were checked. An old row with no user belongs to Melissa, `melissaProfileId` (`me`).
 
+Reminders start as one row, every day at 3:00 PM. That row can be edited, and more rows can be added. A reminder is skipped on a calendar day the open profile already logged an exercise. Switching profiles checks that person's log again. An expanded MiMi alert shows Snooze and Open. Snooze opens the snooze screen, which can wait 20 minutes, 60 minutes, or a clock time later today. Open opens Home.
+
 The exercise list is one screen type. The Exercises tab and Pick exercise fill that list from two configs. `AreaMovementsPanel` is gone. The photo library opened from Add exercise is the system picker, not an app screen.
 
 Add exercise takes a name, a body area, a description, Time or Reps, and a thumbnail, a video, or both. Save stars the new exercise. A thumbnail alone is the list picture and the exercise page picture. A video alone plays on the exercise page, and lists show its first frame.
@@ -55,6 +57,8 @@ flowchart TD
   colorEditor[Color editor]
   disclaimer[Disclaimer]
   trash[Trash]
+  snooze[Snooze]
+  home[Home]
   tab -->|Profile| profile
   tab -->|Notifications| notifications
   tab -->|Colors| colors
@@ -62,6 +66,8 @@ flowchart TD
   colors -->|Tap an animation color| colorEditor
   colorEditor -->|Cancel or Apply| colors
   tab -->|Advanced then Trash| trash
+  snoozeAlert[MiMi alert] -->|Snooze| snooze
+  snoozeAlert -->|Open| home
 ```
 
 Home can open Review when a feeling is still pending. Skip or Save returns to Home.
