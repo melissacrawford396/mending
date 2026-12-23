@@ -236,7 +236,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('add-rest')));
     await tester.pump();
-    expect(shown.last!.endsAt, now.add(const Duration(seconds: 40)));
+    expect(shown.last!.endsAt, now.add(const Duration(seconds: 35)));
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();

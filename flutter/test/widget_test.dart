@@ -678,7 +678,7 @@ void main() {
   });
 
   testWidgets(
-    'rest stays at zero, can change by 10s, and leaving logs nothing',
+    'rest stays at zero, can change by 5s, and leaving logs nothing',
     (tester) async {
       var clock = DateTime(2026, 11, 25, 8);
       final model = await start(
@@ -722,9 +722,9 @@ void main() {
       expect(find.text('0:31'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('rest-target'))).data,
-        'Target 0:40',
+        'Target 0:35',
       );
-      expect(ring(), closeTo(31.5 / 40, 0.02));
+      expect(ring(), closeTo(31.5 / 35, 0.02));
       await tester.tap(find.byKey(const Key('remove-rest')));
       await tester.pump();
       expect(
