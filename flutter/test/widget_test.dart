@@ -695,7 +695,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('session-next')));
       await tester.pump();
-      expect(find.text('Rest'), findsOneWidget);
+      expect(find.text('Rest'), findsNWidgets(2));
       expect(find.text('0:00'), findsOneWidget);
       expect(find.byKey(const Key('session-previous')), findsOneWidget);
 
@@ -762,7 +762,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Rest'), findsNWidgets(2));
     expect(find.text('0:00'), findsOneWidget);
 
     clock = clock.add(const Duration(seconds: 5));
@@ -781,7 +781,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Rest'), findsNWidgets(2));
     expect(find.text('0:05'), findsOneWidget);
 
     clock = clock.add(const Duration(seconds: 2));
@@ -2639,7 +2639,7 @@ void main() {
     await tester.tap(find.byKey(const Key('routine-play')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Rest'), findsNWidgets(2));
     expect(find.text('Next: Step up, left side'), findsNothing);
 
     await tester.tap(find.byKey(const Key('session-next')));
@@ -3274,8 +3274,15 @@ void main() {
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
-    expect(find.text('Rest'), findsOneWidget);
-    expect(find.text('zzz'), findsOneWidget);
+    expect(find.text('Rest'), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('session-rest-mark')),
+        matching: find.text('Rest'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('zzz'), findsNothing);
     expect(find.byKey(const Key('session-rest-mark')), findsOneWidget);
     expect(tester.getTopLeft(find.byKey(const Key('rest-elapsed'))).dy, oneSet);
     final restMark = tester.getRect(find.byKey(const Key('session-rest-mark')));
@@ -3310,7 +3317,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Rest'), findsNWidgets(2));
     expect(tester.getTopLeft(find.byKey(const Key('rest-elapsed'))).dy, twoSet);
 
     await tester.tap(find.byKey(const Key('session-next')));
@@ -3370,7 +3377,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Rest'), findsNWidgets(2));
     await tester.tap(find.byKey(const Key('session-previous')));
     await tester.pump();
     expect(
@@ -3878,6 +3885,26 @@ void main() {
         return tester.widget<ColorFiltered>(filters).colorFilter;
       }
 
+      Color gapColor(int index) {
+        final bar = tester.widget<Container>(
+          find.descendant(
+            of: find.byKey(Key('session-rest-gap-$index')),
+            matching: find.byType(Container),
+          ),
+        );
+        return bar.color!;
+      }
+
+      bool restR(String slotId, int set) {
+        return find
+            .descendant(
+              of: setMark(slotId, set),
+              matching: find.byKey(const Key('session-set-rest-r')),
+            )
+            .evaluate()
+            .isNotEmpty;
+      }
+
       const aheadGrey = ColorFilter.mode(paletteAhead, BlendMode.srcIn);
 
       expect(setMark(a, 1), findsOneWidget);
@@ -3904,6 +3931,7 @@ void main() {
         greaterThan(16),
       );
       expect(currentRing(a, 1), isTrue);
+      expect(restR(a, 1), isFalse);
       expect(markFilter(b, 1), aheadGrey);
       expect(markFilter(c, 1), aheadGrey);
 
@@ -3915,7 +3943,17 @@ void main() {
       await tester.tap(find.byKey(const Key('session-next')));
       await tester.pump();
       expect(find.text('Rest'), findsWidgets);
-      expect(currentRing(b, 1), isTrue);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('session-rest-mark')),
+          matching: find.text('Rest'),
+        ),
+        findsOneWidget,
+      );
+      expect(currentRing(b, 1), isFalse);
+      expect(gapColor(2), mendingBlue);
+      expect(markFilter(b, 1), isNot(aheadGrey));
+      expect(restR(b, 1), isFalse);
 
       await tester.tap(find.byKey(const Key('session-next')));
       await tester.pump();
@@ -3927,6 +3965,7 @@ void main() {
       await tester.pump();
       expect(find.text('Rest'), findsWidgets);
       expect(currentRing(c, 1), isTrue);
+      expect(restR(c, 1), isTrue);
       expect(markFilter(c, 2), aheadGrey);
       expect(tester.getSize(setMark(c, 1)), firstC);
       expect(tester.getSize(setMark(c, 2)), firstC);
@@ -3934,12 +3973,16 @@ void main() {
       await tester.tap(find.byKey(const Key('session-next')));
       await tester.pump();
       expect(currentRing(c, 2), isTrue);
+      expect(restR(c, 1), isFalse);
+      expect(restR(c, 2), isFalse);
       expect(markFilter(c, 1), isNot(aheadGrey));
 
       await tester.tap(find.byKey(const Key('session-next')));
       await tester.pump();
       expect(find.text('Rest'), findsWidgets);
-      expect(currentRing(c, 2), isTrue);
+      expect(currentRing(c, 2), isFalse);
+      expect(gapColor(6), mendingBlue);
+      expect(restR(c, 2), isFalse);
 
       await tester.tap(find.byKey(const Key('session-next')));
       await tester.pump();
@@ -4117,7 +4160,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Rest'), findsNWidgets(2));
 
     clock = clock.add(const Duration(minutes: 20));
     await openIdlePrompt(tester);

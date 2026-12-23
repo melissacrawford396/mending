@@ -94,6 +94,7 @@ class _SessionPageState extends State<SessionPage>
   final _visualKey = GlobalKey();
   final _marksScroll = ScrollController();
   final _setMarkKeys = <String, GlobalKey>{};
+  final _gapMarkKeys = <int, GlobalKey>{};
   Ticker? _ticker;
   var _finishing = false;
   var _skipping = false;
@@ -1487,9 +1488,17 @@ class _SessionPageState extends State<SessionPage>
     return null;
   }
 
-  /// The set icon that stays current through the rest that follows it.
+  /// True when this rest sits on the bar between two different exercises.
+  bool _onGapRest() {
+    if (!_step.isRest) return false;
+    return !_hiddenSetRest(_index, _indexesInRound(_step.round));
+  }
+
+  /// The set icon that stays current through a rest between its own sets.
+  /// A rest between exercises highlights that gap instead.
   int _highlightStep() {
     if (!_step.isRest) return _index;
+    if (_onGapRest()) return _index;
     for (var i = _index - 1; i >= 0; i--) {
       if (_steps[i].round != _step.round) break;
       if (!_steps[i].isRest) return i;
@@ -1514,7 +1523,9 @@ class _SessionPageState extends State<SessionPage>
 
   _Mark _setPlace(_LiveStep mark) {
     final highlight = _steps[_highlightStep()];
-    if (highlight.isRest) return _Mark.ahead;
+    if (highlight.isRest) {
+      return _firstSetIndex(mark) < _index ? _Mark.done : _Mark.ahead;
+    }
     if (mark.slotId == highlight.slotId &&
         mark.setNumber == highlight.setNumber) {
       return _Mark.current;
@@ -1523,11 +1534,18 @@ class _SessionPageState extends State<SessionPage>
     return _Mark.ahead;
   }
 
-  _Mark _gapPlace(int index) => index < _index ? _Mark.done : _Mark.ahead;
+  _Mark _gapPlace(int index) {
+    if (index == _index && _step.isRest) return _Mark.current;
+    return index < _index ? _Mark.done : _Mark.ahead;
+  }
 
   GlobalKey _setMarkKey(_LiveStep step) {
     final id = '${step.slotId ?? step.movement?.id}-${step.setNumber}';
     return _setMarkKeys.putIfAbsent(id, GlobalKey.new);
+  }
+
+  GlobalKey _gapMarkKey(int index) {
+    return _gapMarkKeys.putIfAbsent(index, GlobalKey.new);
   }
 
   bool _roundMarksOverflow(double maxWidth) {
@@ -1537,13 +1555,17 @@ class _SessionPageState extends State<SessionPage>
     return width > maxWidth;
   }
 
-  /// After a rest, or after an exercise with no rest, leave the bar alone
-  /// when the current set icon is already on screen. Otherwise center it.
+  /// Leave the bar alone when the current mark is already on screen.
+  /// Otherwise center it. Same-slot rest keeps the set that is already lit.
   void _snapMarksToCurrent() {
-    if (!widget.routineRun || _steps.isEmpty || _step.isRest) return;
+    if (!widget.routineRun || _steps.isEmpty) return;
+    if (_step.isRest && !_onGapRest()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _step.isRest || !_marksScroll.hasClients) return;
-      final target = _setMarkKey(_step).currentContext;
+      if (!mounted || !_marksScroll.hasClients) return;
+      if (_step.isRest && !_onGapRest()) return;
+      final target = _onGapRest()
+          ? _gapMarkKey(_index).currentContext
+          : _setMarkKey(_step).currentContext;
       if (target == null) return;
       if (_markFullyVisible(target)) return;
       unawaited(
@@ -1576,6 +1598,7 @@ class _SessionPageState extends State<SessionPage>
       key: const Key('session-round-marks'),
       controller: _marksScroll,
       scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
       child: Row(
         children: [
           for (var n = 0; n < shown.length; n++) ...[
@@ -1590,18 +1613,23 @@ class _SessionPageState extends State<SessionPage>
   Widget _barMark(int index) {
     final step = _steps[index];
     if (step.isRest) {
-      return _StepMark(
-        key: Key('session-rest-gap-$index'),
-        step: step,
-        place: _gapPlace(index),
+      return KeyedSubtree(
+        key: _gapMarkKey(index),
+        child: _StepMark(
+          key: Key('session-rest-gap-$index'),
+          step: step,
+          place: _gapPlace(index),
+        ),
       );
     }
+    final place = _setPlace(step);
     return KeyedSubtree(
       key: _setMarkKey(step),
       child: _StepMark(
         key: Key('session-set-mark-${step.slotId}-${step.setNumber}'),
         step: step,
-        place: _setPlace(step),
+        place: place,
+        resting: place == _Mark.current && _step.isRest && !_onGapRest(),
       ),
     );
   }
@@ -1610,10 +1638,16 @@ class _SessionPageState extends State<SessionPage>
 enum _Mark { done, current, ahead }
 
 class _StepMark extends StatelessWidget {
-  const _StepMark({super.key, required this.step, required this.place});
+  const _StepMark({
+    super.key,
+    required this.step,
+    required this.place,
+    this.resting = false,
+  });
 
   final _LiveStep step;
   final _Mark place;
+  final bool resting;
 
   @override
   Widget build(BuildContext context) {
@@ -1661,41 +1695,49 @@ class _StepMark extends StatelessWidget {
               border: Border.all(color: context.mending.blue, width: 2),
             )
           : null,
-      child: picture,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Center(child: picture),
+          if (resting)
+            Positioned(
+              top: -7,
+              right: -7,
+              child: Text(
+                'R',
+                key: const Key('session-set-rest-r'),
+                style: TextStyle(
+                  color: context.mending.blue,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
-/// Same rectangle as the exercise clip, with zzz so rest is easy to tell.
+/// Same rectangle as the exercise clip, with Rest filling the space.
 class _RestMark extends StatelessWidget {
   const _RestMark();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox.expand(
       key: const Key('session-rest-mark'),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: paletteClipGround,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.mending.ink, width: 2),
-      ),
-      alignment: Alignment.center,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = (constraints.maxHeight * 0.28).clamp(22.0, 48.0);
-          return Text(
-            'zzz',
-            style: TextStyle(
-              color: context.mending.ink,
-              fontSize: size,
-              fontWeight: FontWeight.w800,
-            ),
-          );
-        },
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: Text(
+          'Rest',
+          style: TextStyle(
+            color: context.mending.ink,
+            fontFamily: 'Nunito',
+            fontWeight: FontWeight.w300,
+          ),
+        ),
       ),
     );
   }
