@@ -344,6 +344,18 @@ void main() {
     expect(find.text('Video'), findsOneWidget);
     expect(find.text('Type'), findsOneWidget);
     expect(find.text('Duration'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('add-exercise-type-reps')));
+    await tester.pump();
+    expect(find.text('Reps'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('add-exercise-reps-pill')),
+        matching: find.textContaining('r'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('add-exercise-type-time')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('save-exercise')));
     await tester.pumpAndSettle();
 

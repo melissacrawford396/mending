@@ -275,6 +275,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
           fieldStyle: fieldStyle,
           durationKeyPrefix: 'add-exercise-duration',
           repsKeyPrefix: 'add-exercise',
+          repsSuffix: 'r',
           onChanged: (value) => setState(() => _reps = value),
         ),
       ],

@@ -208,6 +208,7 @@ class ExerciseLengthControl extends StatelessWidget {
     this.lengthLabelKey,
     this.durationKeyPrefix = 'slot-duration',
     this.repsKeyPrefix = 'slot',
+    this.repsSuffix,
   });
 
   final bool counting;
@@ -224,6 +225,9 @@ class ExerciseLengthControl extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final String durationKeyPrefix;
   final String repsKeyPrefix;
+
+  /// Shown after the rep count, such as `r`. Empty leaves the number alone.
+  final String? repsSuffix;
 
   @override
   Widget build(BuildContext context) {
@@ -250,6 +254,7 @@ class ExerciseLengthControl extends StatelessWidget {
                   enabled: enabled,
                   ink: ink,
                   lineStyle: fieldStyle,
+                  suffix: repsSuffix,
                   onChanged: onChanged,
                 )
               : ExerciseDurationEditor(
@@ -647,6 +652,7 @@ class ExerciseRepsEditor extends StatefulWidget {
     required this.ink,
     required this.lineStyle,
     required this.onChanged,
+    this.suffix,
   });
 
   final String keyPrefix;
@@ -657,6 +663,7 @@ class ExerciseRepsEditor extends StatefulWidget {
   final Color ink;
   final TextStyle lineStyle;
   final ValueChanged<int> onChanged;
+  final String? suffix;
 
   @override
   State<ExerciseRepsEditor> createState() => _ExerciseRepsEditorState();
@@ -745,6 +752,83 @@ class _ExerciseRepsEditorState extends State<ExerciseRepsEditor> {
     widget.onChanged(next);
   }
 
+  String get _repsLabel {
+    final suffix = widget.suffix;
+    if (suffix == null || suffix.isEmpty) return '$_reps';
+    return '$_reps $suffix';
+  }
+
+  Widget _repsField(BorderRadius pillRadius) {
+    final suffix = widget.suffix;
+    final field = TextField(
+      key: Key('${widget.keyPrefix}-reps-field'),
+      controller: _field,
+      focusNode: _focus,
+      enabled: widget.enabled,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      style: widget.lineStyle,
+      textAlign: TextAlign.center,
+      textAlignVertical: TextAlignVertical.center,
+      onChanged: _typeReps,
+      decoration: InputDecoration(
+        isDense: true,
+        contentPadding: suffix == null || suffix.isEmpty
+            ? const EdgeInsets.symmetric(horizontal: 16)
+            : EdgeInsets.zero,
+        border: suffix == null || suffix.isEmpty
+            ? OutlineInputBorder(
+                borderRadius: pillRadius,
+                borderSide: BorderSide(
+                  color: widget.ink.withValues(alpha: paletteAlpha45),
+                ),
+              )
+            : InputBorder.none,
+        enabledBorder: suffix == null || suffix.isEmpty
+            ? OutlineInputBorder(
+                borderRadius: pillRadius,
+                borderSide: BorderSide(
+                  color: widget.ink.withValues(alpha: paletteAlpha45),
+                ),
+              )
+            : InputBorder.none,
+        focusedBorder: suffix == null || suffix.isEmpty
+            ? null
+            : InputBorder.none,
+      ),
+    );
+    if (suffix == null || suffix.isEmpty) return field;
+    final digits = _field.text.isEmpty ? '0' : _field.text;
+    final painter = TextPainter(
+      text: TextSpan(text: digits, style: widget.lineStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final fieldWidth = painter.width.ceilToDouble() + 8;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(
+          side: BorderSide(color: widget.ink.withValues(alpha: paletteAlpha45)),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(width: fieldWidth, child: field),
+                Text(' $suffix', style: widget.lineStyle),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const pillRadius = BorderRadius.all(Radius.circular(999));
@@ -763,42 +847,7 @@ class _ExerciseRepsEditorState extends State<ExerciseRepsEditor> {
                   ? TapRegion(
                       groupId: _fieldGroup,
                       onTapOutside: (_) => _stopTyping(),
-                      child: TextField(
-                        key: Key('$prefix-reps-field'),
-                        controller: _field,
-                        focusNode: _focus,
-                        enabled: widget.enabled,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        style: widget.lineStyle,
-                        textAlign: TextAlign.center,
-                        textAlignVertical: TextAlignVertical.center,
-                        onChanged: _typeReps,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: pillRadius,
-                            borderSide: BorderSide(
-                              color: widget.ink.withValues(
-                                alpha: paletteAlpha45,
-                              ),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: pillRadius,
-                            borderSide: BorderSide(
-                              color: widget.ink.withValues(
-                                alpha: paletteAlpha45,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      child: _repsField(pillRadius),
                     )
                   : GestureDetector(
                       onTap: widget.enabled ? _startTyping : null,
@@ -817,7 +866,7 @@ class _ExerciseRepsEditorState extends State<ExerciseRepsEditor> {
                           child: Align(
                             alignment: Alignment.center,
                             child: Text(
-                              '$_reps',
+                              _repsLabel,
                               textAlign: TextAlign.center,
                               style: widget.lineStyle,
                             ),
