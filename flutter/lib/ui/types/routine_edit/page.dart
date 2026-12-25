@@ -1510,6 +1510,11 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     final compact = _placing;
     final iconSize = compact ? 28.0 : 40.0;
     final titleSize = compact ? 14.0 : 16.0;
+    final host = SessionHost.maybeOf(context);
+    final playing =
+        host != null && host.active && host.routineId == widget.routineId;
+    final finished = playing && host.finishedSlotIds.contains(slot.id);
+    final current = playing && host.currentSlotId == slot.id;
     final card = AnimatedContainer(
       key: Key('routine-slot-$index'),
       duration: const Duration(milliseconds: 350),
@@ -1519,9 +1524,17 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
             ? context.mending.blue.withValues(alpha: paletteAlpha45)
             : flashed
             ? context.mending.blue.withValues(alpha: paletteFaintLine)
+            : finished
+            ? (context.mending.isDark
+                  ? palettePassedRowDark
+                  : palettePassedRow)
             : context.mending.surface,
         borderRadius: BorderRadius.circular(compact ? 12 : 16),
-        border: _picking ? Border.all(color: _pickRing, width: 2.5) : null,
+        border: _picking
+            ? Border.all(color: _pickRing, width: 2.5)
+            : current
+            ? Border.all(color: context.mending.blue, width: 2.5)
+            : null,
       ),
       child: Material(
         type: MaterialType.transparency,

@@ -9,11 +9,23 @@ class SessionHost extends InheritedWidget {
     required this.active,
     required this.playRoutine,
     required this.confirmEnd,
+    this.routineId,
+    this.currentSlotId,
+    this.finishedSlotIds = const {},
     required super.child,
   });
 
   /// A run is open, full screen or minimized.
   final bool active;
+
+  /// The routine this run is walking, when it came from one.
+  final String? routineId;
+
+  /// The routine row of the step on screen.
+  final String? currentSlotId;
+
+  /// Rows whose every set and round is already behind the current step.
+  final Set<String> finishedSlotIds;
 
   /// Walks [steps] until the run ends. Celebration is the host's job.
   final Future<void> Function({
@@ -37,5 +49,11 @@ class SessionHost extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(SessionHost oldWidget) => active != oldWidget.active;
+  bool updateShouldNotify(SessionHost oldWidget) {
+    return active != oldWidget.active ||
+        routineId != oldWidget.routineId ||
+        currentSlotId != oldWidget.currentSlotId ||
+        finishedSlotIds.length != oldWidget.finishedSlotIds.length ||
+        !finishedSlotIds.containsAll(oldWidget.finishedSlotIds);
+  }
 }

@@ -187,10 +187,14 @@ class _HomePageState extends State<HomePage> {
     Widget tabIcon(IconData icon) => Icon(icon, size: iconSize);
     final hideBar = (_run != null && !_minimized) || _hideBar[index];
     final pipWidth = _pipWidth(context);
+    final session = _sessionKey.currentState;
     return SessionHost(
       active: _run != null,
       playRoutine: _playRoutine,
       confirmEnd: _confirmEndSession,
+      routineId: _run?.routineId,
+      currentSlotId: session?.currentSlotId,
+      finishedSlotIds: session?.finishedSlotIds ?? const {},
       child: PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
@@ -304,6 +308,9 @@ class _HomePageState extends State<HomePage> {
       onMinimize: () => setState(() => _minimized = true),
       onExpand: () => setState(() => _minimized = false),
       onClosed: _closeRun,
+      onProgress: () {
+        if (mounted) setState(() {});
+      },
     );
   }
 

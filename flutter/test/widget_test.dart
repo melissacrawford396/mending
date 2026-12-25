@@ -4603,6 +4603,112 @@ void main() {
     expect(model.signedIn, isFalse);
     expect(find.byKey(const Key('session-pip')), findsNothing);
   });
+
+  testWidgets('picture-in-picture controls hide after five seconds', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(390, 1400));
+    await openAnkleRoutine(tester);
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-minimize')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-pip')));
+    await tester.pump();
+    expect(find.byKey(const Key('session-pip-pause')), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const Key('session-pip-pause')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('session-pip-pause')), findsNothing);
+    expect(find.byKey(const Key('session-pip-close')), findsNothing);
+    expect(find.byKey(const Key('session-pip')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('session-pip')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-pip-pause')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const Key('session-pip-pause')), findsOneWidget);
+    expect(find.byKey(const Key('session-pip-close')), findsOneWidget);
+  });
+
+  testWidgets('a finished hold outlines the minimized rectangle', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await openAnkleRoutine(tester);
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-minimize')));
+    await tester.pump();
+    clock = clock.add(const Duration(seconds: 30));
+    await tester.pump();
+    final pip = tester.widget<Material>(find.byKey(const Key('session-pip')));
+    final side = (pip.shape! as RoundedRectangleBorder).side;
+    expect(side.color, paletteHoldLightBackground);
+  });
+
+  testWidgets(
+    'the active routine greys finished rows and later edits apply',
+    (tester) async {
+      final model = await start(tester, size: const Size(390, 1400));
+      await openAnkleRoutine(tester);
+      await tester.tap(find.byKey(const Key('add-routine-slot')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Toe flex'));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('add-picked')));
+      await tester.pumpAndSettle();
+      await placeAtBottom(tester);
+      await tester.tap(find.byKey(const Key('routine-play')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byKey(const Key('session-minimize')));
+      await tester.pump();
+
+      BoxDecoration row(int index) {
+        return tester
+                .widget<AnimatedContainer>(find.byKey(Key('routine-slot-$index')))
+                .decoration
+            as BoxDecoration;
+      }
+
+      expect(row(0).border, isA<Border>());
+      expect(row(1).color, isNot(palettePassedRow));
+
+      final routine = madeRoutines(model).single;
+      await model.setSlotCount(routine.id, routine.slots.first.id, 10);
+      await model.setSlotCount(routine.id, routine.slots[1].id, 15);
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('session-pip')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('session-pip')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      expect(find.text('Target 0:15'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('session-minimize')));
+      await tester.pump();
+      expect(row(0).color, palettePassedRow);
+      expect(row(1).border, isA<Border>());
+
+      await tester.tap(find.byKey(const Key('session-pip')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('session-pip')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('session-next')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(model.completions.first.setReps, [30]);
+      expect(model.completions.last.setReps, [15]);
+    },
+  );
 }
 
 /// The side label sits on the matching bottom corner of the picture.

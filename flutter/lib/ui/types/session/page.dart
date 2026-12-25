@@ -36,6 +36,7 @@ class SessionPage extends StatefulWidget {
     this.onMinimize,
     this.onExpand,
     this.onClosed,
+    this.onProgress,
   }) : routineRun = true;
 
   final bool routineRun;
@@ -55,6 +56,9 @@ class SessionPage extends StatefulWidget {
   /// Ends a hosted run. A route pops instead.
   final ValueChanged<SessionStepResult?>? onClosed;
 
+  /// The current slot changed, so the routine editor can redraw progress.
+  final VoidCallback? onProgress;
+
   @override
   State<SessionPage> createState() => SessionPageState();
 }
@@ -73,7 +77,8 @@ class _LiveStep {
       side = plan.side,
       playedSide = plan.playedSide,
       slotId = plan.slotId,
-      weight = plan.weight;
+      weight = plan.weight,
+      started = false;
 
   final MovementType? movement;
   int reps;
@@ -87,7 +92,8 @@ class _LiveStep {
   final String? side;
   final SlotSide? playedSide;
   final String? slotId;
-  final double? weight;
+  double? weight;
+  var started = false;
   Duration elapsed = Duration.zero;
   DateTime? runningSince;
   var buzzed = false;
@@ -120,6 +126,7 @@ class SessionPageState extends State<SessionPage>
   var _askingIdle = false;
   var _leaveOpen = false;
   var _pipControls = false;
+  Timer? _pipHide;
   var _lifecycle = AppLifecycleState.resumed;
   AlertMode? _alertMode;
   late final AnimationController _skipX;
@@ -167,11 +174,13 @@ class SessionPageState extends State<SessionPage>
       _resume(_index);
       _pushTimer();
       _snapMarksToCurrent();
+      widget.onProgress?.call();
     });
   }
 
   @override
   void dispose() {
+    _pipHide?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _skipX.dispose();
     _marksScroll.dispose();
@@ -246,7 +255,60 @@ class SessionPageState extends State<SessionPage>
   }
 
   void _resume(int index) {
-    _steps[index].runningSince ??= _now();
+    final step = _steps[index];
+    if (!step.started) {
+      _applySlot(step);
+      step.started = true;
+    }
+    step.runningSince ??= _now();
+  }
+
+  /// Copies the saved slot onto a step that has not started.
+  void _applySlot(_LiveStep step) {
+    final routineId = widget.routineId;
+    final slotId = step.slotId;
+    if (routineId == null || slotId == null) return;
+    final model = MendingScope.of(context);
+    final routine = model.findRoutine(routineId);
+    if (routine == null) return;
+    RoutineSlot? slot;
+    for (final row in routine.slots) {
+      if (row.id == slotId) slot = row;
+    }
+    if (slot == null) return;
+    if (step.isRest) {
+      step.restSeconds = slot.restSeconds;
+      return;
+    }
+    final movement = step.movement!;
+    final exercise = model.findExercise(movement.id);
+    final raw = slot.count ?? effectiveReps(movement, exercise);
+    final reps = step.timed ? keptRoutineSlotSeconds(raw) : raw.clamp(1, maxReps);
+    step.reps = reps;
+    step.target = reps;
+    step.weight = slot.weight;
+  }
+
+  /// Slot for the step on screen, if this run came from a routine.
+  String? get currentSlotId => _steps.isEmpty ? null : _step.slotId;
+
+  /// Slots whose every set and round is already behind the current step.
+  Set<String> get finishedSlotIds {
+    final ids = <String>{
+      for (final step in _steps)
+        if (step.slotId != null) step.slotId!,
+    };
+    return {
+      for (final id in ids)
+        if (_slotFinished(id)) id,
+    };
+  }
+
+  bool _slotFinished(String id) {
+    for (var i = 0; i < _steps.length; i++) {
+      if (_steps[i].slotId == id && i >= _index) return false;
+    }
+    return true;
   }
 
   Duration _elapsedOf(_LiveStep step) {
@@ -284,6 +346,7 @@ class SessionPageState extends State<SessionPage>
     });
     _pushTimer();
     _snapMarksToCurrent();
+    widget.onProgress?.call();
   }
 
   void _onPrevious() {
@@ -297,6 +360,7 @@ class SessionPageState extends State<SessionPage>
     });
     _pushTimer();
     _snapMarksToCurrent();
+    widget.onProgress?.call();
   }
 
   void _changeRest(int seconds) {
@@ -404,6 +468,7 @@ class SessionPageState extends State<SessionPage>
     });
     _pushTimer();
     _snapMarksToCurrent();
+    widget.onProgress?.call();
   }
 
   int get _countStep => _step.timed ? holdStepSeconds : 1;
@@ -753,7 +818,10 @@ class SessionPageState extends State<SessionPage>
   @override
   void didUpdateWidget(SessionPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.minimized && !widget.minimized) _pipControls = false;
+    if (oldWidget.minimized && !widget.minimized) {
+      _pipControls = false;
+      _cancelPipHide();
+    }
   }
 
   /// Clip under an opaque clock bar. One tap shows pause and close.
@@ -766,7 +834,9 @@ class SessionPageState extends State<SessionPage>
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: context.mending.ink.withValues(alpha: paletteAlpha45),
+          color: holdFinished
+              ? _look.background
+              : context.mending.ink.withValues(alpha: paletteAlpha45),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -807,7 +877,10 @@ class SessionPageState extends State<SessionPage>
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
                           compact: true,
-                          onPressed: _toggleRun,
+                          onPressed: () {
+                            _cancelPipHide();
+                            _toggleRun();
+                          },
                         )
                       : null,
                 ),
@@ -834,7 +907,10 @@ class SessionPageState extends State<SessionPage>
                           tooltip: 'End exercise',
                           icon: Icons.close,
                           compact: true,
-                          onPressed: _confirmLeave,
+                          onPressed: () {
+                            _cancelPipHide();
+                            unawaited(_confirmLeave());
+                          },
                         )
                       : null,
                 ),
@@ -865,9 +941,20 @@ class SessionPageState extends State<SessionPage>
   void _onPipTap() {
     if (!_pipControls) {
       setState(() => _pipControls = true);
+      _pipHide?.cancel();
+      _pipHide = Timer(const Duration(seconds: 5), () {
+        if (!mounted) return;
+        setState(() => _pipControls = false);
+      });
       return;
     }
+    _cancelPipHide();
     widget.onExpand?.call();
+  }
+
+  void _cancelPipHide() {
+    _pipHide?.cancel();
+    _pipHide = null;
   }
 
   /// The exercise name, with a circuit step under it. "Set n of m" stays when
