@@ -1,23 +1,21 @@
-/// Army rank earned by finishing a routine [times] times.
+/// Stars earned by finishing a routine [times] times.
 ///
 /// None until the first finish. Each finish counts once, however many
 /// exercises are in the routine.
-String? routineRank(int times) {
-  if (times >= 365) return 'General';
-  if (times >= 200) return 'Colonel';
-  if (times >= 100) return 'Major';
-  if (times >= 50) return 'Captain';
-  if (times >= 25) return 'Lieutenant';
-  if (times >= 10) return 'Sergeant';
-  if (times >= 5) return 'Corporal';
-  if (times >= 1) return 'Private';
+int? routineStars(int times) {
+  if (times >= 50) return 5;
+  if (times >= 25) return 4;
+  if (times >= 10) return 3;
+  if (times >= 5) return 2;
+  if (times >= 1) return 1;
   return null;
 }
 
-/// Spoken form of [routineRank], such as "Sergeant, 12 times".
-String routineRankLabel(int times) {
-  final rank = routineRank(times);
-  if (rank == null) return '';
-  final noun = times == 1 ? 'time' : 'times';
-  return '$rank, $times $noun';
+/// Spoken form of [routineStars], such as "3 stars, 12 times".
+String routineStarsLabel(int times) {
+  final stars = routineStars(times);
+  if (stars == null) return '';
+  final starNoun = stars == 1 ? 'star' : 'stars';
+  final timeNoun = times == 1 ? 'time' : 'times';
+  return '$stars $starNoun, $times $timeNoun';
 }

@@ -364,9 +364,16 @@ void main() {
   });
 
   testWidgets(
-    'a routine shows its rank and lines the arrow up with the icons',
+    'a routine shows its stars and lines the arrow up with the icons',
     (tester) async {
       final clock = DateTime(2026, 11, 25, 8);
+      List<DateTime> finishes(int count) {
+        return [
+          for (var day = count + 1; day >= 2; day--)
+            clock.subtract(Duration(days: day)),
+        ];
+      }
+
       await start(
         tester,
         now: () => clock,
@@ -384,10 +391,23 @@ void main() {
               slots: [
                 RoutineSlot.exercise(id: 's1', movementId: 'ankle-stretch'),
               ],
-              playedAt: [
-                for (var day = 13; day >= 2; day--)
-                  clock.subtract(Duration(days: day)),
+              playedAt: finishes(12),
+            ),
+            Routine(
+              id: 'four',
+              name: 'Four',
+              slots: [
+                RoutineSlot.exercise(id: 's4', movementId: 'ankle-stretch'),
               ],
+              playedAt: finishes(30),
+            ),
+            Routine(
+              id: 'five',
+              name: 'Five',
+              slots: [
+                RoutineSlot.exercise(id: 's5', movementId: 'ankle-stretch'),
+              ],
+              playedAt: finishes(52),
             ),
             Routine(
               id: 'fresh',
@@ -400,14 +420,62 @@ void main() {
         ),
       );
 
-      expect(find.text('Sergeant'), findsOneWidget);
+      Finder starsOf(String id) {
+        return find.descendant(
+          of: find.byKey(Key('routine-rank-$id')),
+          matching: find.byIcon(Icons.star_rounded),
+        );
+      }
+
+      expect(starsOf('ranked'), findsNWidgets(3));
+      expect(starsOf('four'), findsNWidgets(4));
+      expect(starsOf('five'), findsNWidgets(5));
       final handle = tester.ensureSemantics();
       expect(
         tester.getSemantics(find.byKey(const Key('routine-rank-ranked'))).label,
-        contains('Sergeant, 12 times'),
+        contains('3 stars, 12 times'),
       );
       handle.dispose();
       expect(find.byKey(const Key('routine-rank-fresh')), findsNothing);
+
+      final rankedStars = tester.getRect(
+        find.byKey(const Key('routine-rank-ranked')),
+      );
+      expect(rankedStars.width, greaterThan(39));
+      expect(rankedStars.width, lessThanOrEqualTo(52));
+      final pill = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byKey(const Key('routine-rank-ranked')),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      expect(pill.decoration, isA<ShapeDecoration>());
+      expect((pill.decoration as ShapeDecoration).shape, isA<StadiumBorder>());
+
+      final fourRects = [
+        for (final element in starsOf('four').evaluate())
+          tester.getRect(find.byWidget(element.widget)),
+      ];
+      fourRects.sort((a, b) => a.top.compareTo(b.top));
+      expect(fourRects.first.bottom, lessThanOrEqualTo(fourRects[1].top + 1));
+      expect(
+        fourRects.first.center.dx,
+        closeTo((fourRects[1].center.dx + fourRects.last.center.dx) / 2, 1),
+      );
+
+      final fiveRects = [
+        for (final element in starsOf('five').evaluate())
+          tester.getRect(find.byWidget(element.widget)),
+      ];
+      fiveRects.sort((a, b) {
+        final byTop = a.top.compareTo(b.top);
+        return byTop != 0 ? byTop : a.left.compareTo(b.left);
+      });
+      expect(fiveRects[1].bottom, lessThanOrEqualTo(fiveRects[2].top + 1));
+      expect(
+        (fiveRects[0].center.dx + fiveRects[1].center.dx) / 2,
+        closeTo((fiveRects[2].center.dx + fiveRects[4].center.dx) / 2, 1),
+      );
 
       final arrow = tester.getRect(
         find.byKey(const Key('routine-open-ranked')),
@@ -2204,10 +2272,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Mobility'), findsOneWidget);
-    expect(
-      model.ownHomeTabs.map((tab) => tab.name),
-      contains('Mobility'),
-    );
+    expect(model.ownHomeTabs.map((tab) => tab.name), contains('Mobility'));
   });
 
   testWidgets('a long press reorders main routines', (tester) async {
@@ -4735,67 +4800,68 @@ void main() {
     expect(clipSide.top.width, closeTo(shorter * 0.1, 0.5));
     expect(
       tester.getTopLeft(clipFinder).dy,
-      greaterThan(tester.getBottomLeft(find.byKey(const Key('session-pip-clock'))).dy),
+      greaterThan(
+        tester.getBottomLeft(find.byKey(const Key('session-pip-clock'))).dy,
+      ),
     );
   });
 
-  testWidgets(
-    'the active routine greys finished rows and later edits apply',
-    (tester) async {
-      final model = await start(tester, size: const Size(390, 1400));
-      await openAnkleRoutine(tester);
-      await tester.tap(find.byKey(const Key('add-routine-slot')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Toe flex'));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('add-picked')));
-      await tester.pumpAndSettle();
-      await placeAtBottom(tester);
-      await tester.tap(find.byKey(const Key('routine-play')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.byKey(const Key('session-minimize')));
-      await tester.pump();
+  testWidgets('the active routine greys finished rows and later edits apply', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await openAnkleRoutine(tester);
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toe flex'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await placeAtBottom(tester);
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-minimize')));
+    await tester.pump();
 
-      BoxDecoration row(int index) {
-        return tester
-                .widget<AnimatedContainer>(find.byKey(Key('routine-slot-$index')))
-                .decoration
-            as BoxDecoration;
-      }
+    BoxDecoration row(int index) {
+      return tester
+              .widget<AnimatedContainer>(find.byKey(Key('routine-slot-$index')))
+              .decoration
+          as BoxDecoration;
+    }
 
-      expect(row(0).border, isA<Border>());
-      expect(row(1).color, isNot(palettePassedRow));
+    expect(row(0).border, isA<Border>());
+    expect(row(1).color, isNot(palettePassedRow));
 
-      final routine = madeRoutines(model).single;
-      await model.setSlotCount(routine.id, routine.slots.first.id, 10);
-      await model.setSlotCount(routine.id, routine.slots[1].id, 15);
-      await tester.pump();
+    final routine = madeRoutines(model).single;
+    await model.setSlotCount(routine.id, routine.slots.first.id, 10);
+    await model.setSlotCount(routine.id, routine.slots[1].id, 15);
+    await tester.pump();
 
-      await tester.tap(find.byKey(const Key('session-pip')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('session-pip')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('session-next')));
-      await tester.pump();
-      expect(find.text('Target 0:15'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('session-pip')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-pip')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    expect(find.text('Target 0:15'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('session-minimize')));
-      await tester.pump();
-      expect(row(0).color, palettePassedRow);
-      expect(row(1).border, isA<Border>());
+    await tester.tap(find.byKey(const Key('session-minimize')));
+    await tester.pump();
+    expect(row(0).color, palettePassedRow);
+    expect(row(1).border, isA<Border>());
 
-      await tester.tap(find.byKey(const Key('session-pip')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('session-pip')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('session-next')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(model.completions.first.setReps, [30]);
-      expect(model.completions.last.setReps, [15]);
-    },
-  );
+    await tester.tap(find.byKey(const Key('session-pip')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-pip')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(model.completions.first.setReps, [30]);
+    expect(model.completions.last.setReps, [15]);
+  });
 }
 
 /// The side label sits on the matching bottom corner of the picture.

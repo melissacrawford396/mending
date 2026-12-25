@@ -27,25 +27,20 @@ void main() {
     );
   }
 
-  test('a routine ranks up with how often it is finished', () {
-    expect(routineRank(0), isNull);
-    expect(routineRank(1), 'Private');
-    expect(routineRank(4), 'Private');
-    expect(routineRank(5), 'Corporal');
-    expect(routineRank(9), 'Corporal');
-    expect(routineRank(10), 'Sergeant');
-    expect(routineRank(24), 'Sergeant');
-    expect(routineRank(25), 'Lieutenant');
-    expect(routineRank(49), 'Lieutenant');
-    expect(routineRank(50), 'Captain');
-    expect(routineRank(99), 'Captain');
-    expect(routineRank(100), 'Major');
-    expect(routineRank(199), 'Major');
-    expect(routineRank(200), 'Colonel');
-    expect(routineRank(364), 'Colonel');
-    expect(routineRank(365), 'General');
-    expect(routineRankLabel(1), 'Private, 1 time');
-    expect(routineRankLabel(12), 'Sergeant, 12 times');
+  test('a routine earns stars with how often it is finished', () {
+    expect(routineStars(0), isNull);
+    expect(routineStars(1), 1);
+    expect(routineStars(4), 1);
+    expect(routineStars(5), 2);
+    expect(routineStars(9), 2);
+    expect(routineStars(10), 3);
+    expect(routineStars(24), 3);
+    expect(routineStars(25), 4);
+    expect(routineStars(49), 4);
+    expect(routineStars(50), 5);
+    expect(routineStars(365), 5);
+    expect(routineStarsLabel(1), '1 star, 1 time');
+    expect(routineStarsLabel(12), '3 stars, 12 times');
   });
 
   test('an old save with no routines gains the hip circuit', () {
