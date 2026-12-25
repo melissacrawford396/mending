@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mending/data/store.dart';
 import 'package:mending/domain/body_area.dart';
 import 'package:mending/domain/exercise_order.dart';
+import 'package:mending/domain/home_tab.dart';
 import 'package:mending/domain/movement_type.dart';
 import 'package:mending/domain/my_exercise.dart';
 import 'package:mending/domain/rank.dart';
@@ -501,13 +502,13 @@ void main() {
     });
     expect(routine.frequencyDays, 3);
     expect(routine.frequencyPerDay, 1);
-    expect(routine.kind, RoutineKind.main);
+    expect(routine.kind, homeTabMainId);
     final saved = routine.toJson();
     expect(saved['frequencyDays'], 3);
     expect(saved.containsKey('cooldownDays'), isFalse);
     expect(
       Routine.fromJson({...saved, 'kind': 'warmup'}).kind,
-      RoutineKind.warmup,
+      homeTabWarmupId,
     );
 
     final exercise = MyExercise.fromJson({
@@ -558,35 +559,35 @@ void main() {
     expect(end.map((slot) => slot.id), ['b', 'c', 'd', 'a']);
   });
 
-  test('placeRoutine reorders within a kind and can change kind', () {
-    Routine row(String id, RoutineKind kind) =>
+  test('placeRoutine reorders within a tab and can change tab', () {
+    Routine row(String id, String kind) =>
         Routine(id: id, name: id, kind: kind);
     final routines = [
-      row('a', RoutineKind.main),
-      row('w', RoutineKind.warmup),
-      row('b', RoutineKind.main),
-      row('c', RoutineKind.cooldown),
+      row('a', homeTabMainId),
+      row('w', homeTabWarmupId),
+      row('b', homeTabMainId),
+      row('c', homeTabCooldownId),
     ];
 
-    final within = placeRoutine(routines, 'a', RoutineKind.main, 2);
+    final within = placeRoutine(routines, 'a', homeTabMainId, 2);
     expect(within.map((routine) => routine.id), ['w', 'b', 'a', 'c']);
-    expect(within[2].kind, RoutineKind.main);
-    expect(within[0].kind, RoutineKind.warmup);
-    expect(within.last.kind, RoutineKind.cooldown);
+    expect(within[2].kind, homeTabMainId);
+    expect(within[0].kind, homeTabWarmupId);
+    expect(within.last.kind, homeTabCooldownId);
 
-    final across = placeRoutine(routines, 'a', RoutineKind.cooldown, 0);
+    final across = placeRoutine(routines, 'a', homeTabCooldownId, 0);
     expect(across.map((routine) => routine.id), ['w', 'b', 'a', 'c']);
-    expect(across[2].kind, RoutineKind.cooldown);
-    expect(across.last.kind, RoutineKind.cooldown);
-    expect(across[1].kind, RoutineKind.main);
+    expect(across[2].kind, homeTabCooldownId);
+    expect(across.last.kind, homeTabCooldownId);
+    expect(across[1].kind, homeTabMainId);
 
-    final pastEnd = placeRoutine(routines, 'w', RoutineKind.cooldown, 5);
+    final pastEnd = placeRoutine(routines, 'w', homeTabCooldownId, 5);
     expect(pastEnd.map((routine) => routine.id), ['a', 'b', 'c', 'w']);
-    expect(pastEnd.last.kind, RoutineKind.cooldown);
-    expect(pastEnd[0].kind, RoutineKind.main);
-    expect(pastEnd[1].kind, RoutineKind.main);
+    expect(pastEnd.last.kind, homeTabCooldownId);
+    expect(pastEnd[0].kind, homeTabMainId);
+    expect(pastEnd[1].kind, homeTabMainId);
 
-    final missing = placeRoutine(routines, 'missing', RoutineKind.warmup, 0);
+    final missing = placeRoutine(routines, 'missing', homeTabWarmupId, 0);
     expect(identical(missing, routines), isTrue);
   });
 

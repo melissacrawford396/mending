@@ -1,3 +1,4 @@
+import 'home_tab.dart';
 import 'readiness.dart';
 import 'routine.dart';
 
@@ -9,62 +10,43 @@ class HomeRoutine {
   final ExerciseStatus status;
 }
 
-/// Ready, waiting, warmup, and cooldown buckets for the open profile.
+/// Routines on one Home tab, in saved order. Waiting routines stay in that
+/// order with the ready ones.
 class HomeListPlan {
-  const HomeListPlan({
-    required this.ready,
-    required this.waiting,
-    required this.warmups,
-    required this.cooldowns,
-  });
+  const HomeListPlan({required this.rows});
 
-  final List<HomeRoutine> ready;
-  final List<HomeRoutine> waiting;
-  final List<HomeRoutine> warmups;
-  final List<HomeRoutine> cooldowns;
+  final List<HomeRoutine> rows;
 }
 
-/// Bucket [routines] the way Home shows them. Waiting is oldest play last.
+/// Routines on [tabId], in saved order. An unknown tab id uses the first tab.
 HomeListPlan homeListPlan({
   required List<Routine> routines,
+  required List<HomeTab> tabs,
+  required String tabId,
   required DateTime now,
 }) {
-  final ready = <HomeRoutine>[];
-  final waiting = <HomeRoutine>[];
-  final warmups = <HomeRoutine>[];
-  final cooldowns = <HomeRoutine>[];
+  final known = {for (final tab in tabs) tab.id};
+  final fallback = tabs.isEmpty ? homeTabMainId : tabs.first.id;
+  final open = known.contains(tabId) ? tabId : fallback;
+  final rows = <HomeRoutine>[];
   for (final routine in routines) {
-    final status = exerciseStatus(
-      now: now,
-      completedTimes: routine.playedAt,
-      frequency: routine.frequency,
+    final kind = known.contains(routine.kind) ? routine.kind : fallback;
+    if (kind != open) continue;
+    rows.add(
+      HomeRoutine(
+        routine: routine,
+        status: exerciseStatus(
+          now: now,
+          completedTimes: routine.playedAt,
+          frequency: routine.frequency,
+        ),
+      ),
     );
-    final row = HomeRoutine(routine: routine, status: status);
-    switch (routine.kind) {
-      case RoutineKind.main:
-        if (status.ready) {
-          ready.add(row);
-        } else {
-          waiting.add(row);
-        }
-      case RoutineKind.warmup:
-        warmups.add(row);
-      case RoutineKind.cooldown:
-        cooldowns.add(row);
-    }
   }
-  waiting.sort(
-    (a, b) => a.routine.playedAt.last.compareTo(b.routine.playedAt.last),
-  );
-  return HomeListPlan(
-    ready: ready,
-    waiting: waiting,
-    warmups: warmups,
-    cooldowns: cooldowns,
-  );
+  return HomeListPlan(rows: rows);
 }
 
-/// Where a drop lands in one Home section. [visible] is the row under the pointer.
+/// Where a drop lands in one Home tab. [visible] is the row under the pointer.
 int homeDropIndex({
   required List<Routine> group,
   required List<Routine> shown,

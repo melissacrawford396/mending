@@ -7,12 +7,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../domain/home_list.dart';
+import '../domain/home_tab.dart';
 import '../domain/readiness.dart';
 import '../domain/reminders.dart';
 import '../domain/routine.dart';
 import '../domain/tab_icon_size.dart';
+import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'app_menu.dart';
+import 'home_tabs.dart';
 import 'history_page.dart';
 import 'pick_exercise_page.dart';
 import 'review_page.dart';
@@ -328,26 +331,20 @@ class HomeList extends StatefulWidget {
   State<HomeList> createState() => _HomeListState();
 }
 
-enum _Arrival { grey, notice, leaving, arriving }
-
-/// A routine opened from Waiting dissolves there instead of moving through Main.
-enum _WaitPhase { hold, leaving, arriving }
-
 class _HomeListState extends State<HomeList> {
   String? _arrivingId;
-  var _notice = false;
-  var _moved = false;
-  _WaitPhase? _waitPhase;
-  _RoutineOrigin? _origin;
-  final _arrivalTimers = <Timer>[];
-  final _originKey = GlobalKey();
   final _arrivingKey = GlobalKey();
   final _scroll = ScrollController();
+  String? _tabId;
   String? _draggingId;
   _RoutineDrop? _over;
   Offset? _dragGlobal;
+  Offset? _pointerStart;
+  var _holdMenu = false;
   Timer? _edgeScroll;
-  var _mainShown = 5;
+  Timer? _tabHover;
+  String? _hoverTabId;
+  var _shown = 5;
   var _searchOpen = false;
   final _query = TextEditingController();
 
@@ -355,6 +352,10 @@ class _HomeListState extends State<HomeList> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final model = MendingScope.of(context);
+    final tabs = model.ownHomeTabs;
+    if (_tabId == null || !tabs.any((tab) => tab.id == _tabId)) {
+      _tabId = tabs.first.id;
+    }
     final id = model.justCompletedId;
     if (id == null || id == _arrivingId || model.findRoutine(id) == null) {
       return;
@@ -363,88 +364,24 @@ class _HomeListState extends State<HomeList> {
   }
 
   void _startArrival(String id) {
-    for (final timer in _arrivalTimers) {
-      timer.cancel();
-    }
-    _arrivalTimers.clear();
-    final origin = _origin;
-    final fromWaiting = origin != null && origin.id == id && origin.waiting;
-    if (!fromWaiting &&
-        origin != null &&
-        origin.id == id &&
-        origin.index >= _mainShown) {
-      _mainShown = origin.index + 1;
-    }
-    if (fromWaiting) {
-      _arrivalTimers
-        ..add(
-          Timer(const Duration(milliseconds: 800), () {
-            if (!mounted) return;
-            setState(() => _waitPhase = _WaitPhase.leaving);
-          }),
-        )
-        ..add(
-          Timer(const Duration(milliseconds: 1500), () {
-            if (!mounted) return;
-            setState(() => _waitPhase = _WaitPhase.arriving);
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) => _revealArriving(const Duration(milliseconds: 1100)),
-            );
-          }),
-        )
-        ..add(
-          Timer(const Duration(milliseconds: 2700), () {
-            if (!mounted) return;
-            setState(() {
-              _arrivingId = null;
-              _waitPhase = null;
-            });
-            MendingScope.of(context).clearJustCompleted();
-          }),
-        );
-    } else {
-      _arrivalTimers
-        ..add(
-          Timer(const Duration(milliseconds: 800), () {
-            if (!mounted) return;
-            setState(() => _notice = true);
-          }),
-        )
-        ..add(
-          Timer(const Duration(milliseconds: 2800), () {
-            if (!mounted) return;
-            setState(() => _moved = true);
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) => _revealArriving(const Duration(milliseconds: 1100)),
-            );
-          }),
-        )
-        ..add(
-          Timer(const Duration(milliseconds: 4200), () {
-            if (!mounted) return;
-            setState(() => _arrivingId = null);
-            MendingScope.of(context).clearJustCompleted();
-          }),
-        );
-    }
+    final routine = MendingScope.of(context).findRoutine(id);
+    if (routine != null) _tabId = routine.kind;
     _arrivingId = id;
-    _notice = false;
-    _moved = false;
-    _waitPhase = fromWaiting ? _WaitPhase.hold : null;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _revealOrigin());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealArriving());
+    Timer(const Duration(milliseconds: 1600), () {
+      if (!mounted) return;
+      setState(() => _arrivingId = null);
+      MendingScope.of(context).clearJustCompleted();
+    });
   }
 
-  void _revealOrigin({bool retry = true}) {
+  void _revealArriving({bool retry = true}) {
     if (!mounted) return;
-    if (!_centerOn(_originKey, Duration.zero) && retry) {
+    if (!_centerOn(_arrivingKey, const Duration(milliseconds: 400)) && retry) {
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _revealOrigin(retry: false),
+        (_) => _revealArriving(retry: false),
       );
     }
-  }
-
-  void _revealArriving(Duration duration) {
-    _centerOn(_arrivingKey, duration);
   }
 
   /// Scrolls [key] to the middle of the list. False when it is not laid out.
@@ -466,10 +403,8 @@ class _HomeListState extends State<HomeList> {
 
   @override
   void dispose() {
-    for (final timer in _arrivalTimers) {
-      timer.cancel();
-    }
     _edgeScroll?.cancel();
+    _tabHover?.cancel();
     _scroll.dispose();
     _query.dispose();
     super.dispose();
@@ -484,6 +419,10 @@ class _HomeListState extends State<HomeList> {
 
   void _trackDrag(Offset global) {
     _dragGlobal = global;
+    final start = _pointerStart;
+    if (start != null && (global - start).distance > 12) {
+      _holdMenu = false;
+    }
     if (_nudgeScroll()) {
       _edgeScroll ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
         if (!mounted || _draggingId == null) {
@@ -530,33 +469,71 @@ class _HomeListState extends State<HomeList> {
     return true;
   }
 
-  void _hover(RoutineKind kind, int index) {
+  void _hover(String tabId, int index) {
     final over = _over;
-    if (over != null && over.kind == kind && over.index == index) return;
-    setState(() => _over = _RoutineDrop(kind, index));
+    if (over != null && over.tabId == tabId && over.index == index) return;
+    setState(() => _over = _RoutineDrop(tabId, index));
+  }
+
+  void _hoverTab(String tabId) {
+    if (_hoverTabId == tabId) return;
+    _hoverTabId = tabId;
+    _tabHover?.cancel();
+    if (tabId == _tabId) return;
+    _tabHover = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted || _draggingId == null || _hoverTabId != tabId) return;
+      setState(() {
+        _tabId = tabId;
+        _shown = 5;
+        _over = null;
+      });
+    });
   }
 
   void _endDrag() {
     _stopEdgeScroll();
-    if (!mounted || (_draggingId == null && _over == null)) return;
+    _tabHover?.cancel();
+    _hoverTabId = null;
+    if (!mounted || (_draggingId == null && _over == null && !_holdMenu)) {
+      return;
+    }
     setState(() {
       _draggingId = null;
       _over = null;
     });
   }
 
-  Future<void> _drop(String id, RoutineKind kind, int overIndex) async {
+  Future<void> _drop(String id, String tabId, int overIndex) async {
     _stopEdgeScroll();
+    _tabHover?.cancel();
     if (!mounted) return;
+    if (_holdMenu) return;
     setState(() {
       _draggingId = null;
       _over = null;
     });
-    await MendingScope.of(context).moveRoutine(id, kind, overIndex);
+    await MendingScope.of(context).moveRoutine(id, tabId, overIndex);
   }
 
-  void _open(Routine routine, {required bool inWaiting, required int index}) {
-    _origin = _RoutineOrigin(id: routine.id, waiting: inWaiting, index: index);
+  Future<void> _dropOnTab(String id, String tabId) async {
+    _stopEdgeScroll();
+    _tabHover?.cancel();
+    if (!mounted) return;
+    if (_holdMenu) return;
+    setState(() {
+      _draggingId = null;
+      _over = null;
+      _tabId = tabId;
+      _shown = 5;
+    });
+    final group = [
+      for (final routine in MendingScope.of(context).ownRoutines)
+        if (routine.kind == tabId) routine,
+    ];
+    await MendingScope.of(context).moveRoutine(id, tabId, group.length);
+  }
+
+  void _open(Routine routine) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RoutineEditPage(routineId: routine.id),
@@ -564,409 +541,389 @@ class _HomeListState extends State<HomeList> {
     );
   }
 
-  int _indexIn(List<_RoutineSpot> spots, String id) {
-    final at = spots.indexWhere((spot) => spot.routine.id == id);
-    return at < 0 ? 0 : at;
+  Future<void> _addTab() async {
+    final name = await askHomeTabName(
+      context,
+      title: 'New tab',
+      confirm: 'Add',
+    );
+    if (name == null || !mounted) return;
+    final tab = await MendingScope.of(context).addHomeTab(name);
+    if (tab == null || !mounted) return;
+    setState(() {
+      _tabId = tab.id;
+      _shown = 5;
+    });
   }
 
-  /// Where a Main routine sits while it is shown leaving Main.
-  ///
-  /// No saved origin means it was not opened from Home, so it stays at the end.
-  int _mainSlot(int length) {
-    final origin = _origin;
-    if (origin == null || origin.id != _arrivingId || origin.waiting) {
-      return length;
+  Future<void> _showHoldMenu(
+    BuildContext rowContext,
+    Routine routine,
+    int index,
+    int length,
+  ) async {
+    final box = rowContext.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final overlay = Overlay.of(rowContext).context.findRenderObject();
+    if (overlay is! RenderBox) return;
+    final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final selected = await showMenu<String>(
+      context: rowContext,
+      position: RelativeRect.fromLTRB(
+        origin.dx,
+        origin.dy + box.size.height,
+        overlay.size.width - origin.dx - box.size.width,
+        overlay.size.height - origin.dy,
+      ),
+      items: [
+        const PopupMenuItem(value: 'move', child: Text('Move to…')),
+        PopupMenuItem(
+          value: 'up',
+          enabled: index > 0,
+          child: const Text('Move up'),
+        ),
+        PopupMenuItem(
+          value: 'down',
+          enabled: index < length - 1,
+          child: const Text('Move down'),
+        ),
+      ],
+    );
+    if (!mounted || selected == null) return;
+    final model = MendingScope.of(context);
+    if (selected == 'up') {
+      await model.moveRoutine(routine.id, routine.kind, index - 1);
+      return;
     }
-    final at = origin.index;
-    if (at <= 0) return 0;
-    if (at >= length) return length;
-    return at;
-  }
-
-  Key? _returnKey(_RoutineSpot spot) {
-    if (spot.routine.id != _arrivingId) return null;
-    if (spot.arrival == _Arrival.arriving) return _arrivingKey;
-    if (spot.arrival == _Arrival.leaving) return null;
-    return _originKey;
+    if (selected == 'down') {
+      await model.moveRoutine(routine.id, routine.kind, index + 2);
+      return;
+    }
+    if (selected != 'move') return;
+    if (!rowContext.mounted) return;
+    final tabs = model.ownHomeTabs;
+    final tabId = await showMenu<String>(
+      context: rowContext,
+      position: RelativeRect.fromLTRB(
+        origin.dx,
+        origin.dy + box.size.height,
+        overlay.size.width - origin.dx - box.size.width,
+        overlay.size.height - origin.dy,
+      ),
+      items: [
+        for (final tab in tabs)
+          PopupMenuItem(
+            key: Key('home-move-${tab.id}'),
+            value: tab.id,
+            child: Text(tab.name),
+          ),
+      ],
+    );
+    if (tabId == null || !mounted) return;
+    final group = [
+      for (final row in model.ownRoutines)
+        if (row.kind == tabId) row,
+    ];
+    await model.moveRoutine(routine.id, tabId, group.length);
+    if (!mounted) return;
+    setState(() {
+      _tabId = tabId;
+      _shown = 5;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final model = MendingScope.of(context);
-    final ink = context.mending.ink;
-    final listed = homeListPlan(routines: model.ownRoutines, now: model.now());
-    final ready = [for (final row in listed.ready) _spot(row)];
-    final waiting = [for (final row in listed.waiting) _spot(row)];
-    final warmups = [for (final row in listed.warmups) _spot(row)];
-    final cooldowns = [for (final row in listed.cooldowns) _spot(row)];
-    final arrivingIndex = waiting.indexWhere(
-      (spot) => spot.routine.id == _arrivingId,
-    );
-    final origin = _origin;
-    final fromWaiting =
-        origin != null && origin.id == _arrivingId && origin.waiting;
-    if (arrivingIndex >= 0 && fromWaiting) {
-      final spot = waiting.removeAt(arrivingIndex);
-      if (_waitPhase == _WaitPhase.arriving) {
-        final dest = arrivingIndex > waiting.length
-            ? waiting.length
-            : arrivingIndex;
-        waiting.insert(dest, spot.withArrival(_Arrival.arriving));
-      } else {
-        var at = origin.index;
-        if (at < 0) at = 0;
-        if (at > waiting.length) at = waiting.length;
-        final phase = _waitPhase == _WaitPhase.leaving
-            ? _Arrival.leaving
-            : _Arrival.grey;
-        waiting.insert(at, spot.withArrival(phase));
-      }
-    } else if (arrivingIndex >= 0) {
-      final spot = waiting[arrivingIndex];
-      final at = _mainSlot(ready.length);
-      if (_moved) {
-        ready.insert(at, spot.withArrival(_Arrival.leaving));
-        waiting[arrivingIndex] = spot.withArrival(_Arrival.arriving);
-      } else {
-        waiting.removeAt(arrivingIndex);
-        ready.insert(
-          at,
-          spot.withArrival(_notice ? _Arrival.notice : _Arrival.grey),
-        );
-      }
-    }
-    bool matches(Routine routine) {
-      final needle = _query.text.trim().toLowerCase();
-      if (needle.isEmpty) return true;
-      if (routine.name.toLowerCase().contains(needle)) return true;
-      for (final slot in routine.slots) {
-        final id = slot.movementId;
-        if (id == null) continue;
-        final name = model.catalog.find(id)?.name.toLowerCase();
-        if (name != null && name.contains(needle)) return true;
-      }
-      return false;
-    }
-
-    final matchedReady = [
-      for (final spot in ready)
-        if (matches(spot.routine)) spot,
+    final tabs = model.ownHomeTabs;
+    final tabId = _tabId ?? tabs.first.id;
+    final spots = _spots(model, tabs, tabId);
+    final matched = [
+      for (final spot in spots)
+        if (_matches(model, spot.routine)) spot,
     ];
-    final matchedWaiting = [
-      for (final spot in waiting)
-        if (matches(spot.routine)) spot,
-    ];
-    final matchedWarmups = [
-      for (final spot in warmups)
-        if (matches(spot.routine)) spot,
-    ];
-    final matchedCooldowns = [
-      for (final spot in cooldowns)
-        if (matches(spot.routine)) spot,
-    ];
-    final mainVisible = matchedReady.take(_mainShown).toList();
-    if (_arrivingId != null) {
-      for (final spot in ready) {
-        if (spot.routine.id != _arrivingId) continue;
-        if (mainVisible.any((row) => row.routine.id == spot.routine.id)) {
-          break;
-        }
-        mainVisible.add(spot);
-        break;
-      }
-    }
-
-    int dropIndex({
-      required RoutineKind kind,
-      required List<_RoutineSpot> shown,
-      required List<_RoutineSpot> source,
-      required bool cap,
-      required int visible,
-    }) {
-      return homeDropIndex(
-        group: [
-          for (final routine in model.ownRoutines)
-            if (routine.kind == kind) routine,
-        ],
-        shown: [for (final spot in shown) spot.routine],
-        source: [for (final spot in source) spot.routine],
-        cap: cap,
-        visible: visible,
-      );
-    }
-
-    int mainKindIndex(int visible) {
-      return dropIndex(
-        kind: RoutineKind.main,
-        shown: mainVisible,
-        source: matchedReady,
-        cap: true,
-        visible: visible,
-      );
-    }
-
-    int warmupIndex(int visible) {
-      return dropIndex(
-        kind: RoutineKind.warmup,
-        shown: matchedWarmups,
-        source: matchedWarmups,
-        cap: false,
-        visible: visible,
-      );
-    }
-
-    int cooldownIndex(int visible) {
-      return dropIndex(
-        kind: RoutineKind.cooldown,
-        shown: matchedCooldowns,
-        source: matchedCooldowns,
-        cap: false,
-        visible: visible,
-      );
-    }
-
+    final visible = _visible(spots, matched);
     return Stack(
       children: [
-        ListView(
-          key: const Key('home-list'),
-          controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Routines',
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  key: const Key('home-search'),
-                  tooltip: 'Search',
-                  onPressed: _toggleSearch,
-                  style: IconButton.styleFrom(
-                    side: BorderSide(
-                      color: ink.withValues(alpha: paletteAlpha45),
-                    ),
-                    shape: const CircleBorder(),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.all(8),
-                    minimumSize: const Size.square(40),
-                  ),
-                  icon: Icon(Icons.search, color: ink, size: 24),
-                ),
-              ],
-            ),
-            if (_searchOpen)
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 4),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: context.mending.paper,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: ink.withValues(alpha: paletteFaintLine),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Icon(Icons.search, size: 20, color: ink),
-                      ),
-                      Expanded(
-                        child: TextField(
-                          key: const Key('home-routine-search'),
-                          controller: _query,
-                          autofocus: true,
-                          textInputAction: TextInputAction.search,
-                          onChanged: (_) => setState(() {}),
-                          style: TextStyle(color: ink, fontSize: 16),
-                          decoration: const InputDecoration(
-                            isCollapsed: true,
-                            border: InputBorder.none,
-                            hintText: 'Search',
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(vertical: 10),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            _homeHeader(context, tabs, tabId),
+            Expanded(
+              child: _routineList(
+                model: model,
+                tabId: tabId,
+                spots: spots,
+                matched: matched,
+                visible: visible,
               ),
-            if (model.ownRoutines.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-                child: Text(
-                  'No routines yet.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: ink.withValues(alpha: paletteMutedAlpha),
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-            ..._kindSection(
-              kind: RoutineKind.main,
-              title: 'Main',
-              spots: mainVisible,
-              order: ready,
-              kindIndex: mainKindIndex,
-              checked: (_) => false,
-              batchBreaks: true,
-              footer: _mainFold(
-                onMore: matchedReady.length > _mainShown
-                    ? () => setState(() => _mainShown += 5)
-                    : null,
-                onLess: _mainShown > 5 && matchedReady.length > 5
-                    ? () => setState(() => _mainShown -= 5)
-                    : null,
-              ),
-            ),
-            if (matchedWaiting.isNotEmpty) ...[
-              const _SectionTitle('Waiting', compact: true),
-              for (final spot in matchedWaiting)
-                _AnimatedRoutine(
-                  key: _returnKey(spot),
-                  spot: spot,
-                  onTap: () => _open(
-                    spot.routine,
-                    inWaiting: true,
-                    index: _indexIn(waiting, spot.routine.id),
-                  ),
-                  checked: true,
-                ),
-            ],
-            ..._divided(
-              _kindSection(
-                kind: RoutineKind.warmup,
-                title: 'Warmup',
-                spots: matchedWarmups,
-                order: warmups,
-                kindIndex: warmupIndex,
-                checked: (spot) => !spot.status.ready,
-              ),
-              ruleKey: const Key('home-rule-warmup'),
-            ),
-            ..._divided(
-              _kindSection(
-                kind: RoutineKind.cooldown,
-                title: 'Cooldown',
-                spots: matchedCooldowns,
-                order: cooldowns,
-                kindIndex: cooldownIndex,
-                checked: (spot) => !spot.status.ready,
-              ),
-              ruleKey: const Key('home-rule-cooldown'),
             ),
           ],
         ),
-        const Positioned(
+        Positioned(
           left: 0,
           right: 0,
           bottom: 8,
-          child: Center(child: _MakeRoutineButton()),
+          child: Center(child: _MakeRoutineButton(tabId: tabId)),
         ),
       ],
     );
   }
 
-  Widget? _mainFold({
-    required VoidCallback? onMore,
-    required VoidCallback? onLess,
-  }) {
-    if (onMore == null && onLess == null) return null;
-    return _MainFold(onMore: onMore, onLess: onLess);
-  }
-
-  List<Widget> _divided(List<Widget> section, {required Key ruleKey}) {
-    if (section.isEmpty) return section;
-    return [_SectionRule(ruleKey: ruleKey), ...section];
-  }
-
-  List<Widget> _kindSection({
-    required RoutineKind kind,
-    required String title,
-    required List<_RoutineSpot> spots,
-    required List<_RoutineSpot> order,
-    required int Function(int visible) kindIndex,
-    required bool Function(_RoutineSpot spot) checked,
-    Widget? footer,
-    bool batchBreaks = false,
-  }) {
-    if (spots.isEmpty && _draggingId == null) return const [];
+  List<_RoutineSpot> _spots(AppModel model, List<HomeTab> tabs, String tabId) {
+    final listed = homeListPlan(
+      routines: model.ownRoutines,
+      tabs: tabs,
+      tabId: tabId,
+      now: model.now(),
+    );
     return [
-      _SectionTitle(title),
-      for (var i = 0; i < spots.length; i++)
-        if (batchBreaks && (i + 1) % 5 == 0 && i + 1 < spots.length)
-          _OpenedBreak(
-            row: _dragRow(
-              spot: spots[i],
-              kind: kind,
-              index: i,
-              sectionIndex: _indexIn(order, spots[i].routine.id),
-              kindIndex: kindIndex,
-              checked: checked(spots[i]),
-            ),
-            mark: _BatchMark(key: Key('home-main-break-${i + 1}')),
-          )
-        else
-          _dragRow(
-            spot: spots[i],
-            kind: kind,
-            index: i,
-            sectionIndex: _indexIn(order, spots[i].routine.id),
-            kindIndex: kindIndex,
-            checked: checked(spots[i]),
-          ),
-      _endTarget(
-        kind: kind,
-        index: spots.length,
-        kindIndex: kindIndex,
-        roomy: spots.isEmpty,
-      ),
-      if (footer != null) footer,
+      for (final row in listed.rows)
+        _RoutineSpot(routine: row.routine, status: row.status),
     ];
+  }
+
+  bool _matches(AppModel model, Routine routine) {
+    final needle = _query.text.trim().toLowerCase();
+    if (needle.isEmpty) return true;
+    if (routine.name.toLowerCase().contains(needle)) return true;
+    for (final slot in routine.slots) {
+      final id = slot.movementId;
+      if (id == null) continue;
+      final name = model.catalog.find(id)?.name.toLowerCase();
+      if (name != null && name.contains(needle)) return true;
+    }
+    return false;
+  }
+
+  List<_RoutineSpot> _visible(
+    List<_RoutineSpot> spots,
+    List<_RoutineSpot> matched,
+  ) {
+    final visible = matched.take(_shown).toList();
+    if (_arrivingId == null) return visible;
+    for (final spot in spots) {
+      if (spot.routine.id != _arrivingId) continue;
+      if (visible.any((row) => row.routine.id == spot.routine.id)) break;
+      visible.add(spot);
+      break;
+    }
+    return visible;
+  }
+
+  Widget _homeHeader(BuildContext context, List<HomeTab> tabs, String tabId) {
+    final ink = context.mending.ink;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Routines',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const Key('home-search'),
+                tooltip: 'Search',
+                onPressed: _toggleSearch,
+                style: IconButton.styleFrom(
+                  side: BorderSide(
+                    color: ink.withValues(alpha: paletteAlpha45),
+                  ),
+                  shape: const CircleBorder(),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.all(8),
+                  minimumSize: const Size.square(40),
+                ),
+                icon: Icon(Icons.search, color: ink, size: 24),
+              ),
+            ],
+          ),
+          if (_searchOpen) _searchField(ink),
+          const SizedBox(height: 12),
+          HomeTabStrip(
+            tabs: tabs,
+            selectedId: tabId,
+            dragging: _draggingId != null,
+            onSelect: (id) => setState(() {
+              _tabId = id;
+              _shown = 5;
+            }),
+            onAdd: _addTab,
+            onEdit: () => showHomeTabEditor(context),
+            onHoverTab: _hoverTab,
+            onDropOnTab: (id) {
+              final dragging = _draggingId;
+              if (dragging == null) return;
+              unawaited(_dropOnTab(dragging, id));
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchField(Color ink) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.mending.paper,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: ink.withValues(alpha: paletteFaintLine)),
+        ),
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Icon(Icons.search, size: 20, color: ink),
+            ),
+            Expanded(
+              child: TextField(
+                key: const Key('home-routine-search'),
+                controller: _query,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
+                style: TextStyle(color: ink, fontSize: 16),
+                decoration: const InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: 'Search',
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 10),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _routineList({
+    required AppModel model,
+    required String tabId,
+    required List<_RoutineSpot> spots,
+    required List<_RoutineSpot> matched,
+    required List<_RoutineSpot> visible,
+  }) {
+    final ink = context.mending.ink;
+    int dropIndex(int visibleIndex) {
+      return homeDropIndex(
+        group: [
+          for (final routine in model.ownRoutines)
+            if (routine.kind == tabId) routine,
+        ],
+        shown: [for (final spot in visible) spot.routine],
+        source: [for (final spot in matched) spot.routine],
+        cap: true,
+        visible: visibleIndex,
+      );
+    }
+
+    return ListView(
+      key: const Key('home-list'),
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+      children: [
+        if (model.ownRoutines.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+            child: Text(
+              'No routines yet.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: ink.withValues(alpha: paletteMutedAlpha),
+                fontSize: 16,
+              ),
+            ),
+          ),
+        for (var i = 0; i < visible.length; i++)
+          if ((i + 1) % 5 == 0 && i + 1 < visible.length)
+            _OpenedBreak(
+              row: _dragRow(
+                spot: visible[i],
+                tabId: tabId,
+                index: i,
+                sectionIndex: spots.indexWhere(
+                  (spot) => spot.routine.id == visible[i].routine.id,
+                ),
+                sectionLength: spots.length,
+                dropIndex: dropIndex,
+              ),
+              mark: _BatchMark(key: Key('home-tab-break-${i + 1}')),
+            )
+          else
+            _dragRow(
+              spot: visible[i],
+              tabId: tabId,
+              index: i,
+              sectionIndex: spots.indexWhere(
+                (spot) => spot.routine.id == visible[i].routine.id,
+              ),
+              sectionLength: spots.length,
+              dropIndex: dropIndex,
+            ),
+        _endTarget(
+          tabId: tabId,
+          index: visible.length,
+          dropIndex: dropIndex,
+          roomy: visible.isEmpty,
+        ),
+        if (matched.length > _shown || (_shown > 5 && matched.length > 5))
+          _MainFold(
+            onMore: matched.length > _shown
+                ? () => setState(() => _shown += 5)
+                : null,
+            onLess: _shown > 5 && matched.length > 5
+                ? () => setState(() => _shown -= 5)
+                : null,
+          ),
+      ],
+    );
   }
 
   Widget _dragRow({
     required _RoutineSpot spot,
-    required RoutineKind kind,
+    required String tabId,
     required int index,
     required int sectionIndex,
-    required int Function(int visible) kindIndex,
-    required bool checked,
+    required int sectionLength,
+    required int Function(int visible) dropIndex,
   }) {
     Widget card({bool keyed = true}) {
-      return _AnimatedRoutine(
-        key: keyed ? _returnKey(spot) : null,
+      return _RoutineCard(
+        key: keyed && spot.routine.id == _arrivingId ? _arrivingKey : null,
         spot: spot,
-        onTap: () => _open(spot.routine, inWaiting: false, index: sectionIndex),
-        checked: checked,
+        onTap: () => _open(spot.routine),
+        checked: !spot.status.ready,
+        grey: !spot.status.ready,
       );
     }
 
-    final canDrag = spot.arrival == null;
     return DragTarget<String>(
-      onMove: (_) => _hover(kind, index),
+      onMove: (_) => _hover(tabId, index),
       onAcceptWithDetails: (details) {
-        unawaited(_drop(details.data, kind, kindIndex(index)));
+        unawaited(_drop(details.data, tabId, dropIndex(index)));
       },
       builder: (context, _, _) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_over?.kind == kind && _over?.index == index)
+            if (_over?.tabId == tabId && _over?.index == index)
               const _HomeInsertBar(),
-            if (!canDrag)
-              card()
-            else
-              LongPressDraggable<String>(
+            Listener(
+              onPointerDown: (event) => _pointerStart = event.position,
+              child: LongPressDraggable<String>(
                 key: ValueKey('drag-${spot.routine.id}'),
                 delay: kLongPressTimeout,
                 data: spot.routine.id,
@@ -979,12 +936,31 @@ class _HomeListState extends State<HomeList> {
                 ),
                 onDragStarted: () {
                   if (!mounted) return;
-                  setState(() => _draggingId = spot.routine.id);
+                  setState(() {
+                    _draggingId = spot.routine.id;
+                    _holdMenu = true;
+                  });
                 },
                 onDragUpdate: (details) => _trackDrag(details.globalPosition),
-                onDragEnd: (_) => _endDrag(),
+                onDragEnd: (details) {
+                  final menu = _holdMenu;
+                  final rowContext = context;
+                  _holdMenu = false;
+                  _endDrag();
+                  if (menu && mounted) {
+                    unawaited(
+                      _showHoldMenu(
+                        rowContext,
+                        spot.routine,
+                        sectionIndex < 0 ? 0 : sectionIndex,
+                        sectionLength,
+                      ),
+                    );
+                  }
+                },
                 child: card(),
               ),
+            ),
           ],
         );
       },
@@ -992,22 +968,21 @@ class _HomeListState extends State<HomeList> {
   }
 
   Widget _endTarget({
-    required RoutineKind kind,
+    required String tabId,
     required int index,
-    required int Function(int visible) kindIndex,
+    required int Function(int visible) dropIndex,
     required bool roomy,
   }) {
-    final hot = _over?.kind == kind && _over?.index == index;
-    // The extra space is only a drop target while a row is moving.
+    final hot = _over?.tabId == tabId && _over?.index == index;
     final height = _draggingId == null ? 0.0 : (roomy ? 48.0 : 36.0);
     return DragTarget<String>(
-      onMove: (_) => _hover(kind, index),
+      onMove: (_) => _hover(tabId, index),
       onAcceptWithDetails: (details) {
-        unawaited(_drop(details.data, kind, kindIndex(index)));
+        unawaited(_drop(details.data, tabId, dropIndex(index)));
       },
       builder: (context, _, _) {
         return SizedBox(
-          key: Key('home-end-${kind.name}'),
+          key: Key('home-end-$tabId'),
           height: height,
           child: hot ? const _HomeInsertBar() : const SizedBox.shrink(),
         );
@@ -1016,124 +991,18 @@ class _HomeListState extends State<HomeList> {
   }
 }
 
-_RoutineSpot _spot(HomeRoutine row) {
-  return _RoutineSpot(routine: row.routine, status: row.status);
-}
-
 class _RoutineDrop {
-  const _RoutineDrop(this.kind, this.index);
+  const _RoutineDrop(this.tabId, this.index);
 
-  final RoutineKind kind;
-  final int index;
-}
-
-/// Where a routine sat in Home when it was opened.
-class _RoutineOrigin {
-  const _RoutineOrigin({
-    required this.id,
-    required this.waiting,
-    required this.index,
-  });
-
-  final String id;
-
-  /// True when the row was in Waiting, not Main, Warmup, or Cooldown.
-  final bool waiting;
+  final String tabId;
   final int index;
 }
 
 class _RoutineSpot {
-  const _RoutineSpot({
-    required this.routine,
-    required this.status,
-    this.arrival,
-  });
+  const _RoutineSpot({required this.routine, required this.status});
 
   final Routine routine;
   final ExerciseStatus status;
-  final _Arrival? arrival;
-
-  _RoutineSpot withArrival(_Arrival arrival) {
-    return _RoutineSpot(routine: routine, status: status, arrival: arrival);
-  }
-}
-
-class _AnimatedRoutine extends StatelessWidget {
-  const _AnimatedRoutine({
-    super.key,
-    required this.spot,
-    required this.onTap,
-    this.checked = false,
-  });
-
-  final _RoutineSpot spot;
-  final VoidCallback onTap;
-  final bool checked;
-
-  @override
-  Widget build(BuildContext context) {
-    final id = spot.routine.id;
-    final row = _RoutineCard(spot: spot, onTap: onTap, checked: checked);
-    switch (spot.arrival) {
-      case null:
-        return row;
-      case _Arrival.grey:
-      case _Arrival.notice:
-        return _FadedHold(
-          key: ValueKey(id),
-          message: spot.arrival == _Arrival.notice,
-          child: _RoutineCard(
-            spot: spot,
-            onTap: onTap,
-            done: true,
-            checked: checked,
-          ),
-        );
-      case _Arrival.leaving:
-        return TweenAnimationBuilder<double>(
-          key: ValueKey('leaving-$id'),
-          tween: Tween(begin: 1, end: 0),
-          duration: const Duration(milliseconds: 700),
-          curve: Curves.easeInCubic,
-          builder: (context, t, child) => ClipRect(
-            child: Align(
-              alignment: Alignment.topCenter,
-              heightFactor: t,
-              child: Opacity(opacity: t, child: child),
-            ),
-          ),
-          child: _RoutineCard(
-            spot: spot,
-            onTap: onTap,
-            highlight: 1,
-            done: true,
-            checked: checked,
-          ),
-        );
-      case _Arrival.arriving:
-        return TweenAnimationBuilder<double>(
-          key: ValueKey('arriving-$id'),
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 1200),
-          curve: Curves.easeOutCubic,
-          builder: (context, t, _) => ClipRect(
-            child: Align(
-              alignment: Alignment.topCenter,
-              heightFactor: t,
-              child: Opacity(
-                opacity: t,
-                child: _RoutineCard(
-                  spot: spot,
-                  onTap: onTap,
-                  highlight: 1 - t,
-                  checked: checked,
-                ),
-              ),
-            ),
-          ),
-        );
-    }
-  }
 }
 
 /// Space under a routine card. The batch dash is centered across this gap.
@@ -1141,77 +1010,38 @@ const _cardBottomGap = 10.0;
 
 class _RoutineCard extends StatelessWidget {
   const _RoutineCard({
+    super.key,
     required this.spot,
     required this.onTap,
-    this.highlight = 0,
-    this.done = false,
     this.checked = false,
+    this.grey = false,
   });
 
   final _RoutineSpot spot;
   final VoidCallback onTap;
-  final double highlight;
-  final bool done;
   final bool checked;
+  final bool grey;
 
   @override
   Widget build(BuildContext context) {
-    final wash = Color.lerp(
-      context.mending.surface,
-      context.mending.blue.withValues(alpha: paletteQuiet),
-      highlight.clamp(0.0, 1.0),
-    );
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.only(bottom: _cardBottomGap),
       child: _HomeOutline(
-        color: wash,
         child: RoutineRow(
           routine: spot.routine,
-          onTap: done ? () {} : onTap,
+          onTap: onTap,
           checked: checked,
           waiting: spot.status.ready ? null : spot.status.label,
         ),
       ),
     );
-  }
-}
-
-class _FadedHold extends StatelessWidget {
-  const _FadedHold({super.key, required this.message, required this.child});
-
-  final bool message;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Opacity(
-          opacity: paletteWaitingOpacity,
-          child: ColorFiltered(
-            colorFilter: const ColorFilter.mode(paletteGrey, BlendMode.color),
-            child: child,
-          ),
-        ),
-        if (message)
-          Material(
-            elevation: 8,
-            color: context.mending.surface,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Text(
-                'Move to waiting',
-                style: TextStyle(
-                  color: context.mending.ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-      ],
+    if (!grey) return row;
+    return Opacity(
+      opacity: paletteWaitingOpacity,
+      child: ColorFiltered(
+        colorFilter: const ColorFilter.mode(paletteGrey, BlendMode.color),
+        child: row,
+      ),
     );
   }
 }
@@ -1293,7 +1123,7 @@ class _MainFold extends StatelessWidget {
   }
 }
 
-/// A grey lip under Main. See more sits on the middle of its bottom edge.
+/// A grey lip under the open tab. See more sits on the middle of its bottom edge.
 class _GreyFold extends StatelessWidget {
   const _GreyFold({required this.onPressed, this.onLess});
 
@@ -1318,7 +1148,7 @@ class _GreyFold extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 SizedBox(
-                  key: const Key('home-main-peek'),
+                  key: const Key('home-tab-peek'),
                   height: _bandHeight,
                   width: double.infinity,
                   child: DecoratedBox(
@@ -1338,7 +1168,7 @@ class _GreyFold extends StatelessWidget {
                   height: buttonHeight,
                   child: Center(
                     child: OutlinedButton(
-                      key: const Key('home-main-more'),
+                      key: const Key('home-tab-more'),
                       onPressed: onPressed,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: ink,
@@ -1415,7 +1245,7 @@ class _SeeLessTriangle extends StatelessWidget {
     final shape = _UpTriangleBorder(ink);
     return _TriangleHit(
       child: Material(
-        key: const Key('home-main-less'),
+        key: const Key('home-tab-less'),
         color: context.mending.surface,
         clipBehavior: Clip.antiAlias,
         shape: shape,
@@ -1652,64 +1482,10 @@ class _DashPainter extends CustomPainter {
   bool shouldRepaint(_DashPainter oldDelegate) => oldDelegate.color != color;
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text, {this.compact = false});
-
-  final String text;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(4, compact ? 2 : 12, 4, compact ? 4 : 8),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: context.mending.ink,
-          fontSize: 16,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.4,
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionRule extends StatelessWidget {
-  const _SectionRule({required this.ruleKey});
-
-  final Key ruleKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = context.mending.ink.withValues(alpha: paletteQuiet);
-    return Padding(
-      key: ruleKey,
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 2),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const dash = 6.0;
-          const gap = 4.0;
-          final count = (constraints.maxWidth / (dash + gap)).floor();
-          return Row(
-            children: [
-              for (var i = 0; i < count; i++)
-                Container(
-                  width: dash,
-                  height: 1,
-                  margin: const EdgeInsets.only(right: gap),
-                  color: color,
-                ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
 class _MakeRoutineButton extends StatelessWidget {
-  const _MakeRoutineButton();
+  const _MakeRoutineButton({required this.tabId});
+
+  final String tabId;
 
   @override
   Widget build(BuildContext context) {
@@ -1729,7 +1505,7 @@ class _MakeRoutineButton extends StatelessWidget {
           key: const Key('make-routine'),
           onTap: () async {
             final model = MendingScope.of(context);
-            final routine = await model.createRoutine();
+            final routine = await model.createRoutine(kind: tabId);
             if (!context.mounted) return;
             await Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -1781,15 +1557,14 @@ class _MakeRoutineButton extends StatelessWidget {
 }
 
 class _HomeOutline extends StatelessWidget {
-  const _HomeOutline({required this.child, this.color});
+  const _HomeOutline({required this.child});
 
   final Widget child;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: color ?? context.mending.surface,
+      color: context.mending.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),

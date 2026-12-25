@@ -10,6 +10,7 @@ import '../domain/alert_mode.dart';
 import '../domain/body_area.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
+import '../domain/home_tab.dart';
 import '../domain/effective.dart';
 import '../domain/exercise_timer.dart';
 import '../domain/exercise_bundle.dart';
@@ -53,6 +54,7 @@ class AppModel extends ChangeNotifier {
   List<Routine> routines = [];
   List<Profile> profiles = const [melissaProfile];
   String activeProfileId = melissaProfileId;
+  Map<String, List<HomeTab>> homeTabs = {};
   String? skippedReviewSession;
   var use24Hour = true;
   var darkMode = false;
@@ -75,9 +77,8 @@ class AppModel extends ChangeNotifier {
   /// `snooze` or `open` from an expanded MiMi alert. Empty when none is waiting.
   String? reminderLaunch;
 
-  /// Set after a guided session, once its celebration closes, so the starred
-  /// list can show the movement moving to Waiting. Cleared by
-  /// [clearJustCompleted].
+  /// Set after a guided session, once its celebration closes, so Home can
+  /// show the finished routine. Cleared by [clearJustCompleted].
   String? justCompletedId;
 
   Future<void> load() async {
@@ -114,6 +115,10 @@ class AppModel extends ChangeNotifier {
     timerStatusBar = data.timerStatusBar;
     profiles = data.profiles;
     activeProfileId = data.activeProfileId;
+    homeTabs = {
+      for (final entry in data.homeTabs.entries)
+        entry.key: List.of(entry.value),
+    };
     signedIn = data.signedIn;
     liabilityAgreed = data.liabilityAgreed;
     hold = data.hold;
@@ -328,6 +333,18 @@ class AppModel extends ChangeNotifier {
       if (routine.profileId == activeProfileId) routine,
   ];
 
+  /// Home tabs for the open profile. A missing save is Main, Warmup, Cooldown.
+  List<HomeTab> get ownHomeTabs => tabsForProfile(homeTabs, activeProfileId);
+
+  HomeTab? findHomeTab(String id) {
+    for (final tab in ownHomeTabs) {
+      if (tab.id == id) return tab;
+    }
+    return null;
+  }
+
+  String homeTabLabel(String kind) => tabForKind(ownHomeTabs, kind).name;
+
   Future<void> switchProfile(String id) async {
     if (id == activeProfileId) return;
     if (!profiles.any((profile) => profile.id == id)) return;
@@ -358,6 +375,8 @@ class AppModel extends ChangeNotifier {
       await store.saveRoutines(routines);
     }
     await store.saveProfiles(profiles: profiles, activeProfileId: profile.id);
+    homeTabs = {...homeTabs, profile.id: defaultHomeTabs()};
+    await store.saveHomeTabs(homeTabs);
     notifyListeners();
     await refreshReminders();
   }
@@ -805,11 +824,16 @@ class AppModel extends ChangeNotifier {
     for (final routine in ownRoutines) routine.name,
   ];
 
-  Future<Routine> createRoutine() async {
+  Future<Routine> createRoutine({String? kind}) async {
+    final tabs = ownHomeTabs;
+    final tabId = kind != null && tabs.any((tab) => tab.id == kind)
+        ? kind
+        : tabs.first.id;
     final routine = Routine(
       id: newRoutineId(),
       name: nextRoutineName(_ownNames),
       profileId: activeProfileId,
+      kind: tabId,
     );
     await _saveRoutines([...routines, routine]);
     return routine;
@@ -859,13 +883,15 @@ class AppModel extends ChangeNotifier {
     );
   }
 
-  Future<void> setRoutineKind(String id, RoutineKind kind) async {
+  Future<void> setRoutineKind(String id, String kind) async {
+    if (!ownHomeTabs.any((tab) => tab.id == kind)) return;
     await _changeRoutine(id, (routine) => routine.copyWith(kind: kind));
   }
 
-  /// Puts [id] at [index] in [kind]'s order and sets that kind. [index] equal
-  /// to the kind's length puts it last. Skips the write when nothing changed.
-  Future<void> moveRoutine(String id, RoutineKind kind, int index) async {
+  /// Puts [id] at [index] in [kind]'s order and sets that tab. [index] equal
+  /// to the tab's length puts it last. Skips the write when nothing changed.
+  Future<void> moveRoutine(String id, String kind, int index) async {
+    if (!ownHomeTabs.any((tab) => tab.id == kind)) return;
     final mine = ownRoutines;
     final nextMine = placeRoutine(mine, id, kind, index);
     if (nextMine.length == mine.length) {
@@ -889,6 +915,76 @@ class AppModel extends ChangeNotifier {
       }
     }
     await _saveRoutines(next);
+  }
+
+  Future<HomeTab?> addHomeTab(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return null;
+    await _ensureHomeTabs();
+    final tab = HomeTab(id: newHomeTabId(), name: trimmed);
+    homeTabs = {
+      ...homeTabs,
+      activeProfileId: [...ownHomeTabs, tab],
+    };
+    await store.saveHomeTabs(homeTabs);
+    notifyListeners();
+    return tab;
+  }
+
+  Future<void> renameHomeTab(String id, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    await _ensureHomeTabs();
+    homeTabs = {
+      ...homeTabs,
+      activeProfileId: [
+        for (final tab in ownHomeTabs)
+          if (tab.id == id) tab.copyWith(name: trimmed) else tab,
+      ],
+    };
+    await store.saveHomeTabs(homeTabs);
+    notifyListeners();
+  }
+
+  Future<void> reorderHomeTabs(List<HomeTab> tabs) async {
+    if (tabs.isEmpty) return;
+    final current = {for (final tab in ownHomeTabs) tab.id};
+    if (tabs.length != current.length) return;
+    if (tabs.any((tab) => !current.contains(tab.id))) return;
+    homeTabs = {...homeTabs, activeProfileId: List.of(tabs)};
+    await store.saveHomeTabs(homeTabs);
+    notifyListeners();
+  }
+
+  /// Removes [id] and moves its routines to [moveTo]. The last tab stays.
+  Future<void> deleteHomeTab(String id, {required String moveTo}) async {
+    final tabs = ownHomeTabs;
+    if (tabs.length < 2) return;
+    if (!tabs.any((tab) => tab.id == id)) return;
+    if (id == moveTo || !tabs.any((tab) => tab.id == moveTo)) return;
+    await _ensureHomeTabs();
+    await _saveRoutines([
+      for (final routine in routines)
+        if (routine.profileId == activeProfileId && routine.kind == id)
+          routine.copyWith(kind: moveTo)
+        else
+          routine,
+    ]);
+    homeTabs = {
+      ...homeTabs,
+      activeProfileId: [
+        for (final tab in ownHomeTabs)
+          if (tab.id != id) tab,
+      ],
+    };
+    await store.saveHomeTabs(homeTabs);
+    notifyListeners();
+  }
+
+  Future<void> _ensureHomeTabs() async {
+    if (homeTabs[activeProfileId]?.isNotEmpty ?? false) return;
+    homeTabs = {...homeTabs, activeProfileId: defaultHomeTabs()};
+    await store.saveHomeTabs(homeTabs);
   }
 
   Future<void> setRoutineFrequency(

@@ -176,6 +176,7 @@ void main() {
     expect(data.completions.single.id, isEmpty);
     expect(data.reviews, isEmpty);
     expect(data.deleted, isEmpty);
+    expect(data.homeTabs, isEmpty);
   });
 
   test(

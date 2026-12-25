@@ -869,20 +869,20 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         ),
         const SizedBox(width: 10),
         Flexible(
-          child: _ChoiceChip<RoutineKind>(
+          child: _ChoiceChip<String>(
             buttonKey: const Key('routine-kind'),
             tooltip: 'Type',
             value: routine.kind,
-            label: routine.kind.label,
+            label: model.homeTabLabel(routine.kind),
             style: label,
             ink: ink,
             onSelected: (kind) => model.setRoutineKind(widget.routineId, kind),
             items: [
-              for (final kind in RoutineKind.values)
+              for (final tab in model.ownHomeTabs)
                 PopupMenuItem(
-                  key: Key('routine-kind-${kind.name}'),
-                  value: kind,
-                  child: Text(kind.label, style: label),
+                  key: Key('routine-kind-${tab.id}'),
+                  value: tab.id,
+                  child: Text(tab.name, style: label),
                 ),
             ],
           ),
