@@ -350,12 +350,28 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const Key('add-exercise-reps-pill')),
-        matching: find.textContaining('r'),
+        matching: find.text('10 r'),
       ),
       findsOneWidget,
     );
+    await tester.tap(find.byKey(const Key('add-exercise-reps-edit')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('add-exercise-reps-field')),
+      '15',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-exercise-reps-edit')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('add-exercise-type-time')));
     await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('add-exercise-duration')),
+        matching: find.text('30 s'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('save-exercise')));
     await tester.pumpAndSettle();
 

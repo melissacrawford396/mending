@@ -531,6 +531,78 @@ void main() {
     expect(find.byKey(const Key('set-ready')), findsNothing);
   });
 
+  testWidgets('a type switch keeps separate time and reps', (tester) async {
+    await start(tester, size: const Size(390, 1600));
+    await tester.tap(find.byKey(const Key('make-routine')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('add-routine-slot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('add-picked')));
+    await tester.pumpAndSettle();
+    await placeAtBottom(tester);
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('slot-duration')),
+        matching: find.text('30 s'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('slot-type-reps')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('slot-reps-pill')),
+        matching: find.text('10'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('slot-reps-edit')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('slot-reps-field')), '15');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-reps-edit')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('slot-type-time')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('slot-duration')),
+        matching: find.text('30 s'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('slot-duration-seconds')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('35 s').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('slot-type-reps')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('slot-reps-pill')),
+        matching: find.text('15'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('slot-type-time')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('slot-duration')),
+        matching: find.text('35 s'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the slot editor pads its labels and follows the text size', (
     tester,
   ) async {
@@ -1534,7 +1606,7 @@ void main() {
           .getCenter(
             find.descendant(
               of: find.byKey(const Key('slot-reps-pill')),
-              matching: find.text('30'),
+              matching: find.text('10'),
             ),
           )
           .dx,

@@ -45,7 +45,8 @@ class _AddExercisePageState extends State<AddExercisePage> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   var _area = BodyArea.feet;
-  var _reps = 30;
+  var _timeSeconds = 30;
+  var _repCount = 10;
   var _timed = true;
   PickedMedia? _thumbnail;
   PickedMedia? _video;
@@ -60,14 +61,18 @@ class _AddExercisePageState extends State<AddExercisePage> {
     super.dispose();
   }
 
+  int get _length => _timed ? _timeSeconds : _repCount;
+
   void _setTimed(bool value) {
+    setState(() => _timed = value);
+  }
+
+  void _setLength(int value) {
     setState(() {
-      _timed = value;
-      if (value) {
-        final snapped = (_reps / holdStepSeconds).round() * holdStepSeconds;
-        _reps = snapped.clamp(minRoutineSlotSeconds, maxRoutineSlotSeconds);
+      if (_timed) {
+        _timeSeconds = value;
       } else {
-        _reps = _reps.clamp(1, maxReps);
+        _repCount = value;
       }
     });
   }
@@ -109,7 +114,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
       name: name,
       area: _area,
       defaultSets: 1,
-      defaultReps: _reps,
+      defaultReps: _length,
       defaultFrequency: 1,
       timed: _timed,
       description: description,
@@ -266,7 +271,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
           lengthLabel: _timed ? 'Duration' : 'Reps',
           lengthLabelKey: const Key('add-exercise-length-label'),
           labelWidth: labelWidth,
-          value: _reps,
+          value: _length,
           min: _timed ? minRoutineSlotSeconds : 1,
           max: _timed ? maxRoutineSlotSeconds : maxReps,
           enabled: true,
@@ -276,7 +281,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
           durationKeyPrefix: 'add-exercise-duration',
           repsKeyPrefix: 'add-exercise',
           repsSuffix: 'r',
-          onChanged: (value) => setState(() => _reps = value),
+          onChanged: _setLength,
         ),
       ],
     );

@@ -132,13 +132,23 @@ class _SlotSheet extends StatefulWidget {
   State<_SlotSheet> createState() => _SlotSheetState();
 }
 
+/// First reps shown after switching a hold to counts.
+const _defaultTypeReps = 10;
+
+/// First seconds shown after switching counts to a hold.
+const _defaultTypeSeconds = 30;
+
 class _SlotSheetState extends State<_SlotSheet> {
   RoutineSlot? _draft;
+  var _timeSeconds = _defaultTypeSeconds;
+  var _repCount = _defaultTypeReps;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _draft ??= _saved();
+    if (_draft != null) return;
+    _draft = _saved();
+    _seedLengths();
   }
 
   RoutineSlot? _saved() {
@@ -150,13 +160,49 @@ class _SlotSheetState extends State<_SlotSheet> {
     return null;
   }
 
+  void _seedLengths() {
+    final slot = _draft;
+    if (slot == null || slot.isRest) return;
+    final timed = _slotTimed(slot);
+    final bounds = widget.boundsFor(slot);
+    if (timed == null || bounds == null) return;
+    if (timed) {
+      _timeSeconds = bounds.value;
+      _repCount = _defaultTypeReps;
+    } else {
+      _repCount = bounds.value;
+      _timeSeconds = _defaultTypeSeconds;
+    }
+  }
+
+  bool? _slotTimed(RoutineSlot slot) {
+    if (slot.isRest || slot.movementId == null) return null;
+    final model = MendingScope.of(context);
+    final movement = model.catalog.find(slot.movementId!);
+    if (movement == null) return null;
+    return slot.timed ??
+        effectiveTimed(movement, model.findExercise(movement.id));
+  }
+
+  void _rememberLength(RoutineSlot slot, int value) {
+    final timed = _slotTimed(slot);
+    if (timed == true) {
+      _timeSeconds = value;
+    } else if (timed == false) {
+      _repCount = value;
+    }
+  }
+
   void _setLength(int value) {
     final slot = _draft;
     if (slot == null) return;
     setState(() {
-      _draft = slot.isRest
-          ? slot.copyWith(seconds: value)
-          : slot.copyWith(count: value);
+      if (slot.isRest) {
+        _draft = slot.copyWith(seconds: value);
+      } else {
+        _rememberLength(slot, value);
+        _draft = slot.copyWith(count: value);
+      }
     });
   }
 
@@ -165,20 +211,15 @@ class _SlotSheetState extends State<_SlotSheet> {
     if (slot == null || slot.isRest) return;
     final bounds = widget.boundsFor(slot);
     if (bounds == null) return;
-    final model = MendingScope.of(context);
-    final movement = model.catalog.find(slot.movementId!);
-    if (movement == null) return;
-    final current =
-        slot.timed ?? effectiveTimed(movement, model.findExercise(movement.id));
+    final current = _slotTimed(slot);
+    if (current == null) return;
     if (current == timed && slot.timed != null) return;
-    final converted = timed
-        ? ((bounds.value / holdStepSeconds).round() * holdStepSeconds).clamp(
-            minRoutineSlotSeconds,
-            routineSlotSecondsMax(bounds.value),
-          )
-        : bounds.value.clamp(1, maxReps);
+    _rememberLength(slot, bounds.value);
     setState(() {
-      _draft = slot.copyWith(count: converted, timed: timed);
+      _draft = slot.copyWith(
+        count: timed ? _timeSeconds : _repCount,
+        timed: timed,
+      );
     });
   }
 
