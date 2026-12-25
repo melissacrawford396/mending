@@ -185,6 +185,7 @@ object ExerciseTimerBridge {
             putExtra(extraHoldSound, sound)
             putExtra(extraHoldSoundUri, soundUri)
         }
+        HoldAlert.handledInApp = false
         val pending = holdAlertPending(context, intent)
         val alarm = context.getSystemService(AlarmManager::class.java)
         val trigger = endsAt.coerceAtLeast(System.currentTimeMillis() + 200L)
@@ -197,9 +198,11 @@ object ExerciseTimerBridge {
     }
 
     private fun cancelHoldAlert(context: Context) {
+        HoldAlert.handledInApp = true
         val pending = holdAlertPending(context, Intent(context, HoldAlertReceiver::class.java))
         context.getSystemService(AlarmManager::class.java).cancel(pending)
         pending.cancel()
+        clearDoneNotification(context)
     }
 
     private fun holdAlertPending(context: Context, intent: Intent): PendingIntent {

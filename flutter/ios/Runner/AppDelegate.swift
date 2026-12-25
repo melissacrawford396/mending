@@ -14,6 +14,12 @@ import UserNotifications
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  override func applicationDidBecomeActive(_ application: UIApplication) {
+    UNUserNotificationCenter.current()
+      .removeDeliveredNotifications(withIdentifiers: ["hold-done"])
+    super.applicationDidBecomeActive(application)
+  }
+
   override func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     willPresent notification: UNNotification,
@@ -101,8 +107,9 @@ import UserNotifications
         return
       }
       if call.method == "cancelHoldAlert" {
-        UNUserNotificationCenter.current()
-          .removePendingNotificationRequests(withIdentifiers: ["hold-done"])
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["hold-done"])
+        center.removeDeliveredNotifications(withIdentifiers: ["hold-done"])
         result(nil)
         return
       }
@@ -142,7 +149,7 @@ private func scheduleHoldAlert(call: FlutterMethodCall, result: @escaping Flutte
       content.sound = .default
     }
     if #available(iOS 15.0, *) {
-      content.interruptionLevel = .timeSensitive
+      content.interruptionLevel = .passive
     }
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
     let request = UNNotificationRequest(identifier: "hold-done", content: content, trigger: trigger)

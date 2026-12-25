@@ -46,6 +46,7 @@ class _HomePageState extends State<HomePage> {
   final _sessionKey = GlobalKey<SessionPageState>();
   _HostedRun? _run;
   var _minimized = false;
+  Offset? _pipOffset;
   late final List<_TabObserver> _observers = [
     _TabObserver(() => _onStack(0)),
     _TabObserver(() => _onStack(1)),
@@ -202,39 +203,38 @@ class _HomePageState extends State<HomePage> {
           unawaited(_leaveOrPop());
         },
         child: Scaffold(
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              Offstage(
-                offstage: _run != null && !_minimized,
-                child: IndexedStack(
-                  index: index,
-                  children: [
-                    for (var tab = 0; tab < 3; tab++)
-                      Offstage(
-                        offstage: index != tab,
-                        child: _tab(tab, switch (tab) {
-                          0 => const HomeList(),
-                          1 => PickExercisePage(
-                            config: exercisesTabConfig,
-                            rewind: _exerciseRewind,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Offstage(
+                    offstage: _run != null && !_minimized,
+                    child: IndexedStack(
+                      index: index,
+                      children: [
+                        for (var tab = 0; tab < 3; tab++)
+                          Offstage(
+                            offstage: index != tab,
+                            child: _tab(tab, switch (tab) {
+                              0 => const HomeList(),
+                              1 => PickExercisePage(
+                                config: exercisesTabConfig,
+                                rewind: _exerciseRewind,
+                              ),
+                              _ => HistoryPage(visit: _historyVisit),
+                            }),
                           ),
-                          _ => HistoryPage(visit: _historyVisit),
-                        }),
-                      ),
-                  ],
-                ),
-              ),
-              if (_run != null)
-                _minimized
-                    ? Positioned(
-                        right: 12,
-                        bottom: 12,
-                        width: pipWidth,
-                        child: _sessionPage(),
-                      )
-                    : Positioned.fill(child: _sessionPage()),
-            ],
+                      ],
+                    ),
+                  ),
+                  if (_run != null)
+                    _minimized
+                        ? _pipWindow(constraints, pipWidth)
+                        : Positioned.fill(child: _sessionPage()),
+                ],
+              );
+            },
           ),
           bottomNavigationBar: hideBar
               ? null
@@ -320,6 +320,36 @@ class _HomePageState extends State<HomePage> {
     return (width * 0.22).clamp(160.0, 240.0);
   }
 
+  /// Clock bar plus the 3:2 clip.
+  double _pipHeight(double width) => 40 + width * 2 / 3;
+
+  Widget _pipWindow(BoxConstraints constraints, double pipWidth) {
+    final place = _pipPlace(constraints, pipWidth);
+    return Positioned(
+      left: place.dx,
+      top: place.dy,
+      width: pipWidth,
+      child: _PipMover(
+        onMove: (delta) => _movePip(delta, constraints, pipWidth),
+        child: _sessionPage(),
+      ),
+    );
+  }
+
+  Offset _pipPlace(BoxConstraints constraints, double pipWidth) {
+    final pipHeight = _pipHeight(pipWidth);
+    final maxLeft = math.max(12.0, constraints.maxWidth - pipWidth - 12);
+    final maxTop = math.max(12.0, constraints.maxHeight - pipHeight - 12);
+    final left = _pipOffset?.dx ?? maxLeft;
+    final top = _pipOffset?.dy ?? maxTop;
+    return Offset(left.clamp(12.0, maxLeft), top.clamp(12.0, maxTop));
+  }
+
+  void _movePip(Offset delta, BoxConstraints constraints, double pipWidth) {
+    final place = _pipPlace(constraints, pipWidth);
+    setState(() => _pipOffset = place + delta);
+  }
+
   Future<void> _playRoutine({
     required List<SessionPlanStep> steps,
     required String routineName,
@@ -330,6 +360,7 @@ class _HomePageState extends State<HomePage> {
     final origin = index;
     setState(() {
       _minimized = false;
+      _pipOffset = null;
       _run = _HostedRun(
         steps: steps,
         routineName: routineName,
@@ -349,6 +380,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _run = null;
       _minimized = false;
+      _pipOffset = null;
     });
     if (!run.done.isCompleted) run.done.complete(result);
   }
@@ -385,6 +417,49 @@ class _HomePageState extends State<HomePage> {
         arrivalId: routineId,
       ),
     );
+  }
+}
+
+/// Drags the minimized run. A short tap still reaches the session.
+class _PipMover extends StatefulWidget {
+  const _PipMover({required this.onMove, required this.child});
+
+  final ValueChanged<Offset> onMove;
+  final Widget child;
+
+  @override
+  State<_PipMover> createState() => _PipMoverState();
+}
+
+class _PipMoverState extends State<_PipMover> {
+  Offset? _down;
+  var _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (event) {
+        _down = event.position;
+        _dragging = false;
+      },
+      onPointerMove: (event) {
+        final start = _down;
+        if (start == null) return;
+        if (!_dragging && (event.position - start).distance < kTouchSlop) {
+          return;
+        }
+        if (!_dragging) setState(() => _dragging = true);
+        widget.onMove(event.delta);
+      },
+      onPointerUp: (_) => _endDrag(),
+      onPointerCancel: (_) => _endDrag(),
+      child: IgnorePointer(ignoring: _dragging, child: widget.child),
+    );
+  }
+
+  void _endDrag() {
+    _down = null;
+    if (_dragging) setState(() => _dragging = false);
   }
 }
 

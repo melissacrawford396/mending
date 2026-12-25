@@ -13,43 +13,76 @@ Future<String?> askHomeTabName(
   String initial = '',
   required String confirm,
 }) async {
-  final controller = TextEditingController(text: initial);
   final name = await showDialog<String>(
     context: context,
-    builder: (dialogContext) {
-      final ink = dialogContext.mending.ink;
-      return AlertDialog(
-        title: Text(title),
-        content: TextField(
-          key: const Key('home-tab-name'),
-          controller: controller,
-          autofocus: true,
-          textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(hintText: 'Name'),
-          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          OutlinedButton(
-            key: const Key('home-tab-name-cancel'),
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            style: stadiumOutline(ink),
-            child: const Text('Cancel'),
-          ),
-          OutlinedButton(
-            key: const Key('home-tab-name-save'),
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            style: stadiumOutline(ink),
-            child: Text(confirm),
-          ),
-        ],
-      );
-    },
+    builder: (dialogContext) => _HomeTabNameDialog(
+      title: title,
+      initial: initial,
+      confirm: confirm,
+    ),
   );
-  controller.dispose();
   final trimmed = name?.trim() ?? '';
   if (trimmed.isEmpty) return null;
   return trimmed;
+}
+
+/// Owns the name field so the controller lives until the dialog route is gone.
+class _HomeTabNameDialog extends StatefulWidget {
+  const _HomeTabNameDialog({
+    required this.title,
+    required this.initial,
+    required this.confirm,
+  });
+
+  final String title;
+  final String initial;
+  final String confirm;
+
+  @override
+  State<_HomeTabNameDialog> createState() => _HomeTabNameDialogState();
+}
+
+class _HomeTabNameDialogState extends State<_HomeTabNameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.mending.ink;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        key: const Key('home-tab-name'),
+        controller: _controller,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        decoration: const InputDecoration(hintText: 'Name'),
+        onSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        OutlinedButton(
+          key: const Key('home-tab-name-cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+          style: stadiumOutline(ink),
+          child: const Text('Cancel'),
+        ),
+        OutlinedButton(
+          key: const Key('home-tab-name-save'),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          style: stadiumOutline(ink),
+          child: Text(widget.confirm),
+        ),
+      ],
+    );
+  }
 }
 
 /// Rename, reorder, and delete the open profile's Home tabs.

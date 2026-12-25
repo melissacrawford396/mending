@@ -719,22 +719,28 @@ class SessionPageState extends State<SessionPage>
             backgroundColor: wash,
             appBar: AppBar(
               backgroundColor: wash,
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(_title, overflow: TextOverflow.ellipsis),
-                  ),
-                  if (widget.onMinimize != null) ...[
-                    const SizedBox(width: 4),
-                    CircleIconButton(
+              leading: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: CircleIconButton(
+                  buttonKey: const Key('session-back'),
+                  tooltip: 'Back',
+                  icon: Icons.arrow_back,
+                  onPressed: _confirmLeave,
+                ),
+              ),
+              title: Text(_title, overflow: TextOverflow.ellipsis),
+              actions: [
+                if (widget.onMinimize != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: CircleIconButton(
                       buttonKey: const Key('session-minimize'),
                       tooltip: 'Minimize',
-                      icon: Icons.close_fullscreen,
+                      glyph: _PipMark(color: context.mending.ink),
                       onPressed: widget.onMinimize,
                     ),
-                  ],
-                ],
-              ),
+                  ),
+              ],
             ),
             body: _resting ? _restView() : _setView(),
             bottomNavigationBar: SafeArea(
@@ -834,9 +840,7 @@ class SessionPageState extends State<SessionPage>
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: holdFinished
-              ? _look.background
-              : context.mending.ink.withValues(alpha: paletteAlpha45),
+          color: context.mending.ink.withValues(alpha: paletteAlpha45),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -846,7 +850,10 @@ class SessionPageState extends State<SessionPage>
           _pipBar(),
           GestureDetector(
             onTap: _onPipTap,
-            child: AspectRatio(aspectRatio: 3 / 2, child: _pipClip()),
+            child: AspectRatio(
+              aspectRatio: 3 / 2,
+              child: holdFinished ? _pipReadyClip() : _pipClip(),
+            ),
           ),
         ],
       ),
@@ -919,6 +926,27 @@ class SessionPageState extends State<SessionPage>
           ),
         ),
       ),
+    );
+  }
+
+  /// Success border on the clip only, 10% of the clip's shorter side.
+  Widget _pipReadyClip() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+        final shorter = width < height ? width : height;
+        return Container(
+          key: const Key('session-pip-clip-border'),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: _look.background,
+              width: shorter * 0.1,
+            ),
+          ),
+          child: _pipClip(),
+        );
+      },
     );
   }
 
@@ -2337,4 +2365,73 @@ class _EdgeChecks extends StatelessWidget {
       },
     );
   }
+}
+
+/// Open box, an arrow in the upper left, and a smaller box in the lower right.
+class _PipMark extends StatelessWidget {
+  const _PipMark({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final edge = IconTheme.of(context).size ?? 24;
+    return CustomPaint(
+      size: Size.square(edge),
+      painter: _PipMarkPainter(color),
+    );
+  }
+}
+
+class _PipMarkPainter extends CustomPainter {
+  const _PipMarkPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.08
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final inset = stroke.strokeWidth / 2;
+    final box = Rect.fromLTWH(
+      inset,
+      inset,
+      size.width - stroke.strokeWidth,
+      size.height - stroke.strokeWidth,
+    );
+    final gap = box.width * 0.38;
+    final outline = Path()
+      ..moveTo(box.left, box.top + gap)
+      ..lineTo(box.left, box.bottom)
+      ..lineTo(box.right, box.bottom)
+      ..lineTo(box.right, box.top)
+      ..lineTo(box.left + gap, box.top);
+    canvas.drawPath(outline, stroke);
+
+    final tip = Offset(box.left + gap * 0.92, box.top + gap * 0.92);
+    canvas.drawLine(
+      Offset(box.left + gap * 0.12, box.top + gap * 0.12),
+      tip,
+      stroke,
+    );
+    canvas.drawLine(tip, Offset(tip.dx - gap * 0.38, tip.dy), stroke);
+    canvas.drawLine(tip, Offset(tip.dx, tip.dy - gap * 0.38), stroke);
+
+    canvas.drawRect(
+      Rect.fromLTWH(
+        box.left + box.width * 0.48,
+        box.top + box.height * 0.48,
+        box.width * 0.38,
+        box.height * 0.38,
+      ),
+      stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PipMarkPainter oldDelegate) => oldDelegate.color != color;
 }

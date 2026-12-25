@@ -2180,6 +2180,25 @@ void main() {
     expect(find.text(warmupName), findsNothing);
   });
 
+  testWidgets('adding a Home tab keeps the name dialog alive until it closes', (
+    tester,
+  ) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await tester.ensureVisible(find.byKey(const Key('home-tab-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-tab-add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('home-tab-name')), 'Mobility');
+    await tester.tap(find.byKey(const Key('home-tab-name-save')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Mobility'), findsOneWidget);
+    expect(
+      model.ownHomeTabs.map((tab) => tab.name),
+      contains('Mobility'),
+    );
+  });
+
   testWidgets('a long press reorders main routines', (tester) async {
     final model = await start(tester, size: const Size(390, 1400));
     Future<void> make() async {
@@ -4466,7 +4485,18 @@ void main() {
     await tester.tap(find.byKey(const Key('routine-play')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('session-back')), findsOneWidget);
     expect(find.byKey(const Key('session-minimize')), findsOneWidget);
+    expect(find.byIcon(Icons.close_fullscreen), findsNothing);
+    await tester.tap(find.byKey(const Key('session-back')));
+    await tester.pump();
+    expect(find.text('End exercise?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('session-minimize'))).dx,
+      greaterThan(tester.getSize(find.byType(SessionPage)).width / 2),
+    );
     expect(find.text('Home'), findsNothing);
 
     clock = clock.add(const Duration(seconds: 8));
@@ -4634,6 +4664,31 @@ void main() {
     expect(find.byKey(const Key('session-pip-close')), findsOneWidget);
   });
 
+  testWidgets('the minimized rectangle can be dragged and still tapped', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(390, 1400));
+    await openAnkleRoutine(tester);
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-minimize')));
+    await tester.pump();
+
+    final pip = find.byKey(const Key('session-pip'));
+    final before = tester.getTopLeft(pip);
+    await tester.drag(pip, const Offset(-80, -80));
+    await tester.pump();
+    final after = tester.getTopLeft(pip);
+    expect(after.dx, lessThan(before.dx));
+    expect(after.dy, lessThan(before.dy));
+
+    await tester.tap(pip);
+    await tester.pump();
+    expect(find.byKey(const Key('session-pip-pause')), findsOneWidget);
+    expect(find.byKey(const Key('session-pip-close')), findsOneWidget);
+  });
+
   testWidgets('a finished hold outlines the minimized rectangle', (
     tester,
   ) async {
@@ -4647,9 +4702,22 @@ void main() {
     await tester.pump();
     clock = clock.add(const Duration(seconds: 30));
     await tester.pump();
-    final pip = tester.widget<Material>(find.byKey(const Key('session-pip')));
+    final pipFinder = find.byKey(const Key('session-pip'));
+    final pip = tester.widget<Material>(pipFinder);
     final side = (pip.shape! as RoundedRectangleBorder).side;
-    expect(side.color, paletteHoldLightBackground);
+    expect(side.width, 1);
+
+    final clipFinder = find.byKey(const Key('session-pip-clip-border'));
+    final clip = tester.widget<Container>(clipFinder);
+    final clipSide = (clip.decoration! as BoxDecoration).border! as Border;
+    final box = tester.getRect(clipFinder);
+    final shorter = box.width < box.height ? box.width : box.height;
+    expect(clipSide.top.color, paletteHoldLightBackground);
+    expect(clipSide.top.width, closeTo(shorter * 0.1, 0.5));
+    expect(
+      tester.getTopLeft(clipFinder).dy,
+      greaterThan(tester.getBottomLeft(find.byKey(const Key('session-pip-clock'))).dy),
+    );
   });
 
   testWidgets(
