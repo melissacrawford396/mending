@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../state/mending_scope.dart';
 import 'new_profile_page.dart';
+import 'session_host.dart';
 import 'theme.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -64,7 +65,15 @@ class ProfilePage extends StatelessWidget {
               trailing: profile.id == model.activeProfileId
                   ? Icon(Icons.check, color: ink)
                   : null,
-              onTap: () => model.switchProfile(profile.id),
+              onTap: () async {
+                if (profile.id == model.activeProfileId) return;
+                final host = SessionHost.maybeOf(context);
+                if (host != null) {
+                  final allowed = await host.confirmEnd();
+                  if (!allowed) return;
+                }
+                await model.switchProfile(profile.id);
+              },
             ),
           const SizedBox(height: 8),
           OutlinedButton(

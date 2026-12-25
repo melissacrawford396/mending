@@ -18,23 +18,29 @@ class CircleIconButton extends StatelessWidget {
     super.key,
     required this.buttonKey,
     required this.tooltip,
-    required this.icon,
+    this.icon,
+    this.glyph,
     required this.onPressed,
     this.compact = false,
     this.size,
     this.tapShowsTooltip = false,
     this.plain = false,
+    this.outlined = true,
     this.foreground,
-  });
+  }) : assert(icon != null || glyph != null);
 
   final Key buttonKey;
   final String tooltip;
-  final IconData icon;
+  final IconData? icon;
+
+  /// Drawn in place of [icon] when the mark is not a Material glyph.
+  final Widget? glyph;
   final VoidCallback? onPressed;
   final bool compact;
   final double? size;
   final bool tapShowsTooltip;
   final bool plain;
+  final bool outlined;
   final Color? foreground;
 
   @override
@@ -45,7 +51,7 @@ class CircleIconButton extends StatelessWidget {
         key: buttonKey,
         tooltip: tooltip,
         onPressed: onPressed,
-        icon: Icon(icon),
+        icon: glyph ?? Icon(icon!),
         style: IconButton.styleFrom(
           foregroundColor: foreground,
           side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
@@ -62,7 +68,9 @@ class CircleIconButton extends StatelessWidget {
       onPressed: onPressed,
       style: IconButton.styleFrom(
         foregroundColor: foreground,
-        side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
+        side: outlined
+            ? BorderSide(color: ink.withValues(alpha: paletteAlpha45))
+            : BorderSide.none,
         shape: const CircleBorder(),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: size == null
@@ -73,7 +81,7 @@ class CircleIconButton extends StatelessWidget {
         maximumSize: size == null ? null : Size.square(edge),
         iconSize: iconSize,
       ),
-      icon: Icon(icon, size: iconSize),
+      icon: glyph ?? Icon(icon!, size: iconSize),
     );
     if (!tapShowsTooltip) return button;
     return Tooltip(

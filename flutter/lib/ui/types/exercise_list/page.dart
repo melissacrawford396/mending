@@ -376,6 +376,7 @@ class _PickExercisePageState extends State<PickExercisePage> {
     setState(() => _picked.clear());
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: const RouteSettings(name: routineEditRouteName),
         builder: (_) => RoutineEditPage(routineId: routine.id),
       ),
     );

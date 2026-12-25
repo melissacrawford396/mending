@@ -15,12 +15,18 @@ import android.os.VibratorManager
 
 internal const val extraHoldDone = "holdDone"
 internal const val doneNotification = 7103
-private const val doneChannel = "exercise-complete"
+private const val doneChannel = "exercise-complete-lock"
+
+/// Set when the open app already handled the hold, so a late alarm stays quiet.
+internal object HoldAlert {
+    @Volatile
+    var handledInApp: Boolean = false
+}
 
 /// Alerts when a hold ends and Mending is not fully open.
 class HoldAlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (AppOpen.resumed) return
+        if (AppOpen.resumed || HoldAlert.handledInApp) return
         wakeScreen(context)
         if (intent.getBooleanExtra("holdVibrate", true)) vibrateDone(context)
         if (intent.getBooleanExtra("holdSound", false)) {
@@ -73,7 +79,7 @@ private fun postDone(context: Context, name: String) {
         val channel = NotificationChannel(
             doneChannel,
             "Exercise complete",
-            NotificationManager.IMPORTANCE_HIGH,
+            NotificationManager.IMPORTANCE_DEFAULT,
         )
         channel.enableVibration(false)
         channel.setSound(null, null)
@@ -109,10 +115,9 @@ private fun postDone(context: Context, name: String) {
         .setCategory(Notification.CATEGORY_ALARM)
         .setVisibility(Notification.VISIBILITY_PUBLIC)
         .setContentIntent(pending)
-        .setFullScreenIntent(pending, true)
     if (Build.VERSION.SDK_INT < 26) {
         @Suppress("DEPRECATION")
-        builder.setPriority(Notification.PRIORITY_HIGH)
+        builder.setPriority(Notification.PRIORITY_DEFAULT)
         @Suppress("DEPRECATION")
         builder.setDefaults(Notification.DEFAULT_LIGHTS)
     }

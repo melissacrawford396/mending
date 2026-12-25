@@ -22,8 +22,9 @@ class TimerCapabilities {
 }
 
 /// One interval on the phone timer. [endsAt] is null when the interval has no
-/// length, such as a rep set. A timed hold or a rest has an end, and the phone
-/// shows a check once that time has passed.
+/// length, such as a rep set. A rep set keeps counting with no check. A timed
+/// hold or a rest has an end, and the phone shows a check once that time has
+/// passed. The elapsed time keeps counting after that.
 class PhoneTimer {
   const PhoneTimer({
     required this.name,

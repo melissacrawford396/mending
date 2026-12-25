@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'effective.dart';
+import 'home_tab.dart';
 import 'movement_type.dart';
 import 'my_exercise.dart';
 import 'profile.dart';
@@ -188,27 +189,6 @@ class RoutineSlot {
   }
 }
 
-/// Where a routine sits on Home. Missing saved data stays [RoutineKind.main].
-enum RoutineKind {
-  main,
-  warmup,
-  cooldown;
-
-  String get label => switch (this) {
-    RoutineKind.main => 'Main',
-    RoutineKind.warmup => 'Warmup',
-    RoutineKind.cooldown => 'Cooldown',
-  };
-
-  static RoutineKind parse(Object? value) {
-    if (value is! String) return RoutineKind.main;
-    for (final kind in values) {
-      if (kind.name == value) return kind;
-    }
-    return RoutineKind.main;
-  }
-}
-
 /// The length shown under a slot. A rest keeps its own seconds. An exercise
 /// shows its saved count, or the exercise's own hold or reps.
 String routineSlotLength(
@@ -231,7 +211,7 @@ class Routine {
     required this.name,
     this.profileId = melissaProfileId,
     this.sets = 1,
-    this.kind = RoutineKind.main,
+    this.kind = homeTabMainId,
     this.frequencyDays = 1,
     this.frequencyPerDay = 1,
     this.slots = const [],
@@ -244,7 +224,9 @@ class Routine {
   /// Who this playlist belongs to. A missing id on an old save is Melissa.
   final String profileId;
   final int sets;
-  final RoutineKind kind;
+
+  /// Home tab id. The JSON key stays `kind`. Missing saved data stays Main.
+  final String kind;
 
   /// How many days between repeats. 1 with [frequencyPerDay] of 1 is every day.
   final int frequencyDays;
@@ -266,7 +248,7 @@ class Routine {
     String? name,
     String? profileId,
     int? sets,
-    RoutineKind? kind,
+    String? kind,
     int? frequencyDays,
     int? frequencyPerDay,
     List<RoutineSlot>? slots,
@@ -290,7 +272,7 @@ class Routine {
     'name': name,
     'profileId': profileId,
     'sets': sets,
-    'kind': kind.name,
+    'kind': kind,
     'frequencyDays': frequencyDays,
     'frequencyPerDay': frequencyPerDay,
     'playedAt': [for (final time in playedAt) time.toUtc().toIso8601String()],
@@ -325,7 +307,7 @@ class Routine {
       name: json['name'] as String? ?? 'Routine',
       profileId: json['profileId'] as String? ?? melissaProfileId,
       sets: sets < 1 ? 1 : sets,
-      kind: RoutineKind.parse(json['kind']),
+      kind: parseRoutineTab(json['kind']),
       frequencyPerDay: perDay < 1 ? 1 : perDay,
       frequencyDays: days < 1 ? 1 : days,
       slots: slots,
@@ -527,15 +509,15 @@ List<RoutineSlot> placeSlots(
   return placeBlock(slots, movingIds, overIndex, (slot) => slot.id);
 }
 
-/// Moves [id] into [kind] so it sits at [overIndex] in that kind's order.
+/// Moves [id] into [kind] so it sits at [overIndex] in that tab's order.
 ///
-/// [overIndex] counts the kind's order before the move, the same way
-/// [placeSlots] counts a row. The kind's length puts the routine last.
+/// [overIndex] counts the tab's order before the move, the same way
+/// [placeSlots] counts a row. The tab's length puts the routine last.
 /// Every other routine keeps its relative order. An unknown id is left as is.
 List<Routine> placeRoutine(
   List<Routine> routines,
   String id,
-  RoutineKind kind,
+  String kind,
   int overIndex,
 ) {
   Routine? current;

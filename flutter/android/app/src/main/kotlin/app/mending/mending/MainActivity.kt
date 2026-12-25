@@ -28,6 +28,7 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         AppOpen.resumed = true
+        clearDoneNotification(this)
     }
 
     override fun onPause() {

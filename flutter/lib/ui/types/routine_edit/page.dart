@@ -16,11 +16,11 @@ import '../../confirm_delete.dart';
 import '../../outline_controls.dart';
 import '../../exercise_length_controls.dart';
 import '../../body_area_icon.dart';
-import '../../celebration_page.dart';
 import '../../collapsing_title_bar.dart';
 import '../../movement_page.dart';
 import '../../note.dart';
 import '../../pick_exercise_page.dart';
+import '../../session_host.dart';
 import '../../session_page.dart';
 import '../../theme.dart';
 import 'configs.dart';
@@ -31,6 +31,9 @@ part 'routine_edit_barrier.dart';
 
 /// The time editor route on the Home tab navigator.
 const slotMenuRouteName = 'slot-menu';
+
+/// The routine editor. Celebration reopens this if a tab switch popped it.
+const routineEditRouteName = 'routine-edit';
 
 /// Ring around every row while choosing a subset to play.
 const _pickRing = palettePickRing;
@@ -666,7 +669,11 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
 
   Future<void> _play(Routine routine) async {
     final slots = List<RoutineSlot>.of(_playSlots(routine));
-    if (_playing || !slots.any((slot) => !slot.isRest)) return;
+    if (_playing ||
+        (SessionHost.maybeOf(context)?.active ?? false) ||
+        !slots.any((slot) => !slot.isRest)) {
+      return;
+    }
     final model = MendingScope.of(context);
     setState(() => _playing = true);
     final steps = routinePlaySteps(
@@ -680,29 +687,27 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
       setState(() => _playing = false);
       return;
     }
-    final result = await Navigator.of(context).push<SessionStepResult>(
-      MaterialPageRoute<SessionStepResult>(
-        settings: const RouteSettings(name: sessionRouteName),
-        builder: (_) => SessionPage.routine(
-          steps: steps,
-          routineName: routine.name,
-          routineId: routine.id,
+    final host = SessionHost.maybeOf(context);
+    if (host != null) {
+      await host.playRoutine(
+        steps: steps,
+        routineName: routine.name,
+        routineId: routine.id,
+      );
+    } else {
+      await Navigator.of(context).push<SessionStepResult>(
+        MaterialPageRoute<SessionStepResult>(
+          settings: const RouteSettings(name: sessionRouteName),
+          builder: (_) => SessionPage.routine(
+            steps: steps,
+            routineName: routine.name,
+            routineId: routine.id,
+          ),
         ),
-      ),
-    );
+      );
+    }
     if (!mounted) return;
     setState(() => _playing = false);
-    if (result == null) return;
-    await MendingScope.of(context).recordRoutinePlay(routine.id);
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      celebrationRoute(
-        movementId: result.movementId,
-        movementName: routine.name,
-        setReps: result.setReps,
-        arrivalId: routine.id,
-      ),
-    );
   }
 
   void _toggleSelected(String id) {
@@ -869,20 +874,20 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
         ),
         const SizedBox(width: 10),
         Flexible(
-          child: _ChoiceChip<RoutineKind>(
+          child: _ChoiceChip<String>(
             buttonKey: const Key('routine-kind'),
             tooltip: 'Type',
             value: routine.kind,
-            label: routine.kind.label,
+            label: model.homeTabLabel(routine.kind),
             style: label,
             ink: ink,
             onSelected: (kind) => model.setRoutineKind(widget.routineId, kind),
             items: [
-              for (final kind in RoutineKind.values)
+              for (final tab in model.ownHomeTabs)
                 PopupMenuItem(
-                  key: Key('routine-kind-${kind.name}'),
-                  value: kind,
-                  child: Text(kind.label, style: label),
+                  key: Key('routine-kind-${tab.id}'),
+                  value: tab.id,
+                  child: Text(tab.name, style: label),
                 ),
             ],
           ),
@@ -1390,12 +1395,13 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
   Widget _playButton(Routine routine, {String caption = 'Play'}) {
     final label = MediaQuery.textScalerOf(context).scale(17);
     final height = label + 28;
+    final busy = _playing || (SessionHost.maybeOf(context)?.active ?? false);
     return SizedBox(
       height: height < 52 ? 52 : height,
       width: double.infinity,
       child: FilledButton(
         key: const Key('routine-play'),
-        onPressed: _playing || !_canPlay(routine) ? null : () => _play(routine),
+        onPressed: busy || !_canPlay(routine) ? null : () => _play(routine),
         style: FilledButton.styleFrom(
           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
@@ -1504,6 +1510,11 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
     final compact = _placing;
     final iconSize = compact ? 28.0 : 40.0;
     final titleSize = compact ? 14.0 : 16.0;
+    final host = SessionHost.maybeOf(context);
+    final playing =
+        host != null && host.active && host.routineId == widget.routineId;
+    final finished = playing && host.finishedSlotIds.contains(slot.id);
+    final current = playing && host.currentSlotId == slot.id;
     final card = AnimatedContainer(
       key: Key('routine-slot-$index'),
       duration: const Duration(milliseconds: 350),
@@ -1513,9 +1524,17 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
             ? context.mending.blue.withValues(alpha: paletteAlpha45)
             : flashed
             ? context.mending.blue.withValues(alpha: paletteFaintLine)
+            : finished
+            ? (context.mending.isDark
+                  ? palettePassedRowDark
+                  : palettePassedRow)
             : context.mending.surface,
         borderRadius: BorderRadius.circular(compact ? 12 : 16),
-        border: _picking ? Border.all(color: _pickRing, width: 2.5) : null,
+        border: _picking
+            ? Border.all(color: _pickRing, width: 2.5)
+            : current
+            ? Border.all(color: context.mending.blue, width: 2.5)
+            : null,
       ),
       child: Material(
         type: MaterialType.transparency,

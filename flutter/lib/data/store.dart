@@ -7,6 +7,7 @@ import '../domain/tab_icon_size.dart';
 import '../domain/text_size.dart';
 import '../domain/completion.dart';
 import '../domain/hold_look.dart';
+import '../domain/home_tab.dart';
 import '../domain/my_exercise.dart';
 import '../domain/profile.dart';
 import '../domain/review_row.dart';
@@ -45,6 +46,7 @@ class StoreData {
     this.reminderPrompted = false,
     this.profiles = const [melissaProfile],
     this.activeProfileId = melissaProfileId,
+    this.homeTabs = const {},
   });
 
   static const empty = StoreData(
@@ -111,6 +113,9 @@ class StoreData {
   final List<Profile> profiles;
   final String activeProfileId;
 
+  /// Home tabs for each profile. A missing profile uses Main, Warmup, Cooldown.
+  final Map<String, List<HomeTab>> homeTabs;
+
   StoreData copyWith({
     bool? initialized,
     List<MyExercise>? exercises,
@@ -138,6 +143,7 @@ class StoreData {
     bool? reminderPrompted,
     List<Profile>? profiles,
     String? activeProfileId,
+    Map<String, List<HomeTab>>? homeTabs,
   }) {
     return StoreData(
       initialized: initialized ?? this.initialized,
@@ -168,6 +174,7 @@ class StoreData {
       reminderPrompted: reminderPrompted ?? this.reminderPrompted,
       profiles: profiles ?? this.profiles,
       activeProfileId: activeProfileId ?? this.activeProfileId,
+      homeTabs: homeTabs ?? this.homeTabs,
     );
   }
 
@@ -200,6 +207,7 @@ class StoreData {
     'reminderPrompted': reminderPrompted,
     'profiles': [for (final profile in profiles) profile.toJson()],
     'activeProfileId': activeProfileId,
+    'homeTabs': homeTabsToJson(homeTabs),
   };
 
   factory StoreData.fromJson(Map<String, dynamic> raw) {
@@ -235,6 +243,7 @@ class StoreData {
       reminderPrompted: json['reminderPrompted'] as bool? ?? false,
       profiles: profiles,
       activeProfileId: _activeProfile(json['activeProfileId'], profiles),
+      homeTabs: homeTabsFromJson(json['homeTabs']),
     );
   }
 }
@@ -419,6 +428,8 @@ abstract class MendingStore {
     required List<Profile> profiles,
     required String activeProfileId,
   });
+
+  Future<void> saveHomeTabs(Map<String, List<HomeTab>> homeTabs);
 }
 
 /// In-memory store for tests and the first frame before prefs load.
@@ -534,11 +545,23 @@ class MemoryMendingStore implements MendingStore {
     );
   }
 
+  @override
+  Future<void> saveHomeTabs(Map<String, List<HomeTab>> homeTabs) async {
+    _guard();
+    _cache = _cache.copyWith(homeTabs: _copyHomeTabs(homeTabs));
+  }
+
   void _guard() {
     if (!_loaded) {
       throw StateError('Call load before writing the store');
     }
   }
+}
+
+Map<String, List<HomeTab>> _copyHomeTabs(Map<String, List<HomeTab>> homeTabs) {
+  return {
+    for (final entry in homeTabs.entries) entry.key: List.of(entry.value),
+  };
 }
 
 StoreData _copy(StoreData data) {
@@ -569,6 +592,7 @@ StoreData _copy(StoreData data) {
     reminderPrompted: data.reminderPrompted,
     profiles: List.of(data.profiles),
     activeProfileId: data.activeProfileId,
+    homeTabs: _copyHomeTabs(data.homeTabs),
   );
 }
 
@@ -701,6 +725,13 @@ class PrefsMendingStore implements MendingStore {
       profiles: List.of(profiles),
       activeProfileId: activeProfileId,
     );
+    await _write();
+  }
+
+  @override
+  Future<void> saveHomeTabs(Map<String, List<HomeTab>> homeTabs) async {
+    _guard();
+    _cache = _cache.copyWith(homeTabs: _copyHomeTabs(homeTabs));
     await _write();
   }
 

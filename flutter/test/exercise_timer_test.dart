@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mending/data/buzz.dart';
 import 'package:mending/data/catalog.dart';
 import 'package:mending/data/exercise_timer.dart';
 import 'package:mending/data/store.dart';
@@ -201,8 +202,7 @@ void main() {
       ],
       rounds: 1,
       movementFor: (id) => id == movement.id ? movement : null,
-      exerciseFor: (type) =>
-          MendingScope.of(context).findExercise(type.id),
+      exerciseFor: (type) => MendingScope.of(context).findExercise(type.id),
     );
     unawaited(
       Navigator.of(context).push(
@@ -250,25 +250,113 @@ void main() {
     expect(shown.last, isNull);
   });
 
-  testWidgets('a timed hold arms the phone alert when it starts', (tester) async {
+  testWidgets('a rep set starts a phone timer with no end', (tester) async {
+    final shown = <PhoneTimer?>[];
+    final previous = showExerciseTimer;
+    showExerciseTimer = (timer) async {
+      shown.add(timer);
+      return false;
+    };
+    addTearDown(() => showExerciseTimer = previous);
+
+    await tester.binding.setSurfaceSize(const Size(390, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final now = DateTime(2026, 11, 25, 8);
+    final model = AppModel(
+      store: MemoryMendingStore(
+        StoreData(
+          initialized: true,
+          exercises: seedExercises(testCatalog),
+          completions: [
+            Completion(
+              user: melissaProfileId,
+              movementId: 'toe-flex',
+              completedAt: DateTime(2026, 11, 25, 7),
+              sets: 1,
+              reps: 10,
+            ),
+          ],
+          reviews: const [],
+          skippedReviewSession: null,
+        ),
+      ),
+      catalog: testCatalog,
+      now: () => now,
+    );
+    await model.load();
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.text('Exercises'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.scrollUntilVisible(
+      find.text('Flat-ground heel raises'),
+      400,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Flat-ground heel raises'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final context = tester.element(find.byType(MovementPage));
+    final movement = MendingScope.of(
+      context,
+    ).catalog.find('flat-ground-heel-raises')!;
+    expect(movement.timed, isFalse);
+    final steps = routinePlaySteps(
+      slots: [RoutineSlot.exercise(id: 'reps', movementId: movement.id)],
+      rounds: 1,
+      movementFor: (id) => id == movement.id ? movement : null,
+      exerciseFor: (type) => MendingScope.of(context).findExercise(type.id),
+    );
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: sessionRouteName),
+          builder: (_) => SessionPage.routine(
+            steps: steps,
+            routineName: movement.name,
+            routineId: null,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(shown, isNotEmpty);
+    expect(shown.last!.name, 'Flat-ground heel raises');
+    expect(shown.last!.label, 'Set');
+    expect(shown.last!.startedAt, now);
+    expect(shown.last!.endsAt, isNull);
+    expect(find.byKey(const Key('set-elapsed')), findsOneWidget);
+    expect(find.text('0:00'), findsOneWidget);
+    expect(find.byKey(const Key('set-ready')), findsNothing);
+  });
+
+  testWidgets('a timed hold arms the phone alert when it starts', (
+    tester,
+  ) async {
     final armed = <DateTime>[];
     var cancelled = 0;
     final previousShow = showExerciseTimer;
     final previousArm = scheduleHoldAlert;
     final previousCancel = cancelHoldAlert;
     showExerciseTimer = (timer) async => false;
-    scheduleHoldAlert = ({
-      required endsAt,
-      required name,
-      required vibrate,
-      required sound,
-      required soundUri,
-    }) async {
-      armed.add(endsAt);
-      expect(name, 'Ankle stretch');
-      expect(vibrate, isTrue);
-      return true;
-    };
+    scheduleHoldAlert =
+        ({
+          required endsAt,
+          required name,
+          required vibrate,
+          required sound,
+          required soundUri,
+        }) async {
+          armed.add(endsAt);
+          expect(name, 'Ankle stretch');
+          expect(vibrate, isTrue);
+          return true;
+        };
     cancelHoldAlert = () async {
       cancelled += 1;
     };
@@ -355,5 +443,105 @@ void main() {
     await tester.tap(find.byKey(const Key('session-next')));
     await tester.pump();
     expect(cancelled, greaterThan(beforeRest));
+  });
+
+  testWidgets('a timed hold that finishes in the foreground cancels the phone alert', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    var cancelled = 0;
+    final previousShow = showExerciseTimer;
+    final previousArm = scheduleHoldAlert;
+    final previousCancel = cancelHoldAlert;
+    final previousBuzz = buzzPhone;
+    showExerciseTimer = (timer) async => false;
+    scheduleHoldAlert =
+        ({
+          required endsAt,
+          required name,
+          required vibrate,
+          required sound,
+          required soundUri,
+        }) async => true;
+    cancelHoldAlert = () async {
+      cancelled += 1;
+    };
+    buzzPhone = () async {};
+    addTearDown(() {
+      showExerciseTimer = previousShow;
+      scheduleHoldAlert = previousArm;
+      cancelHoldAlert = previousCancel;
+      buzzPhone = previousBuzz;
+    });
+
+    await tester.binding.setSurfaceSize(const Size(390, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = AppModel(
+      store: MemoryMendingStore(
+        StoreData(
+          initialized: true,
+          exercises: seedExercises(testCatalog),
+          completions: [
+            Completion(
+              user: melissaProfileId,
+              movementId: 'toe-flex',
+              completedAt: DateTime(2026, 11, 25, 7),
+              sets: 1,
+              reps: 10,
+            ),
+          ],
+          reviews: const [],
+          skippedReviewSession: null,
+        ),
+      ),
+      catalog: testCatalog,
+      now: () => clock,
+    );
+    await model.load();
+    await tester.pumpWidget(MendingApp(model: model, showDisclaimer: false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.text('Exercises'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.scrollUntilVisible(
+      find.text('Ankle stretch'),
+      400,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Ankle stretch'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final context = tester.element(find.byType(MovementPage));
+    final movement = MendingScope.of(context).catalog.find('ankle-stretch')!;
+    final steps = routinePlaySteps(
+      slots: [
+        RoutineSlot.exercise(id: 'hold', movementId: movement.id),
+        const RoutineSlot.rest(id: 'rest'),
+      ],
+      rounds: 1,
+      movementFor: (id) => id == movement.id ? movement : null,
+      exerciseFor: (type) => MendingScope.of(context).findExercise(type.id),
+    );
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: sessionRouteName),
+          builder: (_) => SessionPage.routine(
+            steps: steps,
+            routineName: movement.name,
+            routineId: null,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final beforeFinish = cancelled;
+    clock = clock.add(const Duration(seconds: 30));
+    await tester.pump();
+    expect(cancelled, greaterThan(beforeFinish));
   });
 }
