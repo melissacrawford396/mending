@@ -97,7 +97,7 @@ Set, rep, frequency, per-day, gap, and rest overrides still load. They are store
 
 Frequency lives on the routine. Every day and every N days wait a gap measured from the last time that routine was played. Every day is 18 hours. Every N days is (N − 1) × 24 hours plus 18. Two and three times a day use a day that runs from 4 AM to 4 AM local time. History groups by calendar day, not by that 4 AM boundary.
 
-No log row means ready. The routine editor's frequency control runs from 3x a day to every 7 days. `RoutineKind.cooldown` is the Cooldown section on Home, not that frequency.
+No log row means ready. The routine editor's frequency control runs from 3x a day to every 7 days. Home tabs are named lists, not that frequency. A routine's `kind` is the tab id. An old save starts with Main, Warmup, and Cooldown.
 
 ### Logging
 
