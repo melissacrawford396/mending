@@ -9,7 +9,45 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
+    registerReminderCategory()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if notification.request.identifier == "hold-done",
+       UIApplication.shared.applicationState == .active {
+      completionHandler([])
+      return
+    }
+    super.userNotificationCenter(
+      center,
+      willPresent: notification,
+      withCompletionHandler: completionHandler
+    )
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if response.notification.request.identifier.hasPrefix("reminder-") {
+      if response.actionIdentifier == reminderSnoozeAction {
+        pendingReminderAction = reminderSnoozeAction
+      } else if response.actionIdentifier == reminderOpenAction {
+        pendingReminderAction = reminderOpenAction
+      }
+    }
+    super.userNotificationCenter(
+      center,
+      didReceive: response,
+      withCompletionHandler: completionHandler
+    )
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -39,6 +77,12 @@ import UserNotifications
       }
       if call.method == "schedule" {
         scheduleReminders(call: call, result: result)
+        return
+      }
+      if call.method == "takeAction" {
+        let action = pendingReminderAction
+        pendingReminderAction = nil
+        result(action)
         return
       }
       result(FlutterMethodNotImplemented)
@@ -92,10 +136,13 @@ private func scheduleHoldAlert(call: FlutterMethodCall, result: @escaping Flutte
       return
     }
     let content = UNMutableNotificationContent()
-    content.title = name
-    content.body = "Done"
+    content.title = "Exercise complete"
+    content.body = name
     if sound {
       content.sound = .default
+    }
+    if #available(iOS 15.0, *) {
+      content.interruptionLevel = .timeSensitive
     }
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
     let request = UNNotificationRequest(identifier: "hold-done", content: content, trigger: trigger)
@@ -103,6 +150,31 @@ private func scheduleHoldAlert(call: FlutterMethodCall, result: @escaping Flutte
       DispatchQueue.main.async { result(true) }
     }
   }
+}
+
+private let reminderCategoryId = "mending-reminder"
+private let reminderSnoozeAction = "snooze"
+private let reminderOpenAction = "open"
+private var pendingReminderAction: String?
+
+private func registerReminderCategory() {
+  let snooze = UNNotificationAction(
+    identifier: reminderSnoozeAction,
+    title: "Snooze",
+    options: [.foreground]
+  )
+  let open = UNNotificationAction(
+    identifier: reminderOpenAction,
+    title: "Open",
+    options: [.foreground]
+  )
+  let category = UNNotificationCategory(
+    identifier: reminderCategoryId,
+    actions: [snooze, open],
+    intentIdentifiers: [],
+    options: []
+  )
+  UNUserNotificationCenter.current().setNotificationCategories([category])
 }
 
 private func reminderPermission(result: @escaping FlutterResult) {
@@ -148,6 +220,7 @@ private func scheduleReminders(call: FlutterMethodCall, result: @escaping Flutte
       let content = UNMutableNotificationContent()
       content.title = message
       content.sound = .default
+      content.categoryIdentifier = reminderCategoryId
       let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
       let request = UNNotificationRequest(
         identifier: "reminder-\(id)",

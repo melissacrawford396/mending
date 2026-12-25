@@ -1,4 +1,4 @@
-/// One step of a session. Rest uses the same page with zzz in the clip space.
+/// One step of a session. Rest uses the same page with Rest in the clip space.
 class SessionStepConfig {
   const SessionStepConfig({required this.resting});
 

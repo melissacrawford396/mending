@@ -8,9 +8,9 @@ From the repo root:
 The zip is the "Export added exercises" share from the app. It contains
 manifest.json and a media/ folder. New movement ids are appended to
 flutter/assets/catalog/movements.json. An id that already exists is
-replaced. A video is copied to visuals/<id>.mp4, given a middle-frame
-thumbnail, and listed in flutter/pubspec.yaml. A photo is copied to
-visuals/thumbnails/<id>.jpg. visuals.json is updated to match.
+replaced. A video is copied to visuals/<id>.mp4 and listed in flutter/pubspec.yaml.
+A photo is copied to visuals/thumbnails/<id>.jpg. A video with no photo
+gets a middle-frame thumbnail. visuals.json is updated to match.
 
 This does not star the movement for a fresh install.
 """
@@ -63,16 +63,18 @@ def import_exercises(zip_path: Path, root: Path) -> None:
         stored_visuals = _read_json(visual_path)
         movement_rows = stored_movements.setdefault("movements", [])
         visual_rows = stored_visuals.setdefault("visuals", [])
-        by_movement = {row["movementId"]: row for row in visuals}
+        by_movement: dict[str, list[dict]] = {}
+        for row in visuals:
+            by_movement.setdefault(row["movementId"], []).append(row)
         for movement in movements:
             action = _upsert(movement_rows, movement, "id")
-            visual = by_movement.get(movement["id"])
-            if visual is None:
+            rows = by_movement.get(movement["id"])
+            if not rows:
                 print(f"{action} {movement['name']} ({movement['id']})")
                 continue
             _import_media(
                 bundle,
-                visual,
+                rows,
                 root,
                 visual_rows,
                 pubspec_path,
@@ -149,17 +151,14 @@ def _safe_media_path(name: str) -> bool:
 
 def _import_media(
     bundle: zipfile.ZipFile,
-    visual: dict,
+    visuals: list[dict],
     root: Path,
     visual_rows: list,
     pubspec_path: Path,
 ) -> None:
-    movement_id = visual["movementId"]
-    member = visual["file"]
-    try:
-        payload = bundle.read(member)
-    except KeyError:
-        raise SystemExit(f"Missing {member}") from None
+    movement_id = visuals[0]["movementId"]
+    image = next((row for row in visuals if row["kind"] == "image"), None)
+    video = next((row for row in visuals if row["kind"] == "video"), None)
     visuals_dir = root / "visuals"
     thumbnails = visuals_dir / "thumbnails"
     thumbnails.mkdir(parents=True, exist_ok=True)
@@ -167,30 +166,38 @@ def _import_media(
     video_name = f"{movement_id}.mp4"
     video_path = visuals_dir / video_name
     pubspec = pubspec_path.read_text()
-    if visual["kind"] == "video":
+    if video is not None:
+        member = video["file"]
+        try:
+            payload = bundle.read(member)
+        except KeyError:
+            raise SystemExit(f"Missing {member}") from None
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / Path(member).name
             source.write_bytes(payload)
             _to_mp4(source, video_path)
-        _thumbnail(video_path, thumb)
         pubspec = _ensure_video_asset(pubspec, video_name)
-        record = {
-            "movementId": movement_id,
-            "representation": f"visuals/{video_name}",
-            "thumbnail": f"visuals/thumbnails/{movement_id}.jpg",
-        }
-    else:
+    elif video_path.exists():
+        video_path.unlink()
+        pubspec = _remove_video_asset(pubspec, video_name)
+    if image is not None:
+        member = image["file"]
+        try:
+            payload = bundle.read(member)
+        except KeyError:
+            raise SystemExit(f"Missing {member}") from None
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / Path(member).name
             source.write_bytes(payload)
             _to_jpg(source, thumb)
-        if video_path.exists():
-            video_path.unlink()
-        pubspec = _remove_video_asset(pubspec, video_name)
-        record = {
-            "movementId": movement_id,
-            "thumbnail": f"visuals/thumbnails/{movement_id}.jpg",
-        }
+    elif video is not None:
+        _thumbnail(video_path, thumb)
+    record = {
+        "movementId": movement_id,
+        "thumbnail": f"visuals/thumbnails/{movement_id}.jpg",
+    }
+    if video is not None:
+        record["representation"] = f"visuals/{video_name}"
     pubspec_path.write_text(pubspec)
     _upsert(visual_rows, record, "movementId")
 

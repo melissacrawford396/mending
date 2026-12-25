@@ -22,6 +22,90 @@ Widget defaultLocalStill(String path, Widget fallback) {
 
 LocalStillBuilder buildLocalStill = defaultLocalStill;
 
+/// Builds the first frame of a clip. Tests replace this so they do not have
+/// to decode the file.
+typedef VideoFrameBuilder = Widget Function(String path, Widget fallback);
+
+Widget defaultVideoFirstFrame(String path, Widget fallback) {
+  return VideoFirstFrame(path: path, fallback: fallback);
+}
+
+VideoFrameBuilder buildVideoFirstFrame = defaultVideoFirstFrame;
+
+/// The first frame of a local clip, paused. Used when a video has no still.
+class VideoFirstFrame extends StatefulWidget {
+  const VideoFirstFrame({
+    super.key,
+    required this.path,
+    required this.fallback,
+  });
+
+  final String path;
+  final Widget fallback;
+
+  @override
+  State<VideoFirstFrame> createState() => _VideoFirstFrameState();
+}
+
+class _VideoFirstFrameState extends State<VideoFirstFrame> {
+  VideoPlayerController? _controller;
+  var _ready = false;
+  var _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(VideoFirstFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path == widget.path) return;
+    _controller?.dispose();
+    _controller = null;
+    _ready = false;
+    _failed = false;
+    _load();
+  }
+
+  Future<void> _load() async {
+    final controller = VideoPlayerController.file(File(widget.path));
+    _controller = controller;
+    try {
+      await controller.initialize();
+      await controller.setVolume(0);
+      await controller.pause();
+      if (!mounted || _controller != controller) return;
+      setState(() => _ready = true);
+    } catch (_) {
+      if (!mounted || _controller != controller) return;
+      setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (_failed || controller == null) return widget.fallback;
+    if (!_ready) return widget.fallback;
+    return FittedBox(
+      fit: BoxFit.cover,
+      child: SizedBox(
+        width: controller.value.size.width,
+        height: controller.value.size.height,
+        child: VideoPlayer(controller),
+      ),
+    );
+  }
+}
+
 /// The clip with play, pause, and a seek bar. Starts paused and loops once
 /// playing. The first frame shown is the start of the clip. A thumbnail is a
 /// cropped later frame, so it is only the stand-in when the clip cannot load.
@@ -467,19 +551,22 @@ class MovementThumbnail extends StatelessWidget {
         child: Icon(Icons.accessibility_new_rounded, color: colors.ink),
       ),
     );
+    final clip = visual.localRepresentation;
     return SizedBox.square(
       dimension: size,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: local != null
             ? buildLocalStill(local, fallback)
-            : thumbnail == null
-            ? fallback
-            : Image.asset(
+            : thumbnail != null
+            ? Image.asset(
                 assetFor(thumbnail),
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => fallback,
-              ),
+              )
+            : clip != null
+            ? buildVideoFirstFrame(clip, fallback)
+            : fallback,
       ),
     );
   }

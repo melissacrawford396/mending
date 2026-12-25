@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../domain/body_area.dart';
-import '../domain/media_kind.dart';
 import '../domain/effective.dart';
+import '../domain/media_kind.dart';
 import '../domain/movement_id.dart';
 import '../domain/movement_type.dart';
 import '../state/mending_scope.dart';
+import 'body_area_icon.dart';
+import 'exercise_length_controls.dart';
 import 'movement_visual_view.dart';
 import 'theme.dart';
 
@@ -43,12 +45,10 @@ class _AddExercisePageState extends State<AddExercisePage> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   var _area = BodyArea.feet;
-  var _sets = 1;
   var _reps = 30;
-  var _rest = 30;
   var _timed = true;
-  var _frequency = const Frequency();
-  PickedMedia? _media;
+  PickedMedia? _thumbnail;
+  PickedMedia? _video;
   String? _nameError;
   String? _descriptionError;
   var _saving = false;
@@ -65,9 +65,9 @@ class _AddExercisePageState extends State<AddExercisePage> {
       _timed = value;
       if (value) {
         final snapped = (_reps / holdStepSeconds).round() * holdStepSeconds;
-        _reps = snapped.clamp(minHoldSeconds, maxHoldSeconds);
-      } else if (_reps > maxReps) {
-        _reps = maxReps;
+        _reps = snapped.clamp(minRoutineSlotSeconds, maxRoutineSlotSeconds);
+      } else {
+        _reps = _reps.clamp(1, maxReps);
       }
     });
   }
@@ -75,7 +75,13 @@ class _AddExercisePageState extends State<AddExercisePage> {
   Future<void> _pick(MediaKind kind) async {
     final picked = await pickExerciseMedia(kind);
     if (!mounted || picked == null) return;
-    setState(() => _media = picked);
+    setState(() {
+      if (kind == MediaKind.video) {
+        _video = picked;
+      } else {
+        _thumbnail = picked;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -102,19 +108,17 @@ class _AddExercisePageState extends State<AddExercisePage> {
       id: id,
       name: name,
       area: _area,
-      defaultSets: _sets,
+      defaultSets: 1,
       defaultReps: _reps,
-      defaultFrequency: _frequency.days,
-      defaultPerDay: _frequency.perDay,
-      defaultRestSeconds: _rest,
+      defaultFrequency: 1,
       timed: _timed,
       description: description,
     );
     try {
       await model.addExercise(
         movement,
-        mediaPath: _media?.path,
-        mediaKind: _media?.kind,
+        thumbnailPath: _thumbnail?.path,
+        videoPath: _video?.path,
       );
     } catch (_) {
       if (!mounted) return;
@@ -130,242 +134,254 @@ class _AddExercisePageState extends State<AddExercisePage> {
 
   @override
   Widget build(BuildContext context) {
-    final ink = context.mending.ink;
-    final media = _media;
     return Scaffold(
       appBar: AppBar(title: const Text('Add exercise')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          TextField(
-            key: const Key('add-exercise-name'),
-            controller: _name,
-            textCapitalization: TextCapitalization.sentences,
-            style: TextStyle(color: ink),
-            decoration: InputDecoration(
-              labelText: 'Name',
-              errorText: _nameError,
-            ),
-          ),
+          _nameField(),
           const SizedBox(height: 12),
-          DropdownButtonFormField<BodyArea>(
-            key: const Key('add-exercise-area'),
-            initialValue: _area,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Body area'),
-            items: [
-              for (final area in BodyArea.values)
-                DropdownMenuItem(value: area, child: Text(area.label)),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => _area = value);
-            },
-          ),
+          _areaField(),
           const SizedBox(height: 12),
-          TextField(
-            key: const Key('add-exercise-description'),
-            controller: _description,
-            minLines: 3,
-            maxLines: 6,
-            textCapitalization: TextCapitalization.sentences,
-            style: TextStyle(color: ink),
-            decoration: InputDecoration(
-              labelText: 'Description',
-              alignLabelWithHint: true,
-              errorText: _descriptionError,
-            ),
-          ),
-          const SizedBox(height: 8),
-          _Stepper(
-            label: 'Sets',
-            value: '$_sets',
-            canRemove: _sets > 1,
-            canAdd: _sets < maxSets,
-            addKey: const Key('new-sets-add'),
-            onChanged: (delta) =>
-                setState(() => _sets = (_sets + delta).clamp(1, maxSets)),
-          ),
-          SwitchListTile(
-            key: const Key('add-exercise-timed'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              'Hold',
-              style: TextStyle(color: ink, fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              _timed
-                  ? 'Hold for a set time. Turn off to count reps'
-                  : 'Count each rep. Turn on for a timed hold',
-              style: TextStyle(color: ink.withValues(alpha: paletteMutedAlpha)),
-            ),
-            value: _timed,
-            onChanged: _setTimed,
-          ),
-          _Stepper(
-            label: _timed ? 'Hold' : 'Reps',
-            value: _timed ? restLabel(_reps) : '$_reps',
-            canRemove: _timed ? _reps > minHoldSeconds : _reps > 1,
-            canAdd: _timed ? _reps < maxHoldSeconds : _reps < maxReps,
-            addKey: const Key('new-reps-add'),
-            onChanged: (delta) => setState(() {
-              _reps = _timed
-                  ? (_reps + delta * holdStepSeconds).clamp(
-                      minHoldSeconds,
-                      maxHoldSeconds,
-                    )
-                  : (_reps + delta).clamp(1, maxReps);
-            }),
-          ),
-          _Stepper(
-            label: 'Rest',
-            value: restLabel(_rest),
-            canRemove: _rest > 0,
-            canAdd: _rest < maxRestSeconds,
-            addKey: const Key('new-rest-add'),
-            onChanged: (delta) => setState(
-              () => _rest = (_rest + delta * 5).clamp(0, maxRestSeconds),
-            ),
-          ),
-          _Stepper(
-            label: 'Frequency',
-            value: _frequency.frequency,
-            canRemove: _frequency.step > 0,
-            canAdd: _frequency.step < Frequency.lastStep,
-            addKey: const Key('new-cooldown-add'),
-            onChanged: (delta) => setState(
-              () => _frequency = Frequency.atStep(_frequency.step + delta),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('add-exercise-photo'),
-                  onPressed: () => _pick(MediaKind.image),
-                  icon: const Icon(Icons.photo_outlined),
-                  label: const Text('Photo'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('add-exercise-video'),
-                  onPressed: () => _pick(MediaKind.video),
-                  icon: const Icon(Icons.videocam_outlined),
-                  label: const Text('Video'),
-                ),
-              ),
-            ],
-          ),
-          if (media != null) ...[
-            const SizedBox(height: 16),
-            Center(
-              child: SizedBox(
-                width: 160,
-                height: 160,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: media.kind == MediaKind.image
-                      ? buildLocalStill(
-                          media.path,
-                          const ColoredBox(color: paletteClipGround),
-                        )
-                      : ColoredBox(
-                          color: paletteClipGround,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.videocam_rounded,
-                                color: ink,
-                                size: 40,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Video',
-                                style: TextStyle(
-                                  color: ink,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ],
+          _descriptionField(),
+          const SizedBox(height: 20),
+          _typeAndLength(),
+          const SizedBox(height: 20),
+          _mediaRow(),
           const SizedBox(height: 24),
-          FilledButton(
-            key: const Key('save-exercise'),
-            onPressed: _saving ? null : _save,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              textStyle: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: const Text('Save'),
-          ),
+          _saveButton(),
         ],
       ),
     );
   }
+
+  InputDecoration _outlined({
+    required String label,
+    String? errorText,
+    bool alignLabelWithHint = false,
+  }) {
+    final ink = context.mending.ink;
+    final outline = BorderSide(color: ink.withValues(alpha: paletteAlpha45));
+    return InputDecoration(
+      labelText: label,
+      errorText: errorText,
+      alignLabelWithHint: alignLabelWithHint,
+      border: OutlineInputBorder(borderSide: outline),
+      enabledBorder: OutlineInputBorder(borderSide: outline),
+      focusedBorder: OutlineInputBorder(
+        borderSide: BorderSide(color: context.mending.blue, width: 2),
+      ),
+    );
+  }
+
+  Widget _nameField() {
+    return TextField(
+      key: const Key('add-exercise-name'),
+      controller: _name,
+      textCapitalization: TextCapitalization.sentences,
+      style: TextStyle(color: context.mending.ink),
+      decoration: _outlined(label: 'Name', errorText: _nameError),
+    );
+  }
+
+  Widget _areaField() {
+    return DropdownButtonFormField<BodyArea>(
+      key: const Key('add-exercise-area'),
+      initialValue: _area,
+      isExpanded: true,
+      decoration: _outlined(label: 'Body area'),
+      items: [
+        for (final area in BodyArea.values)
+          DropdownMenuItem(value: area, child: _areaChoice(area)),
+      ],
+      selectedItemBuilder: (context) => [
+        for (final area in BodyArea.values) _areaChoice(area),
+      ],
+      onChanged: (value) {
+        if (value != null) setState(() => _area = value);
+      },
+    );
+  }
+
+  Widget _areaChoice(BodyArea area) {
+    return Row(
+      children: [
+        BodyAreaIcon(area: area, size: 24),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            area.label,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: context.mending.ink),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _descriptionField() {
+    return TextField(
+      key: const Key('add-exercise-description'),
+      controller: _description,
+      minLines: 3,
+      maxLines: 6,
+      textCapitalization: TextCapitalization.sentences,
+      style: TextStyle(color: context.mending.ink),
+      decoration: _outlined(
+        label: 'Description',
+        alignLabelWithHint: true,
+        errorText: _descriptionError,
+      ),
+    );
+  }
+
+  Widget _typeAndLength() {
+    final ink = context.mending.ink;
+    final headingStyle = TextStyle(
+      color: ink,
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+    );
+    final fieldStyle = TextStyle(
+      color: ink,
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+    );
+    final labelWidth = exerciseHeadingWidth(context, headingStyle);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExerciseTypeControl(
+          timed: _timed,
+          ink: ink,
+          headingStyle: headingStyle,
+          labelWidth: labelWidth,
+          timeKey: const Key('add-exercise-type-time'),
+          repsKey: const Key('add-exercise-type-reps'),
+          onTimed: _setTimed,
+        ),
+        const SizedBox(height: 20),
+        ExerciseLengthControl(
+          counting: !_timed,
+          lengthLabel: _timed ? 'Duration' : 'Reps',
+          lengthLabelKey: const Key('add-exercise-length-label'),
+          labelWidth: labelWidth,
+          value: _reps,
+          min: _timed ? minRoutineSlotSeconds : 1,
+          max: _timed ? maxRoutineSlotSeconds : maxReps,
+          enabled: true,
+          ink: ink,
+          headingStyle: headingStyle,
+          fieldStyle: fieldStyle,
+          durationKeyPrefix: 'add-exercise-duration',
+          repsKeyPrefix: 'add-exercise',
+          repsSuffix: 'r',
+          onChanged: (value) => setState(() => _reps = value),
+        ),
+      ],
+    );
+  }
+
+  Widget _mediaRow() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _MediaHalf(
+            buttonKey: const Key('add-exercise-thumbnail'),
+            label: 'Thumbnail',
+            icon: Icons.photo_outlined,
+            media: _thumbnail,
+            onPressed: () => _pick(MediaKind.image),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _MediaHalf(
+            buttonKey: const Key('add-exercise-video'),
+            label: 'Video',
+            icon: Icons.videocam_outlined,
+            media: _video,
+            onPressed: () => _pick(MediaKind.video),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _saveButton() {
+    return FilledButton(
+      key: const Key('save-exercise'),
+      onPressed: _saving ? null : _save,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(52),
+        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      ),
+      child: const Text('Save'),
+    );
+  }
 }
 
-class _Stepper extends StatelessWidget {
-  const _Stepper({
+class _MediaHalf extends StatelessWidget {
+  const _MediaHalf({
+    required this.buttonKey,
     required this.label,
-    required this.value,
-    required this.canRemove,
-    required this.canAdd,
-    required this.onChanged,
-    required this.addKey,
+    required this.icon,
+    required this.media,
+    required this.onPressed,
   });
 
+  final Key buttonKey;
   final String label;
-  final String value;
-  final bool canRemove;
-  final bool canAdd;
-  final ValueChanged<int> onChanged;
-  final Key addKey;
+  final IconData icon;
+  final PickedMedia? media;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 108,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: context.mending.ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
+    final picked = media;
+    if (picked == null) {
+      return OutlinedButton.icon(
+        key: buttonKey,
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
+      );
+    }
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Material(
+        key: buttonKey,
+        color: paletteClipGround,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: context.mending.ink.withValues(alpha: paletteAlpha45),
           ),
         ),
-        Expanded(
-          child: Text(
-            value,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: context.mending.ink, fontSize: 16),
-          ),
+        child: InkWell(
+          onTap: onPressed,
+          child: picked.kind == MediaKind.image
+              ? buildLocalStill(
+                  picked.path,
+                  const ColoredBox(color: paletteClipGround),
+                )
+              : buildVideoFirstFrame(
+                  picked.path,
+                  ColoredBox(
+                    color: paletteClipGround,
+                    child: Center(
+                      child: Icon(
+                        Icons.videocam_rounded,
+                        color: context.mending.ink,
+                        size: 40,
+                      ),
+                    ),
+                  ),
+                ),
         ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          onPressed: canRemove ? () => onChanged(-1) : null,
-          icon: const Icon(Icons.remove),
-        ),
-        IconButton(
-          key: addKey,
-          visualDensity: VisualDensity.compact,
-          onPressed: canAdd ? () => onChanged(1) : null,
-          icon: const Icon(Icons.add),
-        ),
-      ],
+      ),
     );
   }
 }

@@ -344,8 +344,8 @@ void main() {
     expect(find.text('Send reminders to help your MiMi move'), findsOneWidget);
     expect(find.text('Schedule'), findsOneWidget);
     expect(find.text('message'), findsOneWidget);
-    expect(find.text('Default'), findsNWidgets(2));
-    expect(find.text('Custom'), findsOneWidget);
+    expect(find.text('Default'), findsOneWidget);
+    expect(find.text('Custom'), findsNothing);
     expect(find.text('Reminder 1'), findsNothing);
     expect(
       tester
@@ -354,10 +354,6 @@ void main() {
           ?.text,
       'Train your MiMi?',
     );
-    await tester.ensureVisible(find.byKey(const Key('reminder-custom')));
-    await tester.tap(find.byKey(const Key('reminder-custom')));
-    await tester.pumpAndSettle();
-    expect(find.text('Reminder 1'), findsNothing);
     expect(find.text('ON'), findsOneWidget);
     expect(find.byKey(const Key('reminder-remove-everyday')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('add-reminder')));

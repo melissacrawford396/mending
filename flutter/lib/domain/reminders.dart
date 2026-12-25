@@ -1,8 +1,8 @@
 import 'completion.dart';
 
-/// How a reminder picks its clock.
+/// How an old save chose its clock. New schedules use the reminder list.
 enum ReminderCadence {
-  /// Yesterday's first daytime exercise, snapped to the half hour.
+  /// Yesterday's first daytime exercise. Loaded as one daily reminder.
   matchYesterday,
 
   /// The saved days and times.
@@ -41,24 +41,14 @@ const allWeekdays = <int>{
   DateTime.sunday,
 };
 
-/// 9:00 PM through 8:59 AM. 9:00 AM is the first time that can be used.
-bool quietHours(DateTime time) {
-  final local = time.toLocal();
-  return local.hour < 9 || local.hour >= 21;
-}
-
-/// Back to the half hour the time sits in.
-///
-/// Minutes 00–29 stay on the hour. Minutes 30–59 move to :30.
-/// 3:15 PM becomes 3:00 PM. 3:59 PM becomes 3:30 PM.
-DateTime snapHalfHour(DateTime time) {
-  final local = time.toLocal();
-  final minute = local.minute < 30 ? 0 : 30;
-  return DateTime(local.year, local.month, local.day, local.hour, minute);
-}
-
 /// Shown when the saved message is blank.
 const defaultReminderMessage = 'Train your MiMi?';
+
+/// Minutes offered on the snooze screen, when they still land today.
+const snoozeMinuteChoices = [20, 60];
+
+const reminderLaunchSnooze = 'snooze';
+const reminderLaunchOpen = 'open';
 
 /// The notification title. A blank message keeps [defaultReminderMessage].
 String reminderMessage(String raw) {
@@ -67,7 +57,7 @@ String reminderMessage(String raw) {
   return trimmed;
 }
 
-/// One saved custom reminder. [weekdays] uses [DateTime.weekday].
+/// One saved reminder. [weekdays] uses [DateTime.weekday].
 class DayReminder {
   const DayReminder({
     required this.id,
@@ -152,14 +142,17 @@ DayReminder freshReminder() {
   );
 }
 
+const _keepSnooze = Object();
+
 class ReminderSettings {
   const ReminderSettings({
     this.enabled = true,
-    this.cadence = ReminderCadence.matchYesterday,
+    this.cadence = ReminderCadence.chooseDays,
     this.custom = const [DayReminder.everyday],
     this.message = defaultReminderMessage,
     this.fallbackHour = 15,
     this.fallbackMinute = 0,
+    this.snoozeAt,
   });
 
   static const standard = ReminderSettings();
@@ -167,15 +160,18 @@ class ReminderSettings {
   final bool enabled;
   final ReminderCadence cadence;
 
-  /// Kept even while [cadence] is [ReminderCadence.matchYesterday].
+  /// The reminder rows. First open is every day at 3:00 PM.
   final List<DayReminder> custom;
 
   /// Notification title. Blank keeps [defaultReminderMessage].
   final String message;
 
-  /// Used when yesterday has no exercise outside quiet hours.
+  /// Kept so an old Default save still loads. The list uses [custom].
   final int fallbackHour;
   final int fallbackMinute;
+
+  /// One extra alert later today, from Snooze.
+  final DateTime? snoozeAt;
 
   ReminderSettings copyWith({
     bool? enabled,
@@ -184,6 +180,7 @@ class ReminderSettings {
     String? message,
     int? fallbackHour,
     int? fallbackMinute,
+    Object? snoozeAt = _keepSnooze,
   }) {
     return ReminderSettings(
       enabled: enabled ?? this.enabled,
@@ -192,6 +189,9 @@ class ReminderSettings {
       message: message ?? this.message,
       fallbackHour: fallbackHour ?? this.fallbackHour,
       fallbackMinute: fallbackMinute ?? this.fallbackMinute,
+      snoozeAt: identical(snoozeAt, _keepSnooze)
+          ? this.snoozeAt
+          : snoozeAt as DateTime?,
     );
   }
 
@@ -202,25 +202,23 @@ class ReminderSettings {
     'message': message,
     'fallbackHour': fallbackHour,
     'fallbackMinute': fallbackMinute,
+    if (snoozeAt != null) 'snoozeAt': snoozeAt!.toUtc().toIso8601String(),
   };
 
   factory ReminderSettings.fromJson(Object? raw) {
     if (raw is! Map) return ReminderSettings.standard;
     final json = Map<String, dynamic>.from(raw);
-    final customRaw = json['custom'];
+    final cadence = ReminderCadence.parse(json['cadence'] as String?);
+    final fallbackHour = _clock(json['fallbackHour'], 15, 23);
+    final fallbackMinute = _clock(json['fallbackMinute'], 0, 59);
     return ReminderSettings(
       enabled: json['enabled'] as bool? ?? true,
-      cadence: ReminderCadence.parse(json['cadence'] as String?),
-      custom: customRaw is List
-          ? [
-              for (final row in customRaw)
-                if (row is Map)
-                  DayReminder.fromJson(Map<String, dynamic>.from(row)),
-            ]
-          : ReminderSettings.standard.custom,
+      cadence: ReminderCadence.chooseDays,
+      custom: _remindersFrom(json, cadence, fallbackHour, fallbackMinute),
       message: json['message'] as String? ?? defaultReminderMessage,
-      fallbackHour: _clock(json['fallbackHour'], 15, 23),
-      fallbackMinute: _clock(json['fallbackMinute'], 0, 59),
+      fallbackHour: fallbackHour,
+      fallbackMinute: fallbackMinute,
+      snoozeAt: _snoozeFrom(json['snoozeAt']),
     );
   }
 }
@@ -233,43 +231,6 @@ class ScheduledReminder {
   final DateTime at;
 }
 
-/// Clock for [day] from the previous local day's first exercise outside
-/// quiet hours, snapped to the half hour. [fallbackHour] and [fallbackMinute]
-/// when that day has none.
-DateTime automaticReminder(
-  List<Completion> completions,
-  DateTime day, {
-  int fallbackHour = 15,
-  int fallbackMinute = 0,
-}) {
-  final local = day.toLocal();
-  final date = DateTime(local.year, local.month, local.day);
-  final previous = date.subtract(const Duration(days: 1));
-  DateTime? earliest;
-  for (final row in completions) {
-    final at = row.completedAt.toLocal();
-    if (!_sameDay(at, previous) || quietHours(at)) continue;
-    if (earliest == null || at.isBefore(earliest)) earliest = at;
-  }
-  if (earliest == null) {
-    return DateTime(
-      date.year,
-      date.month,
-      date.day,
-      fallbackHour,
-      fallbackMinute,
-    );
-  }
-  final snapped = snapHalfHour(earliest);
-  return DateTime(
-    date.year,
-    date.month,
-    date.day,
-    snapped.hour,
-    snapped.minute,
-  );
-}
-
 /// How many local days to put on the phone. Refreshed whenever the app opens.
 const reminderHorizon = 14;
 
@@ -280,6 +241,7 @@ const reminderCap = 60;
 List<ScheduledReminder> upcomingReminders({
   required ReminderSettings settings,
   required List<Completion> completions,
+  required String user,
   required DateTime now,
   int days = reminderHorizon,
 }) {
@@ -289,17 +251,7 @@ List<ScheduledReminder> upcomingReminders({
   final upcoming = <ScheduledReminder>[];
   for (var offset = 0; offset < days; offset++) {
     final day = DateTime(start.year, start.month, start.day + offset);
-    if (settings.cadence == ReminderCadence.matchYesterday) {
-      final at = automaticReminder(
-        completions,
-        day,
-        fallbackHour: settings.fallbackHour,
-        fallbackMinute: settings.fallbackMinute,
-      );
-      if (!at.isAfter(now)) continue;
-      upcoming.add(ScheduledReminder(id: 'auto-${_dayKey(day)}', at: at));
-      continue;
-    }
+    if (exercisedOn(completions, user, day)) continue;
     for (final reminder in settings.custom) {
       if (!reminder.enabled || !reminder.weekdays.contains(day.weekday)) {
         continue;
@@ -317,11 +269,95 @@ List<ScheduledReminder> upcomingReminders({
       );
     }
   }
+  final snooze = settings.snoozeAt?.toLocal();
+  if (snooze != null &&
+      snooze.isAfter(now) &&
+      _sameDay(snooze, local) &&
+      !exercisedOn(completions, user, local)) {
+    upcoming.add(ScheduledReminder(id: 'snooze-${_dayKey(local)}', at: snooze));
+  }
   upcoming.sort((a, b) => a.at.compareTo(b.at));
   if (upcoming.length > reminderCap) {
     return upcoming.sublist(0, reminderCap);
   }
   return upcoming;
+}
+
+/// True when [user] already logged an exercise on the local calendar day of [day].
+bool exercisedOn(List<Completion> completions, String user, DateTime day) {
+  final local = day.toLocal();
+  for (final row in completions) {
+    if (row.user != user) continue;
+    if (_sameDay(row.completedAt.toLocal(), local)) return true;
+  }
+  return false;
+}
+
+/// [minutes] from [now], or null when that lands on another day.
+DateTime? snoozeAfter(DateTime now, int minutes) {
+  final at = now.add(Duration(minutes: minutes));
+  if (!_sameDay(at.toLocal(), now.toLocal())) return null;
+  return at;
+}
+
+/// The minute choices that still land today.
+List<int> snoozeChoices(DateTime now) {
+  return [
+    for (final minutes in snoozeMinuteChoices)
+      if (snoozeAfter(now, minutes) != null) minutes,
+  ];
+}
+
+/// A clock time later on the same local day as [now].
+DateTime? snoozeAtClock(DateTime now, int hour, int minute) {
+  final local = now.toLocal();
+  final at = DateTime(local.year, local.month, local.day, hour, minute);
+  if (!at.isAfter(local)) return null;
+  return at;
+}
+
+/// Drops a snooze that has passed, left today, or followed an exercise.
+DateTime? keptSnooze({
+  required DateTime? snoozeAt,
+  required List<Completion> completions,
+  required String user,
+  required DateTime now,
+}) {
+  if (snoozeAt == null) return null;
+  final local = now.toLocal();
+  final at = snoozeAt.toLocal();
+  if (!at.isAfter(local) || !_sameDay(at, local)) return null;
+  if (exercisedOn(completions, user, local)) return null;
+  return at;
+}
+
+List<DayReminder> _remindersFrom(
+  Map<String, dynamic> json,
+  ReminderCadence cadence,
+  int fallbackHour,
+  int fallbackMinute,
+) {
+  if (cadence != ReminderCadence.chooseDays) {
+    return [
+      DayReminder(
+        id: DayReminder.everyday.id,
+        weekdays: allWeekdays,
+        hour: fallbackHour,
+        minute: fallbackMinute,
+      ),
+    ];
+  }
+  final customRaw = json['custom'];
+  if (customRaw is! List) return ReminderSettings.standard.custom;
+  return [
+    for (final row in customRaw)
+      if (row is Map) DayReminder.fromJson(Map<String, dynamic>.from(row)),
+  ];
+}
+
+DateTime? _snoozeFrom(Object? raw) {
+  if (raw is! String || raw.isEmpty) return null;
+  return DateTime.tryParse(raw);
 }
 
 bool _sameDay(DateTime a, DateTime b) {

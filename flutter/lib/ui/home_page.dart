@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../domain/home_list.dart';
 import '../domain/readiness.dart';
+import '../domain/reminders.dart';
 import '../domain/routine.dart';
 import '../domain/tab_icon_size.dart';
 import '../state/mending_scope.dart';
@@ -72,6 +73,23 @@ class _HomePageState extends State<HomePage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (MendingScope.of(context).justCompletedId != null) index = 0;
+    if (MendingScope.of(context).reminderLaunch == reminderLaunchOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _showRoutineList();
+      });
+    }
+  }
+
+  /// Home, with the routine list on top.
+  void _showRoutineList() {
+    final model = MendingScope.of(context);
+    if (model.reminderLaunch != reminderLaunchOpen) return;
+    for (final key in _navKeys) {
+      key.currentState?.popUntil((route) => route.isFirst);
+    }
+    setState(() => index = 0);
+    model.clearReminderLaunch();
   }
 
   void _onStack(int tab) {

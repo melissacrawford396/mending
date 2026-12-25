@@ -35,11 +35,12 @@ abstract class CustomCatalogStore {
   Future<CustomCatalogData> load();
 
   /// Inserts [movement], or replaces the row with the same id.
-  /// A null [mediaPath] keeps the media already stored for that id.
+  /// A null [thumbnailPath] or [videoPath] keeps that file already stored
+  /// for that id.
   Future<void> save(
     MovementType movement, {
-    String? mediaPath,
-    MediaKind? mediaKind,
+    String? thumbnailPath,
+    String? videoPath,
   });
 
   Future<List<BundleMedia>> exportMedia();
@@ -68,27 +69,48 @@ abstract class CustomCatalogStore {
 class _StoredVisual {
   const _StoredVisual({
     required this.movementId,
-    required this.file,
-    required this.kind,
+    this.thumbnailFile,
+    this.videoFile,
   });
 
   factory _StoredVisual.fromJson(Map<String, dynamic> json) {
+    final thumbnail = json['thumbnailFile'] as String?;
+    final video = json['videoFile'] as String?;
+    if (thumbnail != null || video != null) {
+      return _StoredVisual(
+        movementId: json['movementId'] as String,
+        thumbnailFile: thumbnail,
+        videoFile: video,
+      );
+    }
+    final file = json['file'] as String?;
+    final kind = json['kind'] as String?;
     return _StoredVisual(
       movementId: json['movementId'] as String,
-      file: json['file'] as String,
-      kind: json['kind'] as String,
+      thumbnailFile: kind == MediaKind.image.name ? file : null,
+      videoFile: kind == MediaKind.video.name ? file : null,
     );
   }
 
   final String movementId;
-  final String file;
-  final String kind;
+  final String? thumbnailFile;
+  final String? videoFile;
 
-  Map<String, dynamic> toJson() => {
-    'movementId': movementId,
-    'file': file,
-    'kind': kind,
-  };
+  bool get isEmpty => thumbnailFile == null && videoFile == null;
+
+  Map<String, dynamic> toJson() {
+    final onlyThumbnail = thumbnailFile != null && videoFile == null;
+    final onlyVideo = videoFile != null && thumbnailFile == null;
+    return {
+      'movementId': movementId,
+      if (thumbnailFile != null) 'thumbnailFile': thumbnailFile,
+      if (videoFile != null) 'videoFile': videoFile,
+      if (onlyThumbnail) 'file': thumbnailFile,
+      if (onlyThumbnail) 'kind': MediaKind.image.name,
+      if (onlyVideo) 'file': videoFile,
+      if (onlyVideo) 'kind': MediaKind.video.name,
+    };
+  }
 }
 
 class _DeletedRecord {
@@ -105,9 +127,7 @@ class _DeletedRecord {
       movement: MovementType.fromJson(json['movement'] as Map<String, dynamic>),
       exercise: MyExercise.fromJson(json['exercise'] as Map<String, dynamic>),
       deletedAt: DateTime.parse(json['deletedAt'] as String),
-      visual:
-          visual is Map<String, dynamic> &&
-              _knownKind(visual['kind'] as String?)
+      visual: visual is Map<String, dynamic> && _storedVisualOk(visual)
           ? _StoredVisual.fromJson(visual)
           : null,
     );
@@ -133,6 +153,13 @@ class _DeletedRecord {
 }
 
 bool _knownKind(String? kind) => MediaKind.parse(kind) != null;
+
+bool _storedVisualOk(Map<String, dynamic> json) {
+  if (json['thumbnailFile'] is String || json['videoFile'] is String) {
+    return true;
+  }
+  return json['file'] is String && _knownKind(json['kind'] as String?);
+}
 
 String _mediaExtension(String path, String kind) {
   final dot = path.lastIndexOf('.');
@@ -168,7 +195,7 @@ _CatalogFile _parseCatalog(Map<String, dynamic> json) {
     visuals: [
       for (final row in json['visuals'] as List? ?? const [])
         if (row case final Map<String, dynamic> row)
-          if (_knownKind(row['kind'] as String?)) _StoredVisual.fromJson(row),
+          if (_storedVisualOk(row)) _StoredVisual.fromJson(row),
     ],
     deleted: [
       for (final row in json['deleted'] as List? ?? const [])
@@ -250,16 +277,25 @@ class FileCustomCatalogStore implements CustomCatalogStore {
   Future<void> _deleteMedia(_StoredVisual? visual) async {
     final stored = visual;
     if (stored == null) return;
-    final file = File('${_media.path}/${stored.file}');
+    await _deleteNamed(stored.thumbnailFile);
+    await _deleteNamed(stored.videoFile);
+  }
+
+  Future<void> _deleteNamed(String? name) async {
+    if (name == null) return;
+    final file = File('${_media.path}/$name');
     if (await file.exists()) await file.delete();
   }
 
   MovementVisual _visual(_StoredVisual visual) {
-    final path = '${_media.path}/${visual.file}';
     return MovementVisual(
       movementId: visual.movementId,
-      localRepresentation: visual.kind == MediaKind.video.name ? path : null,
-      localThumbnail: visual.kind == MediaKind.image.name ? path : null,
+      localRepresentation: visual.videoFile == null
+          ? null
+          : '${_media.path}/${visual.videoFile}',
+      localThumbnail: visual.thumbnailFile == null
+          ? null
+          : '${_media.path}/${visual.thumbnailFile}',
     );
   }
 
@@ -275,29 +311,44 @@ class FileCustomCatalogStore implements CustomCatalogStore {
   @override
   Future<void> save(
     MovementType movement, {
-    String? mediaPath,
-    MediaKind? mediaKind,
+    String? thumbnailPath,
+    String? videoPath,
   }) async {
     final current = await _read();
     var visuals = current.visuals;
-    final storedKind = mediaKind?.name;
-    if (mediaPath != null && storedKind != null) {
-      final fileName =
-          '${movement.id}${_mediaExtension(mediaPath, storedKind)}';
+    _StoredVisual? previous;
+    for (final visual in visuals) {
+      if (visual.movementId == movement.id) previous = visual;
+    }
+    var thumbnailFile = previous?.thumbnailFile;
+    var videoFile = previous?.videoFile;
+    if (thumbnailPath != null || videoPath != null) {
       await _media.create(recursive: true);
-      _StoredVisual? previous;
-      for (final visual in visuals) {
-        if (visual.movementId == movement.id) previous = visual;
-      }
-      final old = previous;
-      if (old != null && old.file != fileName) {
-        final stale = File('${_media.path}/${old.file}');
-        if (await stale.exists()) await stale.delete();
-      }
-      await File(mediaPath).copy('${_media.path}/$fileName');
+    }
+    if (thumbnailPath != null) {
+      thumbnailFile = await _storeMedia(
+        movement.id,
+        thumbnailPath,
+        MediaKind.image.name,
+        thumbnailFile,
+      );
+    }
+    if (videoPath != null) {
+      videoFile = await _storeMedia(
+        movement.id,
+        videoPath,
+        MediaKind.video.name,
+        videoFile,
+      );
+    }
+    if (thumbnailFile != null || videoFile != null) {
       visuals = _replacedVisual(
         visuals,
-        _StoredVisual(movementId: movement.id, file: fileName, kind: storedKind),
+        _StoredVisual(
+          movementId: movement.id,
+          thumbnailFile: thumbnailFile,
+          videoFile: videoFile,
+        ),
       );
     }
     final deleted = [
@@ -311,6 +362,20 @@ class FileCustomCatalogStore implements CustomCatalogStore {
         deleted: deleted,
       ),
     );
+  }
+
+  Future<String> _storeMedia(
+    String id,
+    String sourcePath,
+    String kind,
+    String? previous,
+  ) async {
+    final fileName = '$id${_mediaExtension(sourcePath, kind)}';
+    if (previous != null && previous != fileName) {
+      await _deleteNamed(previous);
+    }
+    await File(sourcePath).copy('${_media.path}/$fileName');
+    return fileName;
   }
 
   @override
@@ -422,37 +487,58 @@ class FileCustomCatalogStore implements CustomCatalogStore {
     final file = await _read();
     final media = <BundleMedia>[];
     for (final visual in file.visuals) {
-      final source = File('${_media.path}/${visual.file}');
-      if (!await source.exists()) continue;
-      media.add(
-        BundleMedia(
-          movementId: visual.movementId,
-          fileName: visual.file,
-          kind: visual.kind,
-          bytes: await source.readAsBytes(),
-        ),
+      await _exportNamed(
+        media,
+        visual.movementId,
+        visual.thumbnailFile,
+        MediaKind.image.name,
+      );
+      await _exportNamed(
+        media,
+        visual.movementId,
+        visual.videoFile,
+        MediaKind.video.name,
       );
     }
     return media;
+  }
+
+  Future<void> _exportNamed(
+    List<BundleMedia> media,
+    String movementId,
+    String? fileName,
+    String kind,
+  ) async {
+    if (fileName == null) return;
+    final source = File('${_media.path}/$fileName');
+    if (!await source.exists()) return;
+    media.add(
+      BundleMedia(
+        movementId: movementId,
+        fileName: fileName,
+        kind: kind,
+        bytes: await source.readAsBytes(),
+      ),
+    );
   }
 }
 
 class _MemoryRow {
   const _MemoryRow({
     required this.movement,
-    this.kind,
-    this.fileName,
-    this.path,
-    this.bytes,
+    this.thumbnailPath,
+    this.videoPath,
+    this.thumbnailFileName,
+    this.videoFileName,
     this.exercise,
     this.deletedAt,
   });
 
   final MovementType movement;
-  final String? kind;
-  final String? fileName;
-  final String? path;
-  final List<int>? bytes;
+  final String? thumbnailPath;
+  final String? videoPath;
+  final String? thumbnailFileName;
+  final String? videoFileName;
   final MyExercise? exercise;
   final DateTime? deletedAt;
 }
@@ -475,15 +561,11 @@ class MemoryCustomCatalogStore implements CustomCatalogStore {
       movements: [for (final row in _rows) row.movement],
       visuals: [
         for (final row in _rows)
-          if (row.path != null && _knownKind(row.kind))
+          if (row.thumbnailPath != null || row.videoPath != null)
             MovementVisual(
               movementId: row.movement.id,
-              localRepresentation: row.kind == MediaKind.video.name
-                  ? row.path
-                  : null,
-              localThumbnail: row.kind == MediaKind.image.name
-                  ? row.path
-                  : null,
+              localRepresentation: row.videoPath,
+              localThumbnail: row.thumbnailPath,
             ),
       ],
     );
@@ -492,31 +574,25 @@ class MemoryCustomCatalogStore implements CustomCatalogStore {
   @override
   Future<void> save(
     MovementType movement, {
-    String? mediaPath,
-    MediaKind? mediaKind,
+    String? thumbnailPath,
+    String? videoPath,
   }) async {
-    var kind = mediaKind?.name;
-    var path = mediaPath;
-    String? fileName;
-    List<int>? bytes;
-    if (mediaPath != null && kind != null) {
-      fileName = '${movement.id}${_mediaExtension(mediaPath, kind)}';
-    } else {
-      final previous = _find(movement.id);
-      kind = previous?.kind;
-      path = previous?.path;
-      fileName = previous?.fileName;
-      bytes = previous?.bytes;
-    }
+    final previous = _find(movement.id);
+    final nextThumbnail = thumbnailPath ?? previous?.thumbnailPath;
+    final nextVideo = videoPath ?? previous?.videoPath;
     _rows.removeWhere((row) => row.movement.id == movement.id);
     _trash.removeWhere((row) => row.movement.id == movement.id);
     _rows.add(
       _MemoryRow(
         movement: movement,
-        kind: kind,
-        fileName: fileName,
-        path: path,
-        bytes: bytes,
+        thumbnailPath: nextThumbnail,
+        videoPath: nextVideo,
+        thumbnailFileName: nextThumbnail == null
+            ? null
+            : '${movement.id}${_mediaExtension(nextThumbnail, MediaKind.image.name)}',
+        videoFileName: nextVideo == null
+            ? null
+            : '${movement.id}${_mediaExtension(nextVideo, MediaKind.video.name)}',
       ),
     );
   }
@@ -525,21 +601,40 @@ class MemoryCustomCatalogStore implements CustomCatalogStore {
   Future<List<BundleMedia>> exportMedia() async {
     final media = <BundleMedia>[];
     for (final row in _rows) {
-      if (row.fileName == null || !_knownKind(row.kind)) continue;
-      final bytes =
-          row.bytes ??
-          (row.path == null ? null : await File(row.path!).readAsBytes());
-      if (bytes == null) continue;
-      media.add(
-        BundleMedia(
-          movementId: row.movement.id,
-          fileName: row.fileName!,
-          kind: row.kind!,
-          bytes: bytes,
-        ),
+      await _exportMemory(
+        media,
+        row.movement.id,
+        row.thumbnailPath,
+        row.thumbnailFileName,
+        MediaKind.image.name,
+      );
+      await _exportMemory(
+        media,
+        row.movement.id,
+        row.videoPath,
+        row.videoFileName,
+        MediaKind.video.name,
       );
     }
     return media;
+  }
+
+  Future<void> _exportMemory(
+    List<BundleMedia> media,
+    String movementId,
+    String? path,
+    String? fileName,
+    String kind,
+  ) async {
+    if (path == null || fileName == null) return;
+    media.add(
+      BundleMedia(
+        movementId: movementId,
+        fileName: fileName,
+        kind: kind,
+        bytes: await File(path).readAsBytes(),
+      ),
+    );
   }
 
   @override
@@ -580,10 +675,10 @@ class MemoryCustomCatalogStore implements CustomCatalogStore {
     _trash.add(
       _MemoryRow(
         movement: stored.movement,
-        kind: stored.kind,
-        fileName: stored.fileName,
-        path: stored.path,
-        bytes: stored.bytes,
+        thumbnailPath: stored.thumbnailPath,
+        videoPath: stored.videoPath,
+        thumbnailFileName: stored.thumbnailFileName,
+        videoFileName: stored.videoFileName,
         exercise: exercise,
         deletedAt: deletedAt,
       ),
@@ -604,10 +699,10 @@ class MemoryCustomCatalogStore implements CustomCatalogStore {
     _rows.add(
       _MemoryRow(
         movement: stored.movement,
-        kind: stored.kind,
-        fileName: stored.fileName,
-        path: stored.path,
-        bytes: stored.bytes,
+        thumbnailPath: stored.thumbnailPath,
+        videoPath: stored.videoPath,
+        thumbnailFileName: stored.thumbnailFileName,
+        videoFileName: stored.videoFileName,
       ),
     );
     return exercise;

@@ -845,16 +845,19 @@ class HistoryMark extends StatelessWidget {
     if (picture == null) return null;
     final local = picture.localThumbnail;
     final thumbnail = picture.thumbnail;
-    if (local == null && thumbnail == null) return null;
+    final clip = picture.localRepresentation;
+    if (local == null && thumbnail == null && clip == null) return null;
     final backup = fallback ?? const SizedBox.shrink();
     return ClipOval(
       child: local != null
           ? buildLocalStill(local, backup)
-          : Image.asset(
-              assetFor(thumbnail!),
+          : thumbnail != null
+          ? Image.asset(
+              assetFor(thumbnail),
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => backup,
-            ),
+            )
+          : buildVideoFirstFrame(clip!, backup),
     );
   }
 }

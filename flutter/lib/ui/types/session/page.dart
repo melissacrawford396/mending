@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../../domain/alert_mode.dart';
 import '../../../domain/effective.dart';
 import '../../../domain/exercise_timer.dart';
 import '../../../domain/hold_look.dart';
@@ -93,6 +94,7 @@ class _SessionPageState extends State<SessionPage>
   final _visualKey = GlobalKey();
   final _marksScroll = ScrollController();
   final _setMarkKeys = <String, GlobalKey>{};
+  final _gapMarkKeys = <int, GlobalKey>{};
   Ticker? _ticker;
   var _finishing = false;
   var _skipping = false;
@@ -102,6 +104,7 @@ class _SessionPageState extends State<SessionPage>
   var _askingIdle = false;
   var _leaveOpen = false;
   var _lifecycle = AppLifecycleState.resumed;
+  AlertMode? _alertMode;
   late final AnimationController _skipX;
   late AppModel _devices;
 
@@ -111,6 +114,9 @@ class _SessionPageState extends State<SessionPage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _devices = MendingScope.of(context);
+    final mode = _devices.alert;
+    if (_alertMode != null && _alertMode != mode) unawaited(_armAlert());
+    _alertMode = mode;
   }
 
   SessionStepConfig get _stepConfig =>
@@ -163,11 +169,6 @@ class _SessionPageState extends State<SessionPage>
     _lifecycle = state;
     if (state == AppLifecycleState.resumed) {
       unawaited(_onForeground());
-      return;
-    }
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      unawaited(_armAlert());
     }
   }
 
@@ -195,6 +196,7 @@ class _SessionPageState extends State<SessionPage>
         if (denied && mounted) model.setExerciseTimer(false);
       }),
     );
+    unawaited(_armAlert());
   }
 
   DateTime _now() => MendingScope.of(context).now();
@@ -250,7 +252,6 @@ class _SessionPageState extends State<SessionPage>
 
   Future<void> _onNext() async {
     if (_finishing || _skipping || _steps.isEmpty) return;
-    unawaited(_devices.clearHoldAlert());
     _pause(_index);
     final step = _step;
     final last = _index >= _steps.length - 1;
@@ -270,7 +271,6 @@ class _SessionPageState extends State<SessionPage>
 
   void _onPrevious() {
     if (_finishing || _skipping || _index == 0) return;
-    unawaited(_devices.clearHoldAlert());
     _pause(_index);
     setState(() {
       _visualLarge = false;
@@ -409,34 +409,35 @@ class _SessionPageState extends State<SessionPage>
     if (!finished || step.buzzed) return;
     if (_lifecycle != AppLifecycleState.resumed) return;
     step.buzzed = true;
+    unawaited(_devices.clearHoldAlert());
     final alert = MendingScope.of(context);
     if (!alert.alert.buzzes) return;
     unawaited(_devices.buzz());
     if (alert.alert.playsSound) unawaited(_devices.playSound(alert.alertSound));
-    unawaited(_devices.clearHoldAlert());
   }
 
   Future<void> _armAlert() async {
     if (!mounted) return;
     final step = _step;
     final model = MendingScope.of(context);
-    if (!model.alert.buzzes ||
-        step.isRest ||
+    if (step.isRest ||
         !step.timed ||
         step.runningSince == null ||
         step.buzzed) {
       _alertArmed = false;
+      unawaited(_devices.clearHoldAlert());
       return;
     }
     final left = Duration(seconds: step.target) - _elapsedOf(step);
     if (left <= Duration.zero) {
       _alertArmed = false;
+      unawaited(_devices.clearHoldAlert());
       return;
     }
     final armed = await _devices.armHoldAlert(
       endsAt: _now().add(left),
       name: _workName(step),
-      vibrate: true,
+      vibrate: model.alert.buzzes,
       sound: model.alert.playsSound,
       soundUri: model.alertSound,
     );
@@ -445,15 +446,18 @@ class _SessionPageState extends State<SessionPage>
   }
 
   Future<void> _onForeground() async {
-    await _devices.clearHoldAlert();
     if (!mounted) return;
     final step = _step;
     final finished =
         !step.isRest &&
         step.timed &&
         _elapsedOf(step) >= Duration(seconds: step.target);
-    if (finished && !step.buzzed && _alertArmed) step.buzzed = true;
-    _alertArmed = false;
+    if (finished && !step.buzzed && _alertArmed) {
+      step.buzzed = true;
+      _alertArmed = false;
+    } else if (!finished) {
+      unawaited(_armAlert());
+    }
     _watchIdle();
   }
 
@@ -1383,8 +1387,8 @@ class _SessionPageState extends State<SessionPage>
               clockKey: const Key('rest-elapsed'),
               removeKey: const Key('remove-rest'),
               addKey: const Key('add-rest'),
-              onRemove: () => _changeRest(-10),
-              onAdd: () => _changeRest(10),
+              onRemove: () => _changeRest(-holdStepSeconds),
+              onAdd: () => _changeRest(holdStepSeconds),
             ),
           ),
           const SizedBox(height: 12),
@@ -1484,9 +1488,17 @@ class _SessionPageState extends State<SessionPage>
     return null;
   }
 
-  /// The set icon that stays current through the rest that follows it.
+  /// True when this rest sits on the bar between two different exercises.
+  bool _onGapRest() {
+    if (!_step.isRest) return false;
+    return !_hiddenSetRest(_index, _indexesInRound(_step.round));
+  }
+
+  /// The set icon that stays current through a rest between its own sets.
+  /// A rest between exercises highlights that gap instead.
   int _highlightStep() {
     if (!_step.isRest) return _index;
+    if (_onGapRest()) return _index;
     for (var i = _index - 1; i >= 0; i--) {
       if (_steps[i].round != _step.round) break;
       if (!_steps[i].isRest) return i;
@@ -1511,7 +1523,9 @@ class _SessionPageState extends State<SessionPage>
 
   _Mark _setPlace(_LiveStep mark) {
     final highlight = _steps[_highlightStep()];
-    if (highlight.isRest) return _Mark.ahead;
+    if (highlight.isRest) {
+      return _firstSetIndex(mark) < _index ? _Mark.done : _Mark.ahead;
+    }
     if (mark.slotId == highlight.slotId &&
         mark.setNumber == highlight.setNumber) {
       return _Mark.current;
@@ -1520,11 +1534,18 @@ class _SessionPageState extends State<SessionPage>
     return _Mark.ahead;
   }
 
-  _Mark _gapPlace(int index) => index < _index ? _Mark.done : _Mark.ahead;
+  _Mark _gapPlace(int index) {
+    if (index == _index && _step.isRest) return _Mark.current;
+    return index < _index ? _Mark.done : _Mark.ahead;
+  }
 
   GlobalKey _setMarkKey(_LiveStep step) {
     final id = '${step.slotId ?? step.movement?.id}-${step.setNumber}';
     return _setMarkKeys.putIfAbsent(id, GlobalKey.new);
+  }
+
+  GlobalKey _gapMarkKey(int index) {
+    return _gapMarkKeys.putIfAbsent(index, GlobalKey.new);
   }
 
   bool _roundMarksOverflow(double maxWidth) {
@@ -1534,13 +1555,17 @@ class _SessionPageState extends State<SessionPage>
     return width > maxWidth;
   }
 
-  /// After a rest, or after an exercise with no rest, leave the bar alone
-  /// when the current set icon is already on screen. Otherwise center it.
+  /// Leave the bar alone when the current mark is already on screen.
+  /// Otherwise center it. Same-slot rest keeps the set that is already lit.
   void _snapMarksToCurrent() {
-    if (!widget.routineRun || _steps.isEmpty || _step.isRest) return;
+    if (!widget.routineRun || _steps.isEmpty) return;
+    if (_step.isRest && !_onGapRest()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _step.isRest || !_marksScroll.hasClients) return;
-      final target = _setMarkKey(_step).currentContext;
+      if (!mounted || !_marksScroll.hasClients) return;
+      if (_step.isRest && !_onGapRest()) return;
+      final target = _onGapRest()
+          ? _gapMarkKey(_index).currentContext
+          : _setMarkKey(_step).currentContext;
       if (target == null) return;
       if (_markFullyVisible(target)) return;
       unawaited(
@@ -1573,6 +1598,7 @@ class _SessionPageState extends State<SessionPage>
       key: const Key('session-round-marks'),
       controller: _marksScroll,
       scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
       child: Row(
         children: [
           for (var n = 0; n < shown.length; n++) ...[
@@ -1587,18 +1613,23 @@ class _SessionPageState extends State<SessionPage>
   Widget _barMark(int index) {
     final step = _steps[index];
     if (step.isRest) {
-      return _StepMark(
-        key: Key('session-rest-gap-$index'),
-        step: step,
-        place: _gapPlace(index),
+      return KeyedSubtree(
+        key: _gapMarkKey(index),
+        child: _StepMark(
+          key: Key('session-rest-gap-$index'),
+          step: step,
+          place: _gapPlace(index),
+        ),
       );
     }
+    final place = _setPlace(step);
     return KeyedSubtree(
       key: _setMarkKey(step),
       child: _StepMark(
         key: Key('session-set-mark-${step.slotId}-${step.setNumber}'),
         step: step,
-        place: _setPlace(step),
+        place: place,
+        resting: place == _Mark.current && _step.isRest && !_onGapRest(),
       ),
     );
   }
@@ -1607,10 +1638,16 @@ class _SessionPageState extends State<SessionPage>
 enum _Mark { done, current, ahead }
 
 class _StepMark extends StatelessWidget {
-  const _StepMark({super.key, required this.step, required this.place});
+  const _StepMark({
+    super.key,
+    required this.step,
+    required this.place,
+    this.resting = false,
+  });
 
   final _LiveStep step;
   final _Mark place;
+  final bool resting;
 
   @override
   Widget build(BuildContext context) {
@@ -1658,41 +1695,49 @@ class _StepMark extends StatelessWidget {
               border: Border.all(color: context.mending.blue, width: 2),
             )
           : null,
-      child: picture,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Center(child: picture),
+          if (resting)
+            Positioned(
+              top: -7,
+              right: -7,
+              child: Text(
+                'R',
+                key: const Key('session-set-rest-r'),
+                style: TextStyle(
+                  color: context.mending.blue,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
-/// Same rectangle as the exercise clip, with zzz so rest is easy to tell.
+/// Same rectangle as the exercise clip, with Rest filling the space.
 class _RestMark extends StatelessWidget {
   const _RestMark();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox.expand(
       key: const Key('session-rest-mark'),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: paletteClipGround,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.mending.ink, width: 2),
-      ),
-      alignment: Alignment.center,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = (constraints.maxHeight * 0.28).clamp(22.0, 48.0);
-          return Text(
-            'zzz',
-            style: TextStyle(
-              color: context.mending.ink,
-              fontSize: size,
-              fontWeight: FontWeight.w800,
-            ),
-          );
-        },
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: Text(
+          'Rest',
+          style: TextStyle(
+            color: context.mending.ink,
+            fontFamily: 'Nunito',
+            fontWeight: FontWeight.w300,
+          ),
+        ),
       ),
     );
   }

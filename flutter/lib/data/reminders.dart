@@ -19,6 +19,9 @@ Future<bool> Function() reminderNotificationsAllowed =
 
 Future<void> Function() openReminderSettings = _openReminderSettings;
 
+/// `snooze` or `open` when an expanded alert opened the app. Tests can swap this.
+Future<String?> Function() takeReminderAction = _takeReminderAction;
+
 Future<void> _replaceReminders(
   List<ScheduledReminder> times,
   String message,
@@ -69,5 +72,16 @@ Future<void> _openReminderSettings() async {
     return;
   } on PlatformException {
     return;
+  }
+}
+
+Future<String?> _takeReminderAction() async {
+  if (!Platform.isAndroid && !Platform.isIOS) return null;
+  try {
+    return await _channel.invokeMethod<String>('takeAction');
+  } on MissingPluginException {
+    return null;
+  } on PlatformException {
+    return null;
   }
 }

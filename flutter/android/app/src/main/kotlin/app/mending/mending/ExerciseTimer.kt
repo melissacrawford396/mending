@@ -369,6 +369,7 @@ class ExerciseTimerService : Service() {
             lockScreen = intent?.getBooleanExtra(extraLockScreen, true) ?: true,
             statusBar = intent?.getBooleanExtra(extraStatusBar, true) ?: true,
         )
+        clearDoneNotification(this)
         ensureChannel()
         publish(asForeground = true)
         scheduleTick()

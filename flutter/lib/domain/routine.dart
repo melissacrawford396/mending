@@ -41,10 +41,10 @@ enum SlotSide {
     SlotSide.right => 'Right',
   };
 
-  /// "l" or "r" beside a logged time. Both has no letter.
+  /// "L" or "R" beside a logged time. Both has no letter.
   String? get mark => switch (this) {
-    SlotSide.left => 'l',
-    SlotSide.right => 'r',
+    SlotSide.left => 'L',
+    SlotSide.right => 'R',
     SlotSide.both => null,
   };
 

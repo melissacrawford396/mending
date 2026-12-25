@@ -313,7 +313,6 @@ class _RemindersSectionState extends State<_RemindersSection>
     final title = TextStyle(color: ink);
     final muted = TextStyle(color: ink.withValues(alpha: paletteMutedAlpha));
     final use24Hour = model.use24Hour;
-    final custom = settings.cadence == ReminderCadence.chooseDays;
     final width = MediaQuery.sizeOf(context).width;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -388,191 +387,87 @@ class _RemindersSectionState extends State<_RemindersSection>
           ),
         if (settings.enabled) ...[
           _SectionTitle('Schedule'),
-          _ChoiceCard(
-            key: const Key('reminder-default'),
-            title: 'Default',
-            selected: !custom,
-            onTap: () {
-              model.setReminders(
-                settings.copyWith(cadence: ReminderCadence.matchYesterday),
-              );
-            },
-            body: custom
-                ? null
-                : Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      Text(
-                        'Remind me at yesterday\'s exercise time, or at',
-                        style: muted,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (
+                  var index = 0;
+                  index < settings.custom.length;
+                  index++
+                ) ...[
+                  if (index > 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: _DottedRule(
+                        key: Key('reminder-divider-$index'),
+                        color: ink.withValues(alpha: paletteAlpha45),
                       ),
-                      _ReminderClock(
-                        hour: settings.fallbackHour,
-                        minute: settings.fallbackMinute,
-                        use24Hour: use24Hour,
-                        onChanged: (hour, minute) {
-                          model.setReminders(
-                            settings.copyWith(
-                              fallbackHour: hour,
-                              fallbackMinute: minute,
-                            ),
-                          );
-                        },
-                      ),
-                      Text('if you didn\'t exercise.', style: muted),
-                    ],
+                    ),
+                  _ReminderBlock(
+                    reminder: settings.custom[index],
+                    use24Hour: use24Hour,
+                    onChanged: (next) {
+                      model.setReminders(
+                        settings.copyWith(
+                          cadence: ReminderCadence.chooseDays,
+                          custom: [
+                            for (final row in settings.custom)
+                              if (row.id == settings.custom[index].id)
+                                next
+                              else
+                                row,
+                          ],
+                        ),
+                      );
+                    },
+                    onRemove: () {
+                      final id = settings.custom[index].id;
+                      model.setReminders(
+                        settings.copyWith(
+                          cadence: ReminderCadence.chooseDays,
+                          custom: [
+                            for (final row in settings.custom)
+                              if (row.id != id) row,
+                          ],
+                        ),
+                      );
+                    },
                   ),
-          ),
-          const SizedBox(height: 8),
-          _ChoiceCard(
-            key: const Key('reminder-custom'),
-            title: 'Custom',
-            selected: custom,
-            onTap: () {
-              model.setReminders(
-                settings.copyWith(cadence: ReminderCadence.chooseDays),
-              );
-            },
-            body: custom
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (
-                        var index = 0;
-                        index < settings.custom.length;
-                        index++
-                      ) ...[
-                        if (index > 0)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: _DottedRule(
-                              key: Key('reminder-divider-$index'),
-                              color: ink.withValues(alpha: paletteAlpha45),
-                            ),
-                          ),
-                        _ReminderBlock(
-                          reminder: settings.custom[index],
-                          use24Hour: use24Hour,
-                          onChanged: (next) {
-                            model.setReminders(
-                              settings.copyWith(
-                                custom: [
-                                  for (final row in settings.custom)
-                                    if (row.id == settings.custom[index].id)
-                                      next
-                                    else
-                                      row,
-                                ],
-                              ),
-                            );
-                          },
-                          onRemove: () {
-                            final id = settings.custom[index].id;
-                            model.setReminders(
-                              settings.copyWith(
-                                custom: [
-                                  for (final row in settings.custom)
-                                    if (row.id != id) row,
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: OutlinedButton(
-                          key: const Key('add-reminder'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: ink,
-                            side: BorderSide(
-                              color: ink.withValues(alpha: paletteAlpha45),
-                            ),
-                            shape: const StadiumBorder(),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 12,
-                            ),
-                          ),
-                          onPressed: () {
-                            model.setReminders(
-                              settings.copyWith(
-                                custom: [...settings.custom, freshReminder()],
-                              ),
-                            );
-                          },
-                          child: const Text('Add new reminder'),
-                        ),
+                ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton(
+                    key: const Key('add-reminder'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ink,
+                      side: BorderSide(
+                        color: ink.withValues(alpha: paletteAlpha45),
                       ),
-                    ],
-                  )
-                : null,
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: () {
+                      model.setReminders(
+                        settings.copyWith(
+                          cadence: ReminderCadence.chooseDays,
+                          custom: [...settings.custom, freshReminder()],
+                        ),
+                      );
+                    },
+                    child: const Text('Add new reminder'),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ],
-    );
-  }
-}
-
-class _ChoiceCard extends StatelessWidget {
-  const _ChoiceCard({
-    super.key,
-    required this.title,
-    required this.selected,
-    required this.onTap,
-    this.body,
-  });
-
-  final String title;
-  final bool selected;
-  final VoidCallback onTap;
-  final Widget? body;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.mending;
-    final ink = colors.ink;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        color: colors.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: selected
-                ? colors.blue
-                : ink.withValues(alpha: paletteAlpha45),
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: selected ? colors.blue : ink,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-            if (selected && body != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: body,
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -11,10 +11,10 @@ A missing optional field falls back to a default. A field the app does not know 
 
 The first five movements are starred on first launch. That list is `starterMovementIds` in `flutter/lib/data/catalog.dart`.
 
-Exercises added on the phone stay on the device. Advanced, then Export added exercises, shares `mending-exercises.zip`. From the repo root:
+Exercises added on the phone stay on the device. An added exercise can keep a thumbnail, a video, or both. A video with no thumbnail shows its first frame in lists. Advanced, then Export added exercises, shares `mending-exercises.zip`. From the repo root:
 
 ```bash
 python3 scripts/import-exercises.py ~/Downloads/mending-exercises.zip
 ```
 
-That writes the new movements into the catalog files above, copies the photo or video into `visuals/`, and lists a new video in `flutter/pubspec.yaml`. Run it instead of editing the JSON by hand. It does not star the movement for a fresh install.
+That writes the new movements into the catalog files above, copies the thumbnail, the video, or both into `visuals/`, and lists a new video in `flutter/pubspec.yaml`. Run it instead of editing the JSON by hand. It does not star the movement for a fresh install.
