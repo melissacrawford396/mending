@@ -1554,7 +1554,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                     if (waiting)
                       Padding(
                         key: Key('slot-done-$index'),
-                        padding: const EdgeInsets.only(left: 2, right: 6),
+                        padding: const EdgeInsets.only(left: 2),
                         child: Text(
                           '⏱️',
                           style: TextStyle(fontSize: compact ? 16 : 20),
@@ -1584,7 +1584,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                           color: ink,
                         ),
                       ),
-                    SizedBox(width: compact ? 4 : 8),
+                    SizedBox(width: compact ? 4 : 11),
                     if (slot.isRest)
                       Icon(
                         Icons.bedtime_rounded,
@@ -1606,7 +1606,7 @@ class _RoutineEditPageState extends State<RoutineEditPage> {
                       )
                     else
                       Icon(Icons.accessibility_new, color: ink),
-                    SizedBox(width: compact ? 8 : 12),
+                    SizedBox(width: compact ? 8 : 11),
                     Expanded(
                       child: Text(
                         title,
@@ -2309,7 +2309,7 @@ class _DragGrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 2, right: 6),
+      padding: const EdgeInsets.only(left: 2),
       child: Icon(
         Icons.drag_indicator,
         size: 22,
