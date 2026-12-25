@@ -733,6 +733,17 @@ void main() {
       tester.getTopLeft(heading).dx,
       lessThan(tester.getTopLeft(find.byKey(const Key('session-vibrate'))).dx),
     );
+    expect(
+      tester.getTopLeft(find.byKey(const Key('session-vibrate'))).dy,
+      greaterThan(tester.getTopLeft(heading).dy),
+    );
+    expect(
+      tester.getCenter(find.byKey(const Key('session-vibrate'))).dy,
+      closeTo(
+        tester.getCenter(find.byKey(const Key('session-set-line'))).dy,
+        8,
+      ),
+    );
     expect(find.byKey(const Key('vibrate-off')), findsNothing);
     expect(model.alert, AlertMode.vibrate);
 
@@ -4488,6 +4499,14 @@ void main() {
     expect(find.byKey(const Key('session-back')), findsOneWidget);
     expect(find.byKey(const Key('session-minimize')), findsOneWidget);
     expect(find.byIcon(Icons.close_fullscreen), findsNothing);
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const Key('session-minimize')))
+          .style
+          ?.side
+          ?.resolve(const <WidgetState>{}),
+      BorderSide.none,
+    );
     await tester.tap(find.byKey(const Key('session-back')));
     await tester.pump();
     expect(find.text('End exercise?'), findsOneWidget);

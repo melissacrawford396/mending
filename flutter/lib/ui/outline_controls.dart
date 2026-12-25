@@ -25,6 +25,7 @@ class CircleIconButton extends StatelessWidget {
     this.size,
     this.tapShowsTooltip = false,
     this.plain = false,
+    this.outlined = true,
     this.foreground,
   }) : assert(icon != null || glyph != null);
 
@@ -39,6 +40,7 @@ class CircleIconButton extends StatelessWidget {
   final double? size;
   final bool tapShowsTooltip;
   final bool plain;
+  final bool outlined;
   final Color? foreground;
 
   @override
@@ -66,7 +68,9 @@ class CircleIconButton extends StatelessWidget {
       onPressed: onPressed,
       style: IconButton.styleFrom(
         foregroundColor: foreground,
-        side: BorderSide(color: ink.withValues(alpha: paletteAlpha45)),
+        side: outlined
+            ? BorderSide(color: ink.withValues(alpha: paletteAlpha45))
+            : BorderSide.none,
         shape: const CircleBorder(),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: size == null

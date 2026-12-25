@@ -737,6 +737,7 @@ class SessionPageState extends State<SessionPage>
                       buttonKey: const Key('session-minimize'),
                       tooltip: 'Minimize',
                       glyph: _PipMark(color: context.mending.ink),
+                      outlined: false,
                       onPressed: widget.onMinimize,
                     ),
                   ),
@@ -1026,29 +1027,55 @@ class SessionPageState extends State<SessionPage>
 
   Widget _restHeading() => _headingRow(title: 'Rest');
 
-  /// Title, reserved set line, then any circuit lines. The vibrate button
-  /// stays on the right of the title.
+  /// Title, then the reserved set line with the vibrate button on that line.
   Widget _headingRow({
     required String title,
     String? setLine,
     List<Widget> below = const [],
   }) {
-    return Row(
+    const vibrate = 48.0;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.only(right: 4 + vibrate),
+          child: _sessionTitle(title),
+        ),
+        const SizedBox(height: 4),
+        SizedBox(
+          width: double.infinity,
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              _sessionTitle(title),
-              const SizedBox(height: 4),
-              _setLineSlot(setLine),
-              ...below,
+              Padding(
+                padding: const EdgeInsets.only(right: 4 + vibrate),
+                child: _setLineSlot(setLine),
+              ),
+              const Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: vibrate,
+                child: OverflowBox(
+                  alignment: Alignment.center,
+                  minWidth: vibrate,
+                  maxWidth: vibrate,
+                  minHeight: vibrate,
+                  maxHeight: vibrate,
+                  child: _VibrateButton(),
+                ),
+              ),
             ],
           ),
         ),
-        const SizedBox(width: 4),
-        const _VibrateButton(),
+        if (below.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(right: 4 + vibrate),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: below,
+            ),
+          ),
       ],
     );
   }
@@ -1264,7 +1291,7 @@ class SessionPageState extends State<SessionPage>
         );
       }
     }
-    return left > vibrate ? left : vibrate;
+    return left;
   }
 
   double _textHeight(
