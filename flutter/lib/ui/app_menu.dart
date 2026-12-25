@@ -10,6 +10,7 @@ import 'notifications_page.dart';
 import 'profile_page.dart';
 import 'share_export.dart';
 import 'outline_controls.dart';
+import 'session_host.dart';
 import 'theme.dart';
 import 'trash_page.dart';
 
@@ -30,11 +31,13 @@ class _AppMenuButtonState extends State<AppMenuButton> {
 
   void _open() {
     final box = context.findRenderObject()! as RenderBox;
+    final confirmEnd = SessionHost.maybeOf(context)?.confirmEnd;
     _entry = OverlayEntry(
       builder: (_) => _AppMenu(
         anchor: box.localToGlobal(Offset.zero),
         anchorSize: box.size,
         onClose: _close,
+        confirmEnd: confirmEnd,
       ),
     );
     Overlay.of(context).insert(_entry!);
@@ -62,11 +65,13 @@ class _AppMenu extends StatefulWidget {
     required this.anchor,
     required this.anchorSize,
     required this.onClose,
+    this.confirmEnd,
   });
 
   final Offset anchor;
   final Size anchorSize;
   final VoidCallback onClose;
+  final Future<bool> Function()? confirmEnd;
 
   @override
   State<_AppMenu> createState() => _AppMenuState();
@@ -127,9 +132,11 @@ class _AppMenuState extends State<_AppMenu> {
                     ListTile(
                       key: const Key('menu-log-out'),
                       title: Text('Log out', style: TextStyle(color: ink)),
-                      onTap: () {
+                      onTap: () async {
                         widget.onClose();
-                        model.signOut();
+                        final allowed = await widget.confirmEnd?.call() ?? true;
+                        if (!allowed) return;
+                        await model.signOut();
                       },
                     ),
                     Padding(

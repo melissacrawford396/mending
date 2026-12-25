@@ -118,6 +118,7 @@ class MovementPage extends StatelessWidget {
       if (!context.mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: const RouteSettings(name: routineEditRouteName),
           builder: (_) => RoutineEditPage(routineId: created.id),
         ),
       );
@@ -329,6 +330,9 @@ class MovementPage extends StatelessWidget {
                                 trailing: Icon(Icons.chevron_right, color: ink),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
+                                    settings: const RouteSettings(
+                                      name: routineEditRouteName,
+                                    ),
                                     builder: (_) =>
                                         RoutineEditPage(routineId: routine.id),
                                   ),

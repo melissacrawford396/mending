@@ -11,16 +11,19 @@ import '../domain/home_tab.dart';
 import '../domain/readiness.dart';
 import '../domain/reminders.dart';
 import '../domain/routine.dart';
+import '../domain/session_plan.dart';
 import '../domain/tab_icon_size.dart';
 import '../state/app_model.dart';
 import '../state/mending_scope.dart';
 import 'app_menu.dart';
+import 'celebration_page.dart';
 import 'home_tabs.dart';
 import 'history_page.dart';
 import 'pick_exercise_page.dart';
 import 'review_page.dart';
 import 'routine_edit_page.dart';
 import 'routine_row.dart';
+import 'session_host.dart';
 import 'session_page.dart';
 import 'theme.dart';
 
@@ -40,6 +43,9 @@ class _HomePageState extends State<HomePage> {
   final _historyVisit = ValueNotifier<int>(0);
   final _hideBar = [false, false, false];
   final _depth = [0, 0, 0];
+  final _sessionKey = GlobalKey<SessionPageState>();
+  _HostedRun? _run;
+  var _minimized = false;
   late final List<_TabObserver> _observers = [
     _TabObserver(() => _onStack(0)),
     _TabObserver(() => _onStack(1)),
@@ -114,6 +120,10 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _leaveOrPop() async {
     if (_askingLeave) return;
+    if (_run != null && !_minimized) {
+      await _sessionKey.currentState?.confirmLeave();
+      return;
+    }
     if (_innerCanPop(index)) {
       _navKeys[index].currentState?.maybePop();
       return;
@@ -175,87 +185,216 @@ class _HomePageState extends State<HomePage> {
     final ink = context.mending.ink;
     final blue = context.mending.blue;
     Widget tabIcon(IconData icon) => Icon(icon, size: iconSize);
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        unawaited(_leaveOrPop());
-      },
-      child: Scaffold(
-        body: IndexedStack(
-          index: index,
-          children: [
-            for (var tab = 0; tab < 3; tab++)
+    final hideBar = (_run != null && !_minimized) || _hideBar[index];
+    final pipWidth = _pipWidth(context);
+    return SessionHost(
+      active: _run != null,
+      playRoutine: _playRoutine,
+      confirmEnd: _confirmEndSession,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          unawaited(_leaveOrPop());
+        },
+        child: Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
               Offstage(
-                offstage: index != tab,
-                child: _tab(tab, switch (tab) {
-                  0 => const HomeList(),
-                  1 => PickExercisePage(
-                    config: exercisesTabConfig,
-                    rewind: _exerciseRewind,
-                  ),
-                  _ => HistoryPage(visit: _historyVisit),
-                }),
-              ),
-          ],
-        ),
-        bottomNavigationBar: _hideBar[index]
-            ? null
-            : MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.noScaling,
-                  padding: MediaQuery.paddingOf(
-                    context,
-                  ).copyWith(top: 0, bottom: 0),
-                ),
-                child: NavigationBar(
-                  height: barHeight,
-                  selectedIndex: index,
-                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                    final selected = states.contains(WidgetState.selected);
-                    return TextStyle(
-                      color: selected ? blue : ink,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      fontSize: labelSize,
-                    );
-                  }),
-                  onDestinationSelected: (value) {
-                    final exercisesDeep =
-                        _navKeys[1].currentState?.canPop() ?? false;
-                    for (final key in _navKeys) {
-                      key.currentState?.popUntil((route) => route.isFirst);
-                    }
-                    if ((index == 1 && value != 1) || exercisesDeep) {
-                      _exerciseRewind.value++;
-                    }
-                    if (value == 2 && index != 2) _historyVisit.value++;
-                    setState(() => index = value);
-                    if (value == 2) {
-                      unawaited(MendingScope.of(context).purgeDeleted());
-                    }
-                  },
-                  destinations: [
-                    NavigationDestination(
-                      icon: tabIcon(Icons.home_outlined),
-                      selectedIcon: tabIcon(Icons.home_rounded),
-                      label: 'Home',
-                    ),
-                    NavigationDestination(
-                      icon: tabIcon(Icons.accessibility_new_outlined),
-                      selectedIcon: tabIcon(Icons.accessibility_new_rounded),
-                      label: 'Exercises',
-                    ),
-                    NavigationDestination(
-                      icon: tabIcon(Icons.calendar_month_outlined),
-                      selectedIcon: tabIcon(Icons.calendar_month),
-                      label: 'History',
-                    ),
+                offstage: _run != null && !_minimized,
+                child: IndexedStack(
+                  index: index,
+                  children: [
+                    for (var tab = 0; tab < 3; tab++)
+                      Offstage(
+                        offstage: index != tab,
+                        child: _tab(tab, switch (tab) {
+                          0 => const HomeList(),
+                          1 => PickExercisePage(
+                            config: exercisesTabConfig,
+                            rewind: _exerciseRewind,
+                          ),
+                          _ => HistoryPage(visit: _historyVisit),
+                        }),
+                      ),
                   ],
                 ),
               ),
+              if (_run != null)
+                _minimized
+                    ? Positioned(
+                        right: 12,
+                        bottom: 12,
+                        width: pipWidth,
+                        child: _sessionPage(),
+                      )
+                    : Positioned.fill(child: _sessionPage()),
+            ],
+          ),
+          bottomNavigationBar: hideBar
+              ? null
+              : MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.noScaling,
+                    padding: MediaQuery.paddingOf(
+                      context,
+                    ).copyWith(top: 0, bottom: 0),
+                  ),
+                  child: NavigationBar(
+                    height: barHeight,
+                    selectedIndex: index,
+                    labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                      final selected = states.contains(WidgetState.selected);
+                      return TextStyle(
+                        color: selected ? blue : ink,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        fontSize: labelSize,
+                      );
+                    }),
+                    onDestinationSelected: (value) {
+                      final exercisesDeep =
+                          _navKeys[1].currentState?.canPop() ?? false;
+                      for (final key in _navKeys) {
+                        key.currentState?.popUntil((route) => route.isFirst);
+                      }
+                      if ((index == 1 && value != 1) || exercisesDeep) {
+                        _exerciseRewind.value++;
+                      }
+                      if (value == 2 && index != 2) _historyVisit.value++;
+                      setState(() => index = value);
+                      if (value == 2) {
+                        unawaited(MendingScope.of(context).purgeDeleted());
+                      }
+                    },
+                    destinations: [
+                      NavigationDestination(
+                        icon: tabIcon(Icons.home_outlined),
+                        selectedIcon: tabIcon(Icons.home_rounded),
+                        label: 'Home',
+                      ),
+                      NavigationDestination(
+                        icon: tabIcon(Icons.accessibility_new_outlined),
+                        selectedIcon: tabIcon(Icons.accessibility_new_rounded),
+                        label: 'Exercises',
+                      ),
+                      NavigationDestination(
+                        icon: tabIcon(Icons.calendar_month_outlined),
+                        selectedIcon: tabIcon(Icons.calendar_month),
+                        label: 'History',
+                      ),
+                    ],
+                  ),
+                ),
+        ),
       ),
     );
   }
+
+  Widget _sessionPage() {
+    final run = _run!;
+    return SessionPage.routine(
+      key: _sessionKey,
+      steps: run.steps,
+      routineName: run.routineName,
+      routineId: run.routineId,
+      minimized: _minimized,
+      onMinimize: () => setState(() => _minimized = true),
+      onExpand: () => setState(() => _minimized = false),
+      onClosed: _closeRun,
+    );
+  }
+
+  double _pipWidth(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width < 600) return (width * 0.42).clamp(140.0, 200.0);
+    return (width * 0.22).clamp(160.0, 240.0);
+  }
+
+  Future<void> _playRoutine({
+    required List<SessionPlanStep> steps,
+    required String routineName,
+    required String routineId,
+  }) async {
+    if (_run != null) return;
+    final done = Completer<SessionStepResult?>();
+    final origin = index;
+    setState(() {
+      _minimized = false;
+      _run = _HostedRun(
+        steps: steps,
+        routineName: routineName,
+        routineId: routineId,
+        originTab: origin,
+        done: done,
+      );
+    });
+    final result = await done.future;
+    if (result == null || !mounted) return;
+    await _celebrateRoutine(result, routineName, routineId, origin);
+  }
+
+  void _closeRun(SessionStepResult? result) {
+    final run = _run;
+    if (run == null) return;
+    setState(() {
+      _run = null;
+      _minimized = false;
+    });
+    if (!run.done.isCompleted) run.done.complete(result);
+  }
+
+  Future<bool> _confirmEndSession() async {
+    if (_run == null) return true;
+    return await _sessionKey.currentState?.confirmLeave() ?? false;
+  }
+
+  Future<void> _celebrateRoutine(
+    SessionStepResult result,
+    String routineName,
+    String routineId,
+    int origin,
+  ) async {
+    await MendingScope.of(context).recordRoutinePlay(routineId);
+    if (!mounted) return;
+    setState(() => index = origin);
+    final nav = _navKeys[origin].currentState;
+    if (nav == null) return;
+    if (!_observers[origin].hasRoute(routineEditRouteName)) {
+      nav.push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: routineEditRouteName),
+          builder: (_) => RoutineEditPage(routineId: routineId),
+        ),
+      );
+    }
+    await nav.push(
+      celebrationRoute(
+        movementId: result.movementId,
+        movementName: routineName,
+        setReps: result.setReps,
+        arrivalId: routineId,
+      ),
+    );
+  }
+}
+
+class _HostedRun {
+  _HostedRun({
+    required this.steps,
+    required this.routineName,
+    required this.routineId,
+    required this.originTab,
+    required this.done,
+  });
+
+  final List<SessionPlanStep> steps;
+  final String routineName;
+  final String routineId;
+  final int originTab;
+  final Completer<SessionStepResult?> done;
 }
 
 class _TabPage extends StatelessWidget {
@@ -286,6 +425,9 @@ class _TabObserver extends NavigatorObserver {
   Route<dynamic>? get top => _stack.isEmpty ? null : _stack.last;
 
   int get depth => _stack.length;
+
+  bool hasRoute(String name) =>
+      _stack.any((route) => route.settings.name == name);
 
   void _changed() => onChanged();
 
@@ -536,6 +678,7 @@ class _HomeListState extends State<HomeList> {
   void _open(Routine routine) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: const RouteSettings(name: routineEditRouteName),
         builder: (_) => RoutineEditPage(routineId: routine.id),
       ),
     );
@@ -1509,6 +1652,7 @@ class _MakeRoutineButton extends StatelessWidget {
             if (!context.mounted) return;
             await Navigator.of(context).push(
               MaterialPageRoute<void>(
+                settings: const RouteSettings(name: routineEditRouteName),
                 builder: (_) => RoutineEditPage(routineId: routine.id),
               ),
             );

@@ -4456,6 +4456,153 @@ void main() {
     expect(madeRoutines(model).single.slots.single.movementId, 'toe-flex');
     expect(find.byKey(const Key('place-at-bottom')), findsNothing);
   });
+
+  testWidgets('minimize keeps a routine running over the other tabs', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await openAnkleRoutine(tester);
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('session-minimize')), findsOneWidget);
+    expect(find.text('Home'), findsNothing);
+
+    clock = clock.add(const Duration(seconds: 8));
+    await tester.pump();
+    expect(find.text('0:08'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('session-minimize')));
+    await tester.pump();
+    expect(find.byKey(const Key('session-pip')), findsOneWidget);
+    expect(find.byKey(const Key('session-next')), findsNothing);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byKey(const Key('session-pip-pause')), findsNothing);
+    expect(find.byKey(const Key('session-pip-close')), findsNothing);
+
+    clock = clock.add(const Duration(seconds: 4));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('session-pip-clock'))).data,
+      '0:12',
+    );
+
+    await tester.tap(find.text('History'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('session-pip')), findsOneWidget);
+    expect(find.text('History'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('session-pip')));
+    await tester.pump();
+    expect(find.byKey(const Key('session-pip-pause')), findsOneWidget);
+    expect(find.byKey(const Key('session-pip-close')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('session-pip-pause')));
+    await tester.pump();
+    clock = clock.add(const Duration(seconds: 5));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('session-pip-clock'))).data,
+      '0:12',
+    );
+
+    await tester.tap(find.byKey(const Key('session-pip-pause')));
+    await tester.pump();
+    clock = clock.add(const Duration(seconds: 3));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('session-pip-clock'))).data,
+      '0:15',
+    );
+
+    await tester.tap(find.byKey(const Key('session-pip')));
+    await tester.pump();
+    expect(find.byKey(const Key('session-next')), findsOneWidget);
+    expect(find.text('0:15'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('session-minimize')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-pip')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-pip-close')));
+    await tester.pump();
+    expect(find.text('End exercise?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    expect(find.byKey(const Key('session-pip')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('session-pip-close')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-discard')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('session-pip')), findsNothing);
+    expect(find.byType(SessionPage), findsNothing);
+  });
+
+  testWidgets('a minimized hold flashes, and idle expands before asking', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 11, 25, 8);
+    await start(tester, now: () => clock, size: const Size(390, 1400));
+    await openAnkleRoutine(tester);
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-minimize')));
+    await tester.pump();
+
+    clock = clock.add(const Duration(seconds: 30));
+    await tester.pump();
+    final pip = tester.widget<Material>(find.byKey(const Key('session-pip')));
+    expect(pip.color, paletteHoldLightBackground);
+
+    clock = clock.add(const Duration(minutes: 20));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Are you still exercising?'), findsOneWidget);
+    expect(find.byKey(const Key('session-next')), findsOneWidget);
+    expect(find.byKey(const Key('session-pip')), findsNothing);
+  });
+
+  testWidgets('log out asks before ending a minimized run', (tester) async {
+    final model = await start(tester, size: const Size(390, 1400));
+    await openAnkleRoutine(tester);
+    await tester.tap(find.byKey(const Key('routine-play')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('session-minimize')));
+    await tester.pump();
+
+    await tester.tap(find.text('Home'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('app-menu')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.ensureVisible(find.byKey(const Key('menu-log-out')));
+    await tester.tap(find.byKey(const Key('menu-log-out')));
+    await tester.pump();
+    expect(find.text('End exercise?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    expect(model.signedIn, isTrue);
+    expect(find.byKey(const Key('session-pip')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-menu')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.ensureVisible(find.byKey(const Key('menu-log-out')));
+    await tester.tap(find.byKey(const Key('menu-log-out')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('session-discard')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(model.signedIn, isFalse);
+    expect(find.byKey(const Key('session-pip')), findsNothing);
+  });
 }
 
 /// The side label sits on the matching bottom corner of the picture.
@@ -4499,6 +4646,19 @@ void _expectFeelingLines(WidgetTester tester) {
     tester.widget<Text>(find.textContaining('Did a body part')).style?.fontSize,
     18,
   );
+}
+
+Future<void> openAnkleRoutine(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('make-routine')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.tap(find.byKey(const Key('add-routine-slot')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Ankle stretch'));
+  await tester.pump();
+  await tester.tap(find.byKey(const Key('add-picked')));
+  await tester.pumpAndSettle();
+  await placeAtBottom(tester);
 }
 
 Future<void> openMovement(WidgetTester tester, String name) async {

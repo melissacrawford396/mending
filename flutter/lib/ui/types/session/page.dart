@@ -32,6 +32,10 @@ class SessionPage extends StatefulWidget {
     required this.steps,
     required this.routineName,
     required this.routineId,
+    this.minimized = false,
+    this.onMinimize,
+    this.onExpand,
+    this.onClosed,
   }) : routineRun = true;
 
   final bool routineRun;
@@ -39,8 +43,20 @@ class SessionPage extends StatefulWidget {
   final String? routineId;
   final List<SessionPlanStep> steps;
 
+  /// The run is a small rectangle over the rest of the app.
+  final bool minimized;
+
+  /// Shrinks a hosted run. Null when this page is a route.
+  final VoidCallback? onMinimize;
+
+  /// Restores a hosted run to full screen.
+  final VoidCallback? onExpand;
+
+  /// Ends a hosted run. A route pops instead.
+  final ValueChanged<SessionStepResult?>? onClosed;
+
   @override
-  State<SessionPage> createState() => _SessionPageState();
+  State<SessionPage> createState() => SessionPageState();
 }
 
 class _LiveStep {
@@ -83,7 +99,7 @@ class _LiveStep {
   bool get isRest => movement == null;
 }
 
-class _SessionPageState extends State<SessionPage>
+class SessionPageState extends State<SessionPage>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   late final List<_LiveStep> _steps = [
     for (final step in widget.steps) _LiveStep.fromPlan(step),
@@ -103,6 +119,7 @@ class _SessionPageState extends State<SessionPage>
   var _alertArmed = false;
   var _askingIdle = false;
   var _leaveOpen = false;
+  var _pipControls = false;
   var _lifecycle = AppLifecycleState.resumed;
   AlertMode? _alertMode;
   late final AnimationController _skipX;
@@ -487,6 +504,14 @@ class _SessionPageState extends State<SessionPage>
   Future<void> _askIdle() async {
     if (_askingIdle || _finishing || !mounted) return;
     _askingIdle = true;
+    if (widget.minimized) {
+      widget.onExpand?.call();
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || _finishing) {
+        _askingIdle = false;
+        return;
+      }
+    }
     final still = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -506,11 +531,10 @@ class _SessionPageState extends State<SessionPage>
     _finishing = true;
     _ticker?.stop();
     if (logged.isEmpty) {
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) _close(null);
       return;
     }
     final model = MendingScope.of(context);
-    final navigator = Navigator.of(context);
     for (final step in logged) {
       await model.complete(
         movementId: step.movement!.id,
@@ -524,7 +548,7 @@ class _SessionPageState extends State<SessionPage>
     unawaited(_devices.showTimer(null));
     unawaited(_devices.clearHoldAlert());
     final last = logged.last;
-    navigator.pop(
+    _close(
       SessionStepResult(
         movementId: last.movement!.id,
         movementName: last.movement!.name,
@@ -533,8 +557,18 @@ class _SessionPageState extends State<SessionPage>
     );
   }
 
-  Future<void> _confirmLeave() async {
-    if (_askingIdle || _finishing) return;
+  void _close(SessionStepResult? result) {
+    final hosted = widget.onClosed;
+    if (hosted != null) {
+      hosted(result);
+      return;
+    }
+    Navigator.of(context).pop(result);
+  }
+
+  /// True when the run ended. Cancel leaves it open.
+  Future<bool> confirmLeave() async {
+    if (_askingIdle || _finishing) return false;
     _leaveOpen = true;
     final saving = _logged(through: _index);
     final choice = await showDialog<_Leave>(
@@ -542,13 +576,18 @@ class _SessionPageState extends State<SessionPage>
       builder: (context) => _EndExerciseDialog(canSave: saving.isNotEmpty),
     );
     _leaveOpen = false;
-    if (!mounted || choice == null || choice == _Leave.stay) return;
+    if (!mounted || choice == null || choice == _Leave.stay) return false;
     if (choice == _Leave.end) {
       _ticker?.stop();
-      Navigator.of(context).pop();
-      return;
+      _close(null);
+      return true;
     }
     await _finish(saving);
+    return true;
+  }
+
+  Future<void> _confirmLeave() async {
+    await confirmLeave();
   }
 
   HoldLook get _look => MendingScope.of(context).look;
@@ -589,6 +628,7 @@ class _SessionPageState extends State<SessionPage>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.minimized) return _pipView();
     final holdFinished = _holdFinished;
     final wash = _wash(context, holdFinished);
     final next = FilledButton(
@@ -612,7 +652,25 @@ class _SessionPageState extends State<SessionPage>
         children: [
           Scaffold(
             backgroundColor: wash,
-            appBar: AppBar(backgroundColor: wash, title: Text(_title)),
+            appBar: AppBar(
+              backgroundColor: wash,
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(_title, overflow: TextOverflow.ellipsis),
+                  ),
+                  if (widget.onMinimize != null) ...[
+                    const SizedBox(width: 4),
+                    CircleIconButton(
+                      buttonKey: const Key('session-minimize'),
+                      tooltip: 'Minimize',
+                      icon: Icons.close_fullscreen,
+                      onPressed: widget.onMinimize,
+                    ),
+                  ],
+                ],
+              ),
+            ),
             body: _resting ? _restView() : _setView(),
             bottomNavigationBar: SafeArea(
               child: LayoutBuilder(
@@ -690,6 +748,126 @@ class _SessionPageState extends State<SessionPage>
         ],
       ),
     );
+  }
+
+  @override
+  void didUpdateWidget(SessionPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.minimized && !widget.minimized) _pipControls = false;
+  }
+
+  /// Clip under an opaque clock bar. One tap shows pause and close.
+  Widget _pipView() {
+    final holdFinished = _holdFinished;
+    final wash = _wash(context, holdFinished) ?? context.mending.surface;
+    return Material(
+      key: const Key('session-pip'),
+      color: wash,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: context.mending.ink.withValues(alpha: paletteAlpha45),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _pipBar(),
+          GestureDetector(
+            onTap: _onPipTap,
+            child: AspectRatio(aspectRatio: 3 / 2, child: _pipClip()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pipBar() {
+    final ink = context.mending.ink;
+    return GestureDetector(
+      onTap: _onPipTap,
+      child: ColoredBox(
+        color: context.mending.surface,
+        child: SizedBox(
+          height: 40,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 32,
+                  child: _pipControls
+                      ? CircleIconButton(
+                          buttonKey: const Key('session-pip-pause'),
+                          tooltip: _step.runningSince != null
+                              ? 'Pause'
+                              : 'Play',
+                          icon: _step.runningSince != null
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          compact: true,
+                          onPressed: _toggleRun,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    _clock(_elapsedOf(_step).inSeconds),
+                    key: const Key('session-pip-clock'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 32,
+                  child: _pipControls
+                      ? CircleIconButton(
+                          buttonKey: const Key('session-pip-close'),
+                          tooltip: 'End exercise',
+                          icon: Icons.close,
+                          compact: true,
+                          onPressed: _confirmLeave,
+                        )
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pipClip() {
+    if (_resting) return const _RestMark();
+    final step = _step;
+    final movement = step.movement!;
+    final model = MendingScope.of(context);
+    return MovementVisualView(
+      key: _visualKey,
+      visual: model.catalog.visualFor(movement.id),
+      side: step.side ?? movement.sideForSet(step.setNumber),
+      sessionClip: true,
+      aspectRatio: 3 / 2,
+      maxWidth: 240,
+      onPictureTap: _onPipTap,
+    );
+  }
+
+  void _onPipTap() {
+    if (!_pipControls) {
+      setState(() => _pipControls = true);
+      return;
+    }
+    widget.onExpand?.call();
   }
 
   /// The exercise name, with a circuit step under it. "Set n of m" stays when
