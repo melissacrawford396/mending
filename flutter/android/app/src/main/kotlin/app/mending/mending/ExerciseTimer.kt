@@ -391,16 +391,15 @@ class ExerciseTimerService : Service() {
         scheduleTick()
     }
 
-    // Refreshes the large time at each new second, and once more when it ends.
+    // Refreshes the large time at each new second, including after a hold or rest ends.
     private fun scheduleTick() {
         handler.removeCallbacks(tick)
         val current = state ?: return
         val now = System.currentTimeMillis()
         val endsAt = current.endsAt
-        if (endsAt != null && now >= endsAt) return
         val remainder = Math.floorMod(now - current.startedAt, 1000L)
         var delay = if (remainder == 0L) 1000L else 1000L - remainder
-        if (endsAt != null) {
+        if (endsAt != null && now < endsAt) {
             val untilEnd = endsAt - now
             if (untilEnd in 1 until delay) delay = untilEnd
         }
@@ -446,8 +445,8 @@ class ExerciseTimerService : Service() {
             Notification.Builder(this)
         }
         // The app name and a chronometer share a small header. The title is the
-        // large line, so the running time goes there instead of in that header.
-        val title = if (done) current.name else formatElapsed(current.startedAt)
+        // large line, so the running time stays there after the interval ends.
+        val title = formatElapsed(current.startedAt)
         val text = if (done) "Done" else detailLine(current.name, current.label)
         builder
             .setSmallIcon(R.drawable.ic_stat_timer)

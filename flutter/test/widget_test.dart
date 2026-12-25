@@ -526,6 +526,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Target 10'), findsOneWidget);
+    expect(find.byKey(const Key('set-elapsed')), findsOneWidget);
+    expect(find.text('0:00'), findsOneWidget);
     expect(find.byKey(const Key('set-ready')), findsNothing);
   });
 
