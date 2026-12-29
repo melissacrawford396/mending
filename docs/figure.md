@@ -2,7 +2,7 @@
 
 Working document. Decisions are marked **Decided**, **Proposed**, or **Open**.
 
-This sits next to [planning.md](planning.md). The first thing this project builds is the figure. Clips for the movements come after the figure can hold a pose.
+This sits next to [planning/README.md](planning/README.md). The first thing this project builds is the figure. Clips for the movements come after the figure can hold a pose.
 
 ## Product bet
 

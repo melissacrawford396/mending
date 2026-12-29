@@ -9,7 +9,7 @@ Mending helps desk workers stay functionally fit. Small aches pile up when the b
 - `visuals/` — clips and thumbnails
 - `body-icons/` — outline icons for each body area
 - `scripts/` — import, recording, and figure colors
-- `docs/` — planning, screens, catalog, figure, buttons, mocap
+- `docs/` — planning, screens, catalog, figure, buttons
 
 ## Run
 
@@ -21,10 +21,9 @@ flutter run -d chrome  # Chrome
 
 ## Docs
 
-- [planning.md](docs/planning.md) — data types and later work
+- [planning/](docs/planning/README.md) — data types and later work
 - [screens.md](docs/screens.md) — navigation
 - [movements.md](docs/movements.md) — catalog and import
 - [figure.md](docs/figure.md) — Unity figure and clips
 - [buttons.md](docs/buttons.md) — control sizes
-- [mocap.md](docs/mocap.md) — parked mocap notes
 - [flutter/README.md](flutter/README.md) — Flutter architecture

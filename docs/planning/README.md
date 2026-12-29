@@ -2,7 +2,7 @@
 
 Working document. Decisions are marked **Decided**, **Proposed**, or **Open**.
 
-This sits next to [README.md](../README.md). The readme is the problem. This file is what to build first.
+This sits next to [README.md](../../README.md). The readme is the problem. This file is what to build first.
 
 ## Product bet
 
@@ -10,13 +10,13 @@ The app is called **Mending**.
 
 A Flutter app. You keep routines on this phone and play them. Each routine has a frequency. After you finish it, a countdown runs until it is ready again.
 
-**Decided:** Flutter. Android first. The same project can build for iPhone later. The project is [flutter/](../flutter/).
+**Decided:** Flutter. Android first. The same project can build for iPhone later. The project is [flutter/](../../flutter/).
 
 The library covers the whole body. New movements are added the same way as the first.
 
 ## Body map
 
-Reference: [body-map.jpg](body-map.jpg). The picture is the style and the area split. Body fold and the movement page use the 2D figure. See [screens.md](screens.md).
+Reference: [body-map.jpg](../body-map.jpg). The picture is the style and the area split. Body fold and the movement page use the 2D figure. See [screens.md](../screens.md).
 
 A cartoon figure made of flat colors and thick outlines. Front and back. No realistic people. The back figure only colors the regions that are unique to the back: upper back and lower back. The rest of that outline stays blank.
 
@@ -56,7 +56,7 @@ Five separate types. The catalog, your list, the pictures, the completion log, a
 
 The shared setup for a movement.
 
-The records live in [flutter/assets/catalog/movements.json](../flutter/assets/catalog/movements.json).
+The records live in [flutter/assets/catalog/movements.json](../../flutter/assets/catalog/movements.json).
 
 | Field | Meaning |
 | --- | --- |
@@ -77,7 +77,7 @@ Changing a default does not rewrite your overrides or past log rows.
 
 ### Visuals
 
-Keyed by the movement type id. Holds how that movement is drawn. Swapping the picture replaces this object only. The records live in [flutter/assets/catalog/visuals.json](../flutter/assets/catalog/visuals.json).
+Keyed by the movement type id. Holds how that movement is drawn. Swapping the picture replaces this object only. The records live in [flutter/assets/catalog/visuals.json](../../flutter/assets/catalog/visuals.json).
 
 | Field | Meaning |
 | --- | --- |
@@ -85,7 +85,7 @@ Keyed by the movement type id. Holds how that movement is drawn. Swapping the pi
 | Representation | The clip. The movement page has a player: play, pause, and a seek bar. It loops and has no sound |
 | Thumbnail | A still from the clip. Shown in lists so you can see what you are picking |
 
-A movement with no clip shows a placeholder. Each body area also has an outline icon in [body-icons/](../body-icons/). The starred list shows that icon, and the movement page shows it in the title bar.
+A movement with no clip shows a placeholder. Each body area also has an outline icon in [body-icons/](../../body-icons/). The starred list shows that icon, and the movement page shows it in the title bar.
 
 ### My exercises
 
@@ -147,7 +147,7 @@ More can be added to this enum later. Old rows keep the value they were saved wi
 
 ## Later
 
-Parked on purpose.
+Parked on purpose. A topic stays in this file while it is under 20 lines.
 
 **Session notes.** The review row above is the start. Richer follow-up, and warnings based on it, stay later.
 
@@ -157,6 +157,22 @@ Parked on purpose.
 
 **Anyone else.** Profiles are names and ids on this phone. An account backend is still later. A shared catalog is still later.
 
+### Mocap
+
+I want to figure out if I can do an image capture to make my lil unity bro move around. It would be a lot easier and more sustainable to add additional movements.
+
+Plus, I want to be able to do sequences of movements too.
+
+Lol, I wonder if you could film and then it can auto-register which exercises you did.
+
+#### Googling
+- lol, apparently it's called.. Mocap
+
+#### v2bm
+- Single camera capture
+- No for the FreeMoCap --> I don't want to have to calibrate all the time. And I don't really have space enough for multiple tri-pods
+-
+
 ## Open
 
-None. Sets, reps, and cooldowns in [movements.json](../flutter/assets/catalog/movements.json) are decided.
+None. Sets, reps, and cooldowns in [movements.json](../../flutter/assets/catalog/movements.json) are decided.
