@@ -40,14 +40,7 @@ Treat the pipeline as ETL:
 
 First few hours of week 1. No toy. Film nothing yet.
 
-A video is pictures. A 3D character is a skeleton with a body drawn on it. Pose software looks at each frame and guesses where the joints are.
-
-- **MediaPipe** is Google’s free pose detector. It runs locally in Python and returns 33 body points per frame.
-- **v2bm** is a community tool that runs MediaPipe and writes a moving skeleton into Blender. It is a shortcut, not a different kind of capture.
-- **Blender** is where you inspect and clean that skeleton.
-- **Unity** is where a game character plays the cleaned motion.
-
-Install Blender. Confirm Unity 6000.3 opens. Skim [figure.md](../figure.md).
+Learn what a video, a 3D skeleton, MediaPipe, Blender, and Unity each do in this pipeline. Install the tools. The steps are in [mocap-week-1.md](mocap-week-1.md).
 
 You can direct the work when you can say, in one sentence each, what MediaPipe, Blender, and Unity do in this pipeline.
 
@@ -55,11 +48,11 @@ You can direct the work when you can say, in one sentence each, what MediaPipe, 
 
 Rest of week 1. About 12–16 hours, including orientation.
 
-Learn: mesh vs skeleton, parent and child transforms, local vs world space, degrees vs quaternions, rest pose, camera, and light. Unity is left-handed Y-up. Blender is right-handed Z-up. Axis flips are a normal bug.
+Learn: mesh vs skeleton, parent and child transforms, local vs world space, rest pose, camera, and light. Unity is left-handed Y-up. Blender is right-handed Z-up. Axis flips are a normal bug.
 
 Toy: in Blender, a stick figure of boxes. Rotate a shoulder and watch the arm follow.
 
-Every later bug is a transform, axis, or rest-pose bug.
+Every later bug is a transform, axis, or rest-pose bug. Courses, skip list, and the toy steps are in [mocap-week-1.md](mocap-week-1.md).
 
 You can direct the work when you can point at a joint, say which way is up in Blender and in Unity, and explain why the forearm moves when the shoulder turns.
 
@@ -190,6 +183,7 @@ MediaPipe is trained with yoga and fitness in view, and it still drops accuracy 
 ## Skip
 
 - 3D sculpting and custom character modeling. Use free pre-rigged Humanoid bodies.
+- The Blender donut and other beginner modeling courses, until a later phase actually needs modeling.
 - Custom shaders and advanced lighting.
 - Ragdoll physics. Yoga clips are animation curves.
 - Multi-camera capture and calibration boards.
@@ -197,8 +191,9 @@ MediaPipe is trained with yoga and fitness in view, and it still drops accuracy 
 
 ## Resources
 
+- Week 1 courses and toy steps: [mocap-week-1.md](mocap-week-1.md).
 - Unity Learn: Unity Essentials, then the Junior Programmer animation and state-machine modules.
-- Blender: a short rigging and animation fundamentals course, plus the Graph Editor docs.
+- Phase 3: a short Blender rigging and animation fundamentals course, plus the Graph Editor docs.
 - [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker).
 - Mixamo, for free Humanoid bodies and a walk clip.
 - The current Mending figure: [figure.md](../figure.md), then Play in Unity.
@@ -239,4 +234,4 @@ Parked on purpose.
 
 ## First week
 
-Read the orientation section. Install Blender. Confirm Unity 6000.3 opens. Do phase 1’s box figure. Film nothing yet.
+Follow [mocap-week-1.md](mocap-week-1.md). Film nothing yet.

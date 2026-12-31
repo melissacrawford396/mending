@@ -159,7 +159,7 @@ Parked on purpose. A topic stays in this file while it is under 20 lines.
 
 ### Mocap
 
-The learning path is in [mocap-learning.md](mocap-learning.md).
+The learning path is in [mocap-learning.md](mocap-learning.md). Week 1 is in [mocap-week-1.md](mocap-week-1.md).
 
 I want to figure out if I can do an image capture to make my lil unity bro move around. It would be a lot easier and more sustainable to add additional movements.
 
